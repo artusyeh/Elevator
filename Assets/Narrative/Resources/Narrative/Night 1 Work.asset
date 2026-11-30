@@ -23,9 +23,9 @@ MonoBehaviour:
   - id: corridors
     time: 22:30
     title: Residential patrol
-    location: "2F\u20134F corridors"
-    description: Check the designated doors and shared lighting on the second through
-      fourth floors.
+    location: 2F and 4F corridors
+    description: Check door 203 and the second-floor corridor light, then inspect
+      the reported light fault on 4F.
     status: 0
   - id: services
     time: 01:10

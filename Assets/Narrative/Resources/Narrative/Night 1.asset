@@ -179,8 +179,7 @@ MonoBehaviour:
   - id: rules
     title: Read the night regulations
     objective: Read the night regulations
-    guidance: "Open Management \u2192 Regulations and read to the bottom. A paper
-      copy is available at the sign-in pad if your phone is unavailable."
+    guidance: "Open Management \u2192 Regulations and read to the bottom."
     supervisorMessage: 
     protagonistDialogue: 
     nextStepId: cctv
@@ -270,8 +269,7 @@ MonoBehaviour:
   - id: camera.off
     title: Restart the malfunctioning camera
     objective: Restart the malfunctioning camera
-    guidance: In the 1F utility room, switch CCTV CAMERAS off. Leave the main electrical
-      supply alone.
+    guidance: In the 1F utility room, switch CCTV CAMERAS off.
     supervisorMessage: That feed's dropped out again? The camera power switch is
       in the little utility room. Switch CCTV CAMERAS off, then back on. Usually
       clears it.
@@ -361,8 +359,8 @@ MonoBehaviour:
     title: Borrow the stairwell key
     objective: Borrow the stairwell key
     guidance: Collect the labeled Stairwell key from the security office key board.
-    supervisorMessage: Thanks. Take the stairwell key from the board. Start with
-      floors two through four tonight. The lift works too.
+    supervisorMessage: Thanks. Take the stairwell key from the board. Start on the
+      second floor tonight. The lift works too.
     protagonistDialogue: 
     nextStepId: patrol2
     conditions:
@@ -395,7 +393,7 @@ MonoBehaviour:
       near the middle of the hall.
     supervisorMessage: 
     protagonistDialogue: 
-    nextStepId: patrol3
+    nextStepId: patrol4
     conditions:
     - kind: 1
       target: floor.2
@@ -445,27 +443,6 @@ MonoBehaviour:
       circuit: {fileID: 0}
       audio: {fileID: 0}
       sequence: {fileID: 0}
-  - id: patrol3
-    title: Continue the residential patrol
-    objective: Continue the residential patrol
-    guidance: Walk through the third-floor residential corridor before continuing
-      to 4F.
-    supervisorMessage: 
-    protagonistDialogue: 
-    nextStepId: patrol4
-    conditions:
-    - kind: 1
-      target: floor.3
-      value: 
-      checkCurrentStateOnEnter: 0
-    checkpointOnBegin: 1
-    checkpointOnComplete: 1
-    scriptedSequence: {fileID: 0}
-    scene: Apartment
-    spawnBinding: spawn.floor3
-    waitForSignals: []
-    freshSignals: 0
-    enter:
     - kind: 2
       target: 
       completionId: 
@@ -494,20 +471,10 @@ MonoBehaviour:
       circuit: {fileID: 0}
       audio: {fileID: 0}
       sequence: {fileID: 0}
-    exit:
-    - kind: 5
-      target: 3F patrol
-      completionId: 
-      text: Shared passage inspected.
-      number: 0
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
   - id: patrol4
     title: Inspect the fourth-floor light
     objective: Inspect the fourth-floor light
-    guidance: Walk up to the buzzing light halfway down the 4F corridor. Look up and press E to inspect it.
+    guidance: Walk up to the buzzing light halfway down the 4F corridor and press E to inspect it.
     supervisorMessage:
     protagonistDialogue:
     nextStepId: leave4
@@ -711,8 +678,7 @@ MonoBehaviour:
   - id: charge
     title: Put your phone on the charger
     objective: Put your phone on the charger
-    guidance: At the desk charger, press E to place your phone down. You can recall
-      these instructions with G.
+    guidance: At the desk charger, press E to place your phone down.
     supervisorMessage: 
     protagonistDialogue: 
     nextStepId: telephone
@@ -871,8 +837,7 @@ MonoBehaviour:
   - id: report
     title: Submit the nightly report
     objective: Submit the nightly report
-    guidance: "In the security office, open Management \u2192 Records \u2192 Submit
-      report, or use the desk sign-in pad."
+    guidance: "In the security office, open Management \u2192 Records \u2192 Submit report."
     supervisorMessage: 
     protagonistDialogue: 
     nextStepId: leave

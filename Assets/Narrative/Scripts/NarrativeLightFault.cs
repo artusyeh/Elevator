@@ -14,6 +14,18 @@ public sealed class NarrativeLightFault : MonoBehaviour
     int pattern;
     bool approached;
     readonly List<MaterialPropertyBlock> originals=new List<MaterialPropertyBlock>();
+
+    public IInteractionTarget NearbyInspection(InteractionScanner scanner)
+    {
+        if(!Active||!approached||!isActiveAndEnabled||StoryDirector.Active?.CurrentId!="patrol4")return null;
+        var inspection=GetComponent<NarrativeInteractable>();
+        if(inspection==null)return null;
+        Vector3 eye=scanner.eyes.transform.position;
+        Vector3 toFixture=transform.position-eye;
+        if(toFixture.sqrMagnitude>inspection.InteractionRange*inspection.InteractionRange)return null;
+        // Check access to the light from the player's position without depending on where they look.
+        return scanner.Probe(new Ray(eye,toFixture.normalized),inspection.InteractionRange)==inspection?inspection:null;
+    }
     public void SetFault(bool value)
     {
         if(value==Active)return;Active=value;

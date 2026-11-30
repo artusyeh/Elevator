@@ -55,7 +55,14 @@ public sealed class InteractionScanner : MonoBehaviour
     }
     public void RefreshFocus()
     {
-        FocusedTarget=UiVisible?Probe(new Ray(eyes.transform.position,eyes.transform.forward)):null;
+        FocusedTarget=UiVisible?ResolveTarget(new Ray(eyes.transform.position,eyes.transform.forward),-1,false):null;
+    }
+    IInteractionTarget ResolveTarget(Ray ray,float maximumDistance,bool elevatorOnly)
+    {
+        var target=Probe(ray,maximumDistance);
+        if(target!=null||elevatorOnly)return target;
+        var lightFault=StoryDirector.Active?.Binding("light.fault")?.lightFault;
+        return lightFault!=null?lightFault.NearbyInspection(this):null;
     }
     public bool TryInteract(Ray ray,float maximumDistance=-1,bool elevatorOnly=false)
     {
@@ -69,7 +76,7 @@ public sealed class InteractionScanner : MonoBehaviour
 #endif
     bool UseTarget(Ray ray,float maximumDistance,bool elevatorOnly)
     {
-        var target=Probe(ray,maximumDistance);if(target==null||(elevatorOnly&&!(target is ElevatorButton)))return false;
+        var target=ResolveTarget(ray,maximumDistance,elevatorOnly);if(target==null||(elevatorOnly&&!(target is ElevatorButton)))return false;
         target.Interact(this);Interacted?.Invoke(target);return true;
     }
     public bool InteractFocused()

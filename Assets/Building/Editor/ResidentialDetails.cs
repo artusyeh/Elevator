@@ -86,7 +86,11 @@ public static partial class ApartmentBuilder
                 case 2:
                     HouseholdRack(household,false,unit);break;
                 case 3:
-                    HouseholdStreetProp("Delivery Carton",household,new Vector3(-.07f,0,-.17f),-8,.24f);HouseholdStreetProp("Delivery Carton",household,new Vector3(-.07f,.241f,-.16f),4,.13f);HouseholdUmbrella(household,unit);break;
+                    var lowerCarton=HouseholdStreetProp("Delivery Carton",household,new Vector3(-.07f,0,-.17f),-8,.24f);
+                    var upperContact=household.TransformPoint(new Vector3(-.07f,0,-.16f));
+                    upperContact.y=ActualTableHeight(lowerCarton,upperContact)+.001f;
+                    HouseholdStreetProp("Delivery Carton",household,household.InverseTransformPoint(upperContact),4,.13f);
+                    HouseholdUmbrella(household,unit);break;
                 case 4:
                     HouseholdSlippers(household,new Vector3(-.07f,0,-.15f),0);HouseholdSlippers(household,new Vector3(.20f,0,-.16f),2,.62f);HouseholdStreetProp("Cleaning Bucket",household,new Vector3(.42f,0,-.13f),5,.17f);break;
                 case 5:

@@ -298,18 +298,27 @@ public static class NightOnePlaytest
         Check(door.GetComponentsInChildren<TextMesh>(true).Any(label=>label.text.Trim()=="203"),
             "The patrol inspection is attached to the door marked 203");
         Use(door,door.transform.position+new Vector3(.99f,.04f,0));
-        var light2=UnityEngine.Object.FindObjectsByType<NarrativeInteractable>(FindObjectsSortMode.None).First(i=>i.signal=="inspect.light.2");Use(light2,new Vector3(0,2.94f,5.5f));yield return WaitStep("patrol3");
+        var light2=UnityEngine.Object.FindObjectsByType<NarrativeInteractable>(FindObjectsSortMode.None).First(i=>i.signal=="inspect.light.2");Use(light2,new Vector3(0,2.94f,5.5f));yield return WaitStep("patrol4");
         var lightReport=Director.state.messages.SingleOrDefault(message=>message.id=="report.light.4");
         Check(lightReport!=null && lightReport.contact=="Maintenance" &&
-            StoryDirector.Value(Director.state.requests,"N1-LIGHT","")=="Reported" &&
-            !Director.Binding("light.fault").lightFault.Active,
-            "Maintenance relays the resident's report before the 4F fault is encountered");
-        yield return Ride(3);yield return WaitStep("patrol4");yield return Ride(4);
+            StoryDirector.Value(Director.state.requests,"N1-LIGHT","")=="Reported",
+            "Maintenance relays the resident's report after the second-floor patrol");
+        yield return Ride(4);
         Position(new Vector3(0,8.74f,7.6f));var fault=UnityEngine.Object.FindFirstObjectByType<NarrativeLightFault>();
         fault.Tick(.01f,InteractionScanner.Active.eyes.transform.position);
         Check(fault.Active&&Director.CurrentId=="patrol4","Approaching the 4F light does not skip physical inspection");
         var light4=UnityEngine.Object.FindObjectsByType<NarrativeInteractable>(FindObjectsSortMode.None).First(i=>i.signal=="inspect.light.4");
-        Use(light4,new Vector3(0,8.74f,5.5f));yield return WaitStep("leave4");
+        var scanner=InteractionScanner.Active;
+        Position(new Vector3(0,8.74f,5.5f));
+        var eye=scanner.eyes.transform;
+        Vector3 forward=Vector3.ProjectOnPlane(eye.forward,Vector3.up).normalized;
+        var levelView=new Ray(eye.position,forward);
+        fault.Tick(.01f,eye.position);
+        Check(scanner.Probe(levelView)!=light4&&fault.NearbyInspection(scanner)==light4,
+            "The faulty light can be selected while looking straight down the corridor");
+        Check(Application.isBatchMode?scanner.TryInteractInBatchTest(levelView):scanner.TryInteract(levelView),
+            "The standard interact input inspects the nearby light without aiming at the ceiling");
+        yield return WaitStep("leave4");
         Check(StoryDirector.Value(Director.state.requests,"N1-LIGHT","")=="Inspected"&&fault.Active,
             "Direct inspection records the result without requiring a switch or fixing the light");
         var slam=Director.Binding("door.slam").sound;
@@ -333,7 +342,7 @@ public static class NightOnePlaytest
         Check(Director.CurrentId=="telephone"&&!telephone.Ringing,"Answering ends the ring and the last line still gates progression");
         yield return WaitStep("sit",20);
         var seat=Director.Binding("security.chair").chair;Use(seat,new Vector3(-4.8f,.05f,4.3f));yield return WaitStep("empty");Check(seat.IsOccupied&&seat.standingLocked,"Seated elevator encounter locks standing only");seat.Stand();Check(seat.IsOccupied,"Standing prevented during encounter");var lift=UnityEngine.Object.FindFirstObjectByType<ElevatorController>();float speed=lift.metresPerSecond;lift.metresPerSecond=6;yield return WaitStep("collect",65);lift.metresPerSecond=speed;Check(lift.currentFloor==1&&lift.DoorAmount<.01f&&!seat.standingLocked,"Real elevator returns empty and closes; seat unlocks");seat.Stand();Use(station,new Vector3(-4.1f,.05f,2.59f));yield return WaitStep("report");
-        Phone.SetOpen(true);Phone.presentation.Tick(1);Phone.applications.Open(PhoneApplications.Page.Records);var bridge=Phone.GetComponent<PhoneNarrativeBridge>();bridge.ShowReport();bridge.reportInput.text="Patrol completed on floors 2–4. CCTV restarted and 4F light inspected. An unidentified caller disconnected.";bridge.SubmitReport();yield return WaitStep("leave");Check(Director.state.report.Length>12,"Nightly report accepted through phone");
+        Phone.SetOpen(true);Phone.presentation.Tick(1);Phone.applications.Open(PhoneApplications.Page.Records);var bridge=Phone.GetComponent<PhoneNarrativeBridge>();bridge.ShowReport();bridge.reportInput.text="Patrol completed on floors 2 and 4. CCTV restarted and 4F light inspected. An unidentified caller disconnected.";bridge.SubmitReport();yield return WaitStep("leave");Check(Director.state.report.Length>12,"Nightly report accepted through phone");
         var nightOne=Director.state;
         int nightOneSteps=Director.definition.beats.Length;
         Check(Director.Presentation.objectiveGroup.alpha==0&&

@@ -2,12 +2,12 @@ NIGHT 1 — IMPLEMENTATION AND PLAYTEST NOTES
 
 PLAY
 Open Assets/Scenes/Alley.unity and enter Play Mode for the full opening.
-E interacts; Tab opens the phone; F toggles its flashlight; G recalls the current objective.
-Read Rules to the bottom. Use the desk sign-in pad for rules/reporting if the phone is unavailable.
+E interacts. Tab opens the phone. F toggles its flashlight.
+Read Regulations to the bottom in the phone's management app.
 Only the active story step consumes completion events. The clock advances through authored steps; battery consumption remains based on real gameplay minutes.
 
 AUTHORING
-Assets/Narrative/Resources/Narrative/Night 1.asset contains 25 ordered steps, objectives, conditions, actions, clock changes and messages. Documents are in Assets/Narrative/Documents. Silent Call.asset and Empty Elevator.asset contain editable action/wait sequences.
+Assets/Narrative/Resources/Narrative/Night 1.asset contains the ordered steps, objectives, conditions, actions, clock changes and messages. Documents are in Assets/Narrative/Documents. Silent Call.asset and Empty Elevator.asset contain editable action/wait sequences.
 Scene objects under Night 1 Gameplay Hooks and Night 1 Alley Hooks contain editable bindings, trigger bounds and spatial sound sources. The 4F fixture has the flicker pattern, approach distance, buzz and blackout duration. Sound positions, volumes and sequence durations can be adjusted in Unity.
 The runtime prefab owns the opening, objectives, subtitles and document/report UI. The existing Phone prefab owns editable management/message templates. Do not run the authoring setup methods after editing the content unless you intend to regenerate it.
 
@@ -18,7 +18,7 @@ The current Apartment scene has dressed interiors at 201 (elderly resident), 306
 FUNCTIONAL ENCOUNTERS — IN ORDER
 1. Previous guard: optional jacket, ID, mug, note and logbook inspection. The exact requested 02:13 AM entry is the final log entry. These never gate the shift.
 2. CCTV: the handover notice mentions the earlier outage. The regulations transition waits for the player to put the phone away. After the first monitor interaction, the feed runs for 1.75 seconds before showing interference. Cycle CCTV CAMERAS power in the 1F utility room.
-3. 4F light: Maintenance forwards the resident's complaint during the 3F patrol. On 4F, approach the buzzing fixture and inspect it with E. The report records the fault for maintenance.
+3. 4F light: Maintenance forwards the resident's complaint after the 2F patrol. On 4F, approach the buzzing fixture and inspect it with E. The report records the fault for maintenance.
 4. Door slam: after inspecting the light, head toward either the 4F elevator or the stairwell. The sound comes from back down the hallway once the player reaches an exit approach.
 5. Silent call: return the Stairwell key, dock the phone, answer the ringing desk telephone; dialogue, silence, breathing and disconnect complete before the sit objective.
 6. Empty elevator: sitting starts the real lift's 6F/1F trip, landing CCTV view, movement audio, bell and doors. Standing is temporarily locked; camera look remains available. Retrieve the phone afterward.

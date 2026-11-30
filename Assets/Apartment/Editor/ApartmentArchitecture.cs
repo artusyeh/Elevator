@@ -86,14 +86,17 @@ public static partial class ApartmentBuilder
         Mailboxes(lobby);
         var bench=G("Bench",lobby);bench.localPosition=new Vector3(1.57f,0,5.35f);bench.localRotation=Quaternion.Euler(0,90,0);
         for(int i=0;i<4;i++)B("Bench Slat",bench,new Vector3(0,.42f,(i-1.5f)*.09f),new Vector3(1.65f,.045f,.075f),"Old Wood",false);
-        foreach(float x in new[]{-.62f,.62f})foreach(float z in new[]{-.11f,.11f})Rod("Bench Leg",bench,new Vector3(x,.02f,z),new Vector3(x,.40f,z),.02f,"Green Steel");
+        foreach(float x in new[]{-.62f,.62f})foreach(float z in new[]{-.11f,.11f})Rod("Bench Leg",bench,new Vector3(x,0,z),new Vector3(x,.40f,z),.02f,"Green Steel");
         Notice("Building Notices",lobby,new Vector3(1.988f,1.55f,7.5f),new Vector2(1.3f,.85f),Quaternion.Euler(0,90,0));
         B("Notice Board Frame",lobby,new Vector3(2.005f,1.55f,7.5f),new Vector3(.045f,.91f,1.36f),"Old Wood",false);
-        Prop("Folded Umbrella",lobby,new Vector3(-1.65f,.02f,1.0f),25,.85f,false);Prop("Folded Umbrella",lobby,new Vector3(-1.51f,.02f,1.04f),-10,.83f,false);
-        B("Umbrella Basket",lobby,new Vector3(-1.62f,.22f,1.03f),new Vector3(.38f,.44f,.31f),"Green Steel",false);
-        Prop("Potted Foliage",lobby,new Vector3(1.54f,.01f,1.05f),15,.65f,false);
+        ApartmentSupportedProp("Folded Umbrella",lobby,new Vector3(-1.65f,.02f,1.0f),25,.85f,false);
+        ApartmentSupportedProp("Folded Umbrella",lobby,new Vector3(-1.51f,.02f,1.04f),-10,.83f,false);
+        var basket=G("Umbrella Basket",lobby);
+        basket.localPosition=new Vector3(-1.62f,.22f,1.03f);
+        BuildLobbyUmbrellaStand(basket,M("Green Steel"));
+        ApartmentSupportedProp("Potted Foliage",lobby,new Vector3(1.54f,0,1.05f),15,.65f,false);
         Prop("Security Camera",lobby,new Vector3(-1.8f,2.48f,7.3f),135,.23f,false);
-        Prop("Fire Extinguisher",lobby,new Vector3(1.76f,.18f,8.65f),-90,.65f);
+        ApartmentSupportedProp("Fire Extinguisher",lobby,new Vector3(1.76f,0,8.65f),-90,.65f);
         for(int i=0;i<3;i++){PipeRun(lobby,new Vector3(1.82f-i*.12f,2.58f,.25f),new Vector3(1.82f-i*.12f,2.58f,12.53f),.025f+i*.006f);}
         PipeRun(lobby,new Vector3(1.82f,.12f,8.4f),new Vector3(1.82f,2.58f,8.4f),.036f);
         foreach(float z in new[]{2.9f,6.8f,10.8f})Fluorescent(lobby,new Vector3(.15f,2.77f,z),z<9?7:6);
@@ -154,10 +157,37 @@ public static partial class ApartmentBuilder
             PipeRun(room,new Vector3(side*1.87f,y+2.48f,.15f),new Vector3(side*1.87f,y+2.48f,12.35f),.035f);
         }
         foreach(float z in new[]{2.6f,6.5f,10.7f})Fluorescent(room,new Vector3(0,y+2.68f,z),5.5f,4400);
-        Prop("Fire Extinguisher",room,new Vector3(1.7f,y+.16f,9.0f),-90,.65f);
+        ApartmentSupportedProp("Fire Extinguisher",room,new Vector3(1.7f,y,9.0f),-90,.65f);
         Text((level+1).ToString(),room,new Vector3(.15f,y+2.3f,12.48f),.4f,Quaternion.identity,new Color(.4f,.1f,.04f));
         Elevator(room,level);Stairs(floor,level);
         if(level==1)PrefabUtility.SaveAsPrefabAsset(room.gameObject,Base+"Prefabs/Residential Corridor.prefab");
+    }
+    static Transform ApartmentSupportedProp(string name,Transform parent,Vector3 contact,float yaw,float height,bool imported=true)
+    {
+        var prop=Prop(name,parent,contact,yaw,height,imported);
+        prop.position+=Vector3.up*(parent.TransformPoint(contact).y-BoundsOf(prop).min.y);
+        PrefabUtility.RecordPrefabInstancePropertyModifications(prop);
+        return prop;
+    }
+    internal static void BuildLobbyUmbrellaStand(Transform stand,Material finish)
+    {
+        var panels=new[]{
+            ("Drip Tray",new Vector3(0,-.21f,0),new Vector3(.38f,.02f,.31f)),
+            ("Front Panel",new Vector3(0,.01f,-.149f),new Vector3(.38f,.42f,.012f)),
+            ("Back Panel",new Vector3(0,.01f,.149f),new Vector3(.38f,.42f,.012f)),
+            ("Left Panel",new Vector3(-.184f,.01f,0),new Vector3(.012f,.42f,.286f)),
+            ("Right Panel",new Vector3(.184f,.01f,0),new Vector3(.012f,.42f,.286f))
+        };
+        foreach(var panel in panels)
+        {
+            var part=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            part.name=panel.Item1;
+            part.transform.SetParent(stand,false);
+            part.transform.localPosition=panel.Item2;
+            part.transform.localScale=panel.Item3;
+            UnityEngine.Object.DestroyImmediate(part.GetComponent<Collider>());
+            part.GetComponent<Renderer>().sharedMaterial=finish;
+        }
     }
     public static string Build()
     {

@@ -46,7 +46,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   definition: {fileID: 11400000, guid: 07cf88445589c4543b42e4bc2a5bceda, type: 2}
-  recallObjectiveKey: 21
   idleReminderSeconds: 60
 --- !u!1 &342302357614315878
 GameObject:

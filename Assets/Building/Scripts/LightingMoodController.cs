@@ -24,9 +24,7 @@ public sealed class LightingMoodController : MonoBehaviour
     void OnEnable(){SetMood(Application.isPlaying&&hasSessionMood?sessionMood:startingMood);}
     void Update()
     {
-#if !UNITY_EDITOR && !DEVELOPMENT_BUILD
-        return;
-#else
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || ELEVATOR_APARTMENT_SHOWCASE
         var keyboard=Keyboard.current;var scanner=InteractionScanner.Active;
         if(!enableKeyboardToggle||keyboard==null||!keyboard[toggleKey].wasPressedThisFrame||scanner==null||!scanner.UiVisible)return;
         ToggleMood();

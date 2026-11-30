@@ -29,7 +29,6 @@ public sealed class StoryDirector : MonoBehaviour
     public void SetManagementNotice(string title,string body){if(state==null)return;state.hasManagementNotice=true;state.managementNoticeTitle=title??"";state.managementNotice=body??"";Changed?.Invoke();}
     public bool AllowLeave=>state==null||state.completed||Has("leave.allowed");
     bool advancing,restoring,waitingForBeatPause;
-    public UnityEngine.InputSystem.Key recallObjectiveKey=UnityEngine.InputSystem.Key.G;
     [Min(10)]public float idleReminderSeconds=60;
     float inactivity,reminderCooldown;
     Vector3 lastPlayerPosition;
@@ -154,9 +153,6 @@ public sealed class StoryDirector : MonoBehaviour
         var keyboard=UnityEngine.InputSystem.Keyboard.current;var mouse=UnityEngine.InputSystem.Mouse.current;
         if(scan!=null){if(Vector3.Distance(scan.transform.position,lastPlayerPosition)>.05f)inactivity=0;lastPlayerPosition=scan.transform.position;}
         if(mouse!=null&&(mouse.leftButton.wasPressedThisFrame||mouse.rightButton.wasPressedThisFrame)||keyboard!=null&&keyboard.anyKey.wasPressedThisFrame)inactivity=0;
-        var selected=UnityEngine.EventSystems.EventSystem.current!=null?UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject:null;
-        bool typing=selected!=null&&selected.GetComponent<UnityEngine.UI.InputField>()!=null;
-        if(keyboard!=null&&!typing&&keyboard[recallObjectiveKey].wasPressedThisFrame)RecallObjective();
         if(inactivity>=idleReminderSeconds)Remind();
         if(Time.unscaledTime>=nextUiClock){nextUiClock=Time.unscaledTime+1;Changed?.Invoke();}
         if(waitingForBeatPause&&(scan==null||!scan.phoneOpen))
@@ -475,27 +471,37 @@ public sealed class StoryDirector : MonoBehaviour
             int oldIndex=saved.index;
             if(oldIndex==3)
                 saved.world.RemoveAll(value=>value.kind==NarrativeActionKind.CameraFault&&value.binding=="camera.fault");
-            if(oldIndex>=9&&oldIndex<=12)
+            if(oldIndex>=8&&oldIndex<=12)
             {
-                saved.index=Array.FindIndex(night.beats,beat=>beat.id=="patrol4");
-                saved.completedSteps.Remove("patrol4");
-                saved.stepSignals.Clear();
-                saved.world.RemoveAll(value=>value.kind==NarrativeActionKind.LightFault&&value.binding=="light.fault");
-                saved.world.Add(new NarrativeWorldValue{binding="light.fault",kind=NarrativeActionKind.LightFault,value=true});
+                ResumeFourthFloorInspection(saved,night);
                 if(oldIndex>=10)SetValue(saved.circuits,"Fourth Floor","on");
             }
             else if(oldIndex>=13)
             {
-                saved.index=oldIndex-2;
+                saved.index=oldIndex-3;
                 if(!saved.completedSteps.Contains("leave4"))saved.completedSteps.Add("leave4");
             }
             saved.completedSteps.RemoveAll(id=>id=="maintenance.off"||id=="maintenance.on"||id=="verify4");
         }
+        else if(!saved.completed&&saved.night==1&&saved.stepId=="patrol3")
+            ResumeFourthFloorInspection(saved,night);
         else if(!saved.completed&&!string.IsNullOrEmpty(saved.stepId))
             saved.index=Array.FindIndex(night.beats,beat=>beat.id==saved.stepId);
         if(saved.index<0||saved.index>=night.beats.Length&&!saved.completed)return false;
+        if(saved.night==1)saved.completedSteps.Remove("patrol3");
         saved.version=2;
         return true;
+    }
+    static void ResumeFourthFloorInspection(NightState saved,NightDefinition night)
+    {
+        saved.stepId="patrol4";
+        saved.index=Array.FindIndex(night.beats,beat=>beat.id==saved.stepId);
+        saved.stepSignals.Clear();
+        saved.completedSteps.Remove(saved.stepId);
+        saved.completionPauseElapsed=0;
+        saved.world.RemoveAll(value=>value.kind==NarrativeActionKind.LightFault&&value.binding=="light.fault");
+        saved.world.Add(new NarrativeWorldValue{binding="light.fault",kind=NarrativeActionKind.LightFault,value=true});
+        SetValue(saved.tasks,"services","InProgress");
     }
     public void JumpToBeat(int index)
     {
