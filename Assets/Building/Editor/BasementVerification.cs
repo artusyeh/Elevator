@@ -14,17 +14,8 @@ public static partial class ApartmentBuilder
         {if(LiftCutRenderer(r,apt,new[]{cut},"Foundation Ground Return"))count++;PrefabUtility.RecordPrefabInstancePropertyModifications(r);foreach(var c in r.GetComponents<Collider>())PrefabUtility.RecordPrefabInstancePropertyModifications(c);}
         var pit=apt.GetComponentsInChildren<Transform>(true).First(t=>t.name=="Pit Floor");pit.position=new Vector3(pit.position.x,-3.4f,pit.position.z);PrefabUtility.RecordPrefabInstancePropertyModifications(pit);
         var foundation=apt.Find("Stairwell Enclosure/Foundation");if(foundation!=null){foundation.position=new Vector3(foundation.position.x,-3.14f,foundation.position.z);PrefabUtility.RecordPrefabInstancePropertyModifications(foundation);}
-        var railings=apt.Find("Ground Floor/Stairwell/Railings");
-        var opening=new Bounds(new Vector3(-2.94f,.65f,10.0f),new Vector3(1.32f,1.35f,.32f));
-        foreach(var c in railings.GetComponentsInChildren<Collider>(true))if(c.enabled&&c.bounds.Intersects(opening)){c.enabled=false;PrefabUtility.RecordPrefabInstancePropertyModifications(c);}
-        foreach(var r in railings.GetComponentsInChildren<MeshRenderer>(true).Where(r=>r.enabled&&r.bounds.Intersects(opening)))
-        {
-            var mf=r.GetComponent<MeshFilter>();if(mf==null||!mf.sharedMesh.isReadable)continue;
-            var mesh=UnityEngine.Object.Instantiate(mf.sharedMesh);mesh.name="B1 Descent Handrail Opening";var vertices=mesh.vertices;
-            for(int s=0;s<mesh.subMeshCount;s++){var old=mesh.GetTriangles(s);var keep=new System.Collections.Generic.List<int>();for(int i=0;i<old.Length;i+=3){var p=(r.transform.TransformPoint(vertices[old[i]])+r.transform.TransformPoint(vertices[old[i+1]])+r.transform.TransformPoint(vertices[old[i+2]]))/3;if(opening.Contains(p))continue;keep.Add(old[i]);keep.Add(old[i+1]);keep.Add(old[i+2]);}mesh.SetTriangles(keep,s);}
-            string path=BuildingBase+"Models/B1 Descent "+r.GetInstanceID()+".asset";AssetDatabase.CreateAsset(mesh,path);mf.sharedMesh=mesh;PrefabUtility.RecordPrefabInstancePropertyModifications(mf);
-        }
-        SaveApartment();return "Opened basement foundation void in "+count+" ground layers; lowered shaft pit.";
+        RepairBasementLandingRail();
+        return "Opened basement foundation void in "+count+" ground layers; lowered shaft pit.";
     }
     public static string SaveBasementUpdates()
     {

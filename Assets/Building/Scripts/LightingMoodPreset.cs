@@ -25,8 +25,21 @@ public sealed class LightingMoodPreset : ScriptableObject
         public LightProbeUsage probes;
         public int lightmapIndex;
         public Vector4 lightmapScaleOffset;
+#if UNITY_EDITOR
         public static Surface Capture(MeshRenderer source)=>new Surface{receiveGI=source.receiveGI,probes=source.lightProbeUsage,lightmapIndex=source.lightmapIndex,lightmapScaleOffset=source.lightmapScaleOffset};
-        public void Apply(MeshRenderer target){target.receiveGI=receiveGI;target.lightProbeUsage=probes;if(!target.isPartOfStaticBatch){target.lightmapIndex=lightmapIndex;target.lightmapScaleOffset=lightmapScaleOffset;}}
+#endif
+        public void Apply(MeshRenderer target)
+        {
+#if UNITY_EDITOR
+            target.receiveGI=receiveGI;
+#endif
+            target.lightProbeUsage=probes;
+            if(!target.isPartOfStaticBatch)
+            {
+                target.lightmapIndex=lightmapIndex;
+                target.lightmapScaleOffset=lightmapScaleOffset;
+            }
+        }
     }
     public VolumeProfile postProcessing;
     public AmbientMode ambientMode=AmbientMode.Trilight;

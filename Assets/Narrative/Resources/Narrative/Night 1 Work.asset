@@ -29,9 +29,10 @@ MonoBehaviour:
     status: 0
   - id: services
     time: 01:10
-    title: Lighting service request
+    title: Inspect reported light fault
     location: 4F corridor
-    description: Respond to the reported fluorescent light fault and verify the repair.
+    description: Inspect the buzzing fluorescent light halfway down the hall and
+      log what you find.
     status: 0
   - id: entrance
     time: 05:45

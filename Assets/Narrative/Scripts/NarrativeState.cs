@@ -7,8 +7,10 @@ using UnityEngine;
 [Serializable]public class NarrativeActorState{public string binding;public Vector3 position;public int waypoint;public bool walking;}
 [Serializable]public class NightState
 {
-    public int version=1,night=1,index;
+    public int version=2,night=1,index;
+    public string stepId;
     public float seconds,beatSeconds,battery=100;
+    public float completionPauseElapsed;
     public bool completed,mainPower=true;
     public bool hasManagementNotice;
     public string managementNoticeTitle,managementNotice;

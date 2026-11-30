@@ -18,7 +18,7 @@ public sealed class NarrativeLightFault : MonoBehaviour
     {
         if(value==Active)return;Active=value;
         if(value){intensity=fixture.intensity;originals.Clear();foreach(var renderer in emitters){var block=new MaterialPropertyBlock();renderer.GetPropertyBlock(block);originals.Add(block);}pattern=0;remaining=0;approached=false;if(buzz!=null)buzz.Play();}
-        else{fixture.intensity=BuildingPower.IsPowered(circuit)?intensity:0;for(int i=0;i<emitters.Length;i++)emitters[i].SetPropertyBlock(originals[i]);if(buzz!=null)buzz.Stop();}
+        else{if(fixture!=null)fixture.intensity=BuildingPower.IsPowered(circuit)?intensity:0;for(int i=0;i<emitters.Length;i++)if(emitters[i]!=null)emitters[i].SetPropertyBlock(originals[i]);if(buzz!=null)buzz.Stop();}
     }
     public void Tick(float dt,Vector3 playerEye)
     {

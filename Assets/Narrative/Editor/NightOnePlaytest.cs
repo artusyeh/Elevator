@@ -253,7 +253,9 @@ public static class NightOnePlaytest
             "Closing inspection releases the preview and retains the document read event");
         yield return WaitSubtitle("didn't finish the report");
         yield return WaitSubtitle("right back");
-        yield return 3f;
+        double logbookTimeout=EditorApplication.timeSinceStartup+8;
+        while(!Director.state.heardDialogue.Contains("guard.log")&&EditorApplication.timeSinceStartup<logbookTimeout)
+            yield return null;
         Check(Director.state.heardDialogue.Contains("guard.log"),"Completing a one-time sequence records it in night state");
         Use(log,new Vector3(-4.1f,.05f,3.0f));Director.Presentation.Close();
         Check(!Director.Dialogue.Has("guard.log"),"Reopening the logbook does not replay the observation");
@@ -276,10 +278,20 @@ public static class NightOnePlaytest
         Check(bridgeForSignIn.dashboardStatus.text=="Active"&&!signIn.activeSelf,"Dashboard sign-in advances the story and updates status");
         Phone.applications.Open(PhoneApplications.Page.Regulations);
         var rules=Phone.applications.GetComponentInChildren<UnityEngine.UI.ScrollRect>();
-        rules.verticalNormalizedPosition=0;bridgeForSignIn.TickReading(.1f);yield return WaitStep("cctv");Phone.SetOpen(false);
+        rules.verticalNormalizedPosition=0;bridgeForSignIn.TickReading(.1f);
+        yield return .8f;
+        Check(Director.CurrentId=="rules"&&!Director.Binding("camera.fault").cameraFault.scriptedSignalLoss,
+            "Reading the rules with the phone up does not start the CCTV fault");
+        Phone.SetOpen(false);yield return WaitStep("cctv");
         var desk=UnityEngine.Object.FindFirstObjectByType<NarrativeWorkstation>();
         yield return InspectProp(desk.transform,"Desk notebook",()=>desk.Interact(InteractionScanner.Active));
-        var monitor=UnityEngine.Object.FindFirstObjectByType<CctvSystem>().monitors[0];Use(monitor,new Vector3(-4.15f,.05f,3.7f));yield return WaitStep("camera.off");Check(Director.Binding("camera.fault").cameraFault.scriptedSignalLoss,"Designated camera has interference");
+        var monitor=UnityEngine.Object.FindFirstObjectByType<CctvSystem>().monitors[0];
+        Use(monitor,new Vector3(-4.15f,.05f,3.7f));
+        yield return .8f;
+        Check(Director.CurrentId=="cctv"&&!Director.Binding("camera.fault").cameraFault.scriptedSignalLoss,
+            "Checking the monitor shows a normal feed before the fault");
+        yield return WaitStep("camera.off");
+        Check(Director.Binding("camera.fault").cameraFault.scriptedSignalLoss,"Designated camera loses signal after the viewing pause");
         var cameraPower=UnityEngine.Object.FindObjectsByType<PowerSwitch>(FindObjectsSortMode.None).First(s=>s.circuit!=null&&s.circuit.id=="CCTV Cameras"&&s.transform.position.y>0);Use(cameraPower,new Vector3(-4.4f,.05f,7.1f));yield return WaitStep("camera.on");Use(cameraPower,new Vector3(-4.4f,.05f,7.1f));yield return WaitStep("keys");Check(!Director.Binding("camera.fault").cameraFault.scriptedSignalLoss,"Restart restores CCTV feed");
         var stairKey=UnityEngine.Object.FindObjectsByType<KeyPickup>(FindObjectsSortMode.None).First(k=>k.keyId=="Stairwell");Use(stairKey,new Vector3(-4.05f,.05f,5.75f));yield return WaitStep("patrol2");yield return Ride(2);
         var door=UnityEngine.Object.FindObjectsByType<NarrativeInteractable>(FindObjectsSortMode.None).Single(i=>i.signal=="inspect.door.203");
@@ -293,11 +305,24 @@ public static class NightOnePlaytest
             !Director.Binding("light.fault").lightFault.Active,
             "Maintenance relays the resident's report before the 4F fault is encountered");
         yield return Ride(3);yield return WaitStep("patrol4");yield return Ride(4);
-        Position(new Vector3(0,8.74f,7.6f));var fault=UnityEngine.Object.FindFirstObjectByType<NarrativeLightFault>();fault.Tick(.01f,InteractionScanner.Active.eyes.transform.position);yield return WaitStep("maintenance.off");Check(fault.Active,"Fourth-floor approach triggers flicker request");
-        var lightPower=UnityEngine.Object.FindObjectsByType<PowerSwitch>(FindObjectsSortMode.None).First(s=>s.circuit!=null&&s.circuit.id=="Fourth Floor"&&s.transform.position.y>8);Use(lightPower,new Vector3(2.4f,8.74f,11.2f));yield return WaitStep("maintenance.on");Use(lightPower,new Vector3(2.4f,8.74f,11.2f));yield return WaitStep("verify4");Check(!fault.Active,"Circuit reset clears light fault");
-        var light4=UnityEngine.Object.FindObjectsByType<NarrativeInteractable>(FindObjectsSortMode.None).First(i=>i.signal=="inspect.light.4");Use(light4,new Vector3(0,8.74f,5.5f));yield return WaitStep("return",5);Check(Director.Binding("door.slam").sound!=null,"Spatial slam completes without character spawn");
+        Position(new Vector3(0,8.74f,7.6f));var fault=UnityEngine.Object.FindFirstObjectByType<NarrativeLightFault>();
+        fault.Tick(.01f,InteractionScanner.Active.eyes.transform.position);
+        Check(fault.Active&&Director.CurrentId=="patrol4","Approaching the 4F light does not skip physical inspection");
+        var light4=UnityEngine.Object.FindObjectsByType<NarrativeInteractable>(FindObjectsSortMode.None).First(i=>i.signal=="inspect.light.4");
+        Use(light4,new Vector3(0,8.74f,5.5f));yield return WaitStep("leave4");
+        Check(StoryDirector.Value(Director.state.requests,"N1-LIGHT","")=="Inspected"&&fault.Active,
+            "Direct inspection records the result without requiring a switch or fixing the light");
+        var slam=Director.Binding("door.slam").sound;
+        yield return .6f;
+        Check(Director.CurrentId=="leave4"&&!slam.isPlaying,"No slam plays beside the inspected fixture");
+        var exitZones=UnityEngine.Object.FindObjectsByType<NarrativeSignalZone>(FindObjectsSortMode.None).Where(zone=>zone.signal=="floor.4.leave").ToArray();
+        Check(exitZones.Length==2&&exitZones.Any(zone=>zone.GetComponent<BoxCollider>().bounds.Contains(new Vector3(-1.7f,8.74f,9.56f))),
+            "The stairwell exit also has a departure trigger");
+        Position(new Vector3(2.2f,8.74f,10.8f));yield return WaitStep("slam");
+        Check(slam.isPlaying,"Approaching the elevator plays the spatial slam");
         yield return WaitSubtitle("Oh shit!");
-        Check(Director.Dialogue.CurrentId=="slam.reaction"&&Director.CurrentId=="return","Horror reaction outranks the inspection and does not gate progression");
+        Check(Director.Dialogue.CurrentId=="slam.reaction","The door slam reaction follows the sound");
+        yield return WaitStep("return",5);
         yield return WaitSubtitle("Is someone there?");
         yield return WaitSubtitle("going back downstairs");
         yield return Ride(1);
@@ -308,6 +333,21 @@ public static class NightOnePlaytest
         Check(Director.CurrentId=="telephone"&&!telephone.Ringing,"Answering ends the ring and the last line still gates progression");
         yield return WaitStep("sit",20);
         var seat=Director.Binding("security.chair").chair;Use(seat,new Vector3(-4.8f,.05f,4.3f));yield return WaitStep("empty");Check(seat.IsOccupied&&seat.standingLocked,"Seated elevator encounter locks standing only");seat.Stand();Check(seat.IsOccupied,"Standing prevented during encounter");var lift=UnityEngine.Object.FindFirstObjectByType<ElevatorController>();float speed=lift.metresPerSecond;lift.metresPerSecond=6;yield return WaitStep("collect",65);lift.metresPerSecond=speed;Check(lift.currentFloor==1&&lift.DoorAmount<.01f&&!seat.standingLocked,"Real elevator returns empty and closes; seat unlocks");seat.Stand();Use(station,new Vector3(-4.1f,.05f,2.59f));yield return WaitStep("report");
-        Phone.SetOpen(true);Phone.presentation.Tick(1);Phone.applications.Open(PhoneApplications.Page.Records);var bridge=Phone.GetComponent<PhoneNarrativeBridge>();bridge.ShowReport();bridge.reportInput.text="Patrol completed on floors 2–4. CCTV restarted and 4F light restored. An unidentified caller disconnected.";bridge.SubmitReport();yield return WaitStep("leave");Check(Director.state.report.Length>12,"Nightly report accepted through phone");Phone.SetOpen(false);UnityEngine.Object.FindObjectsByType<SceneEntrance>(FindObjectsSortMode.None).First(e=>e.destination=="Alley").Travel();yield return WaitStep("alley.trigger");Position(new Vector3(12,.05f,58));yield return WaitStep("alley.voice");yield return WaitStep("home",15);Position(new Vector3(0,.05f,-1));yield return WaitStep("fade");yield return WaitStep("complete",6);Check(Director.state.completed&&Director.Presentation.completion.activeSelf,"Alley vocalization and final fade complete Night 1");Check(Director.state.completedSteps.Count==Director.definition.beats.Length,"Every step completed once");
+        Phone.SetOpen(true);Phone.presentation.Tick(1);Phone.applications.Open(PhoneApplications.Page.Records);var bridge=Phone.GetComponent<PhoneNarrativeBridge>();bridge.ShowReport();bridge.reportInput.text="Patrol completed on floors 2–4. CCTV restarted and 4F light inspected. An unidentified caller disconnected.";bridge.SubmitReport();yield return WaitStep("leave");Check(Director.state.report.Length>12,"Nightly report accepted through phone");
+        var nightOne=Director.state;
+        int nightOneSteps=Director.definition.beats.Length;
+        Check(Director.Presentation.objectiveGroup.alpha==0&&
+            Director.definition.beats.Where(beat=>new[]{"empty","leave","alley.trigger","alley.voice","home","fade"}.Contains(beat.id))
+                .All(beat=>string.IsNullOrWhiteSpace(beat.objective)&&string.IsNullOrWhiteSpace(beat.guidance)),
+            "The elevator encounter and shift departure play without objective prompts");
+        Phone.SetOpen(false);UnityEngine.Object.FindObjectsByType<SceneEntrance>(FindObjectsSortMode.None).First(e=>e.destination=="Alley").Travel();yield return WaitStep("alley.trigger");Position(new Vector3(12,.05f,58));yield return WaitStep("alley.voice");yield return WaitStep("home",15);Position(new Vector3(0,.05f,-1));yield return WaitStep("fade");
+        yield return WaitStep("arrival",10);
+        Check(nightOne.completed&&nightOne.completedSteps.Count==nightOneSteps,"All Night 1 steps complete before the automatic handoff");
+        Check(Director.state.night==2&&Director.state.messages.Any(message=>message.id=="report.light.4"),
+            "Night 2 starts automatically with the previous shift's messages");
+        double handoff=EditorApplication.timeSinceStartup+12;
+        while(Director.Opening&&EditorApplication.timeSinceStartup<handoff)yield return null;
+        Check(!Director.Opening&&Director.CurrentId=="arrival"&&!InteractionScanner.Active.menuOpen&&GameObject.Find("Replay Night One")==null&&
+            UnityEngine.SceneManagement.SceneManager.GetActiveScene().name=="Alley","Night 2 opens in the playable alley without a restart menu");
     }
 }

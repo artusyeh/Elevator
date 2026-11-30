@@ -13,7 +13,7 @@ public sealed class NightDevelopmentWindow : EditorWindow
     void OnGUI()
     {
         EditorGUILayout.LabelField("Night authoring / development only",EditorStyles.boldLabel);night=EditorGUILayout.IntSlider("Night",night,1,7);var director=StoryDirector.Active;
-        if(!Application.isPlaying){EditorGUILayout.HelpBox("Play Alley for the opening, or use Start Night 1 below. No later nights are authored.",MessageType.Info);if(GUILayout.Button("Start Night 1 from Alley")){EditorSceneManager.SaveOpenScenes();EditorSceneManager.OpenScene("Assets/Scenes/Alley.unity");EditorApplication.isPlaying=true;}return;}
+        if(!Application.isPlaying){EditorGUILayout.HelpBox("Play Alley for the Night 1 opening and Night 2 handoff.",MessageType.Info);if(GUILayout.Button("Start Night 1 from Alley")){EditorSceneManager.SaveOpenScenes();EditorSceneManager.OpenScene("Assets/Scenes/Alley.unity");EditorApplication.isPlaying=true;}return;}
         if(director==null){EditorGUILayout.HelpBox("Story runtime is not loaded.",MessageType.Warning);return;}
         EditorGUILayout.LabelField("Current",director.state==null?"Starting…":"Night "+director.state.night+" · "+director.CurrentId+" · "+director.ClockText);
         if(GUILayout.Button("Start / reset selected night"))director.StartNight(night);
@@ -28,7 +28,7 @@ public sealed class NightDevelopmentWindow : EditorWindow
         battery=EditorGUILayout.Slider("Battery %",battery,0,100);if(GUILayout.Button("Apply battery")){var phone=Object.FindFirstObjectByType<PhoneBattery>();if(phone!=null)phone.SetCharge(battery);}
         if(GUILayout.Button("Save checkpoint"))director.SaveCheckpoint();if(GUILayout.Button("Load checkpoint"))director.LoadCheckpoint();
         EditorGUILayout.Space();EditorGUILayout.LabelField("Night 1 encounters",EditorStyles.boldLabel);
-        string[] labels={"1 · Guard's belongings","2 · CCTV interference","3 · Flickering light","4 · Door slam","5 · Silent call","6 · Empty elevator","7 · Distant voice"};string[] ids={"begin","cctv","patrol4","verify4","charge","sit","alley.trigger"};
+        string[] labels={"1 · Guard's belongings","2 · CCTV interference","3 · Flickering light","4 · Door slam","5 · Silent call","6 · Empty elevator","7 · Distant voice"};string[] ids={"begin","cctv","patrol4","leave4","charge","sit","alley.trigger"};
         for(int i=0;i<labels.Length;i++)if(GUILayout.Button(labels[i]))director.JumpToBeat(System.Array.FindIndex(director.definition.beats,b=>b.id==ids[i]));
         if(GUILayout.Button("Replay silent call sequence"))director.TestSequence(Resources.Load<NarrativeSequence>("Narrative/Silent Call"));
         if(GUILayout.Button("Replay empty elevator sequence"))director.TestSequence(Resources.Load<NarrativeSequence>("Narrative/Empty Elevator"));

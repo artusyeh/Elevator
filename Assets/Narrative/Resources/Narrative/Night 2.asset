@@ -1,0 +1,110 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f4d3c9536362f04d9111f257588a5ad, type: 3}
+  m_Name: Night 2
+  m_EditorClassIdentifier: 
+  nightNumber: 2
+  title: Back on Shift
+  protagonist: Aki
+  date: 2026-11-02
+  startSeconds: 78600
+  startingBattery: 100
+  openingLines: []
+  openingLineSeconds: 3.1
+  fadeSeconds: 1.4
+  history: []
+  approachSignal:
+  approachMessages: []
+  management: {fileID: 11400000, guid: fbb2acd504b0431794b14e066aa50068, type: 2}
+  dialogue: {fileID: 0}
+  shiftLabel: Overnight security
+  staffPortalName: Aoba Property Management
+  managementNoticeTitle: Shift handover
+  managementNotice: Sign in when you reach the security office.
+  beats:
+  - id: arrival
+    title: Return to Aoba Apartments
+    objective: Return to Aoba Apartments
+    guidance: Follow the alley to the building entrance.
+    supervisorMessage:
+    protagonistDialogue:
+    nextStepId: begin
+    conditions:
+    - kind: 1
+      target: Apartment
+      value:
+      checkCurrentStateOnEnter: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Alley
+    spawnBinding: spawn.alley
+    waitForSignals: []
+    freshSignals: 0
+    enter: []
+    exit: []
+  - id: begin
+    title: Start the second shift
+    objective: Start the second shift
+    guidance: Get the Security Office key from the utility room. Unlock the office, then open Apartment Management and tap Start shift.
+    supervisorMessage:
+    protagonistDialogue:
+    nextStepId: on.duty
+    conditions:
+    - kind: 4
+      target: Management
+      value: 
+      checkCurrentStateOnEnter: 1
+    - kind: 6
+      target: office.door
+      value: 
+      checkCurrentStateOnEnter: 0
+    - kind: 0
+      target: shift.begin
+      value: 
+      checkCurrentStateOnEnter: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter:
+    - kind: 2
+      target: 
+      completionId: 
+      text: 
+      number: 79200
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    exit: []
+  - id: on.duty
+    title: 
+    objective: 
+    guidance: 
+    supervisorMessage:
+    protagonistDialogue:
+    nextStepId: 
+    conditions: []
+    holdForContinuation: 1
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter: []
+    exit: []

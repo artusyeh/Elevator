@@ -20,6 +20,9 @@ public enum NarrativeActionKind { Message,Subtitle,SetTime,TaskStatus,Maintenanc
     [TextArea]public string objective,guidance,supervisorMessage,protagonistDialogue;
     public string nextStepId;
     public StoryCondition[] conditions=new StoryCondition[0];
+    [Min(0)]public float completionPause;
+    [Tooltip("Keeps this step active at the end of a partially authored night.")]
+    public bool holdForContinuation;
     public bool checkpointOnBegin=true,checkpointOnComplete=true;
     public NarrativeSequence scriptedSequence;
     public string scene="Apartment";

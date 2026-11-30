@@ -255,8 +255,8 @@ MonoBehaviour:
     restrict: 0
     lines:
     - speaker: 
-      text: Okay. The buzzing stopped.
-      seconds: 2.2
+      text: Yeah, that's the light they meant.
+      seconds: 2.4
       pauseAfter: 0
       voice: {fileID: 0}
   - id: light.fault
@@ -471,13 +471,6 @@ MonoBehaviour:
       checkCurrentStateOnEnter: 0
     step: rules
     dialogueId: rules.read
-  - trigger:
-      kind: 13
-      target: security.monitors
-      value: 
-      checkCurrentStateOnEnter: 0
-    step: cctv
-    dialogueId: cctv.fault
   - trigger:
       kind: 7
       target: CCTV Cameras
