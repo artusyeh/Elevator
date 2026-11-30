@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: Guard Logbook
   m_EditorClassIdentifier: 
   documentId: guard-logbook
+  previewEuler: {x: 74, y: -8, z: -7}
+  previewFraming: 1.08
   title: Previous guard's shift log
   body: "23 OCT \u2014 22:05\nEntrance checked. Parcel for Room 201 left outside
     as requested.\n\n24 OCT \u2014 00:40\nFourth-floor tube slow to start. Maintenance

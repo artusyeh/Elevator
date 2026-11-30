@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: Night Regulations
   m_EditorClassIdentifier: 
   documentId: night-regulations
+  previewEuler: {x: 74, y: -8, z: -7}
+  previewFraming: 1.12
   title: Night-shift regulations
   body: 'Keep common areas clear
 

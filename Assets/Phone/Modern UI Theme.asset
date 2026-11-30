@@ -12,10 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0a9b56301b921845809b4b3a499ff28, type: 3}
   m_Name: Modern UI Theme
   m_EditorClassIdentifier: 
-  font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
+  font: {fileID: 12800000, guid: 4e83caba755e1fc46917da409ac20d8c, type: 3}
   background: {r: 0.043, g: 0.059, b: 0.071, a: 1}
   surface: {r: 0.078, g: 0.102, b: 0.118, a: 1}
-  text: {r: 0.91, g: 0.94, b: 0.95, a: 1}
-  muted: {r: 0.53, g: 0.61, b: 0.65, a: 1}
+  text: {r: 0.87, g: 0.86, b: 0.82, a: 1}
+  muted: {r: 0.67, g: 0.67, b: 0.63, a: 1}
   accent: {r: 0.25, g: 0.78, b: 0.64, a: 1}
   bodySize: 34

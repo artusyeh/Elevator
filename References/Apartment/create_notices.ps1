@@ -1,5 +1,8 @@
+param(
+ [string]$Target = 'F:/桌面文件/Elevator/Assets/Apartment/Textures',
+ [string]$Only
+)
 Add-Type -AssemblyName System.Drawing
-$target = 'F:/桌面文件/Elevator/Assets/Apartment/Textures'
 $font = New-Object System.Drawing.Font('Microsoft YaHei',28)
 $small = New-Object System.Drawing.Font('Microsoft YaHei',18)
 $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(65,60,43))
@@ -11,6 +14,7 @@ $docs = @{
 'Building Plan' = @('青葉荘　共用部案内図','１階　管理室・郵便受け・エントランス','２階 ～ ６階　住戸・共用廊下','','［ 階段 ］　　［ 共用廊下 ］　［ 昇降機 ］','','非常時は階段を使用してください。')
 }
 foreach($name in $docs.Keys){
+ if($Only -and $name -ne $Only){continue}
  $bmp = New-Object System.Drawing.Bitmap(900,1100)
  $g = [System.Drawing.Graphics]::FromImage($bmp)
  $g.Clear([System.Drawing.Color]::FromArgb(190,180,145))
@@ -19,7 +23,14 @@ foreach($name in $docs.Keys){
  $g.DrawRectangle($pen,25,25,850,1050)
  $line = 0
  foreach($text in $docs[$name]){$g.DrawString($text,$(if($line -eq 0){$font}else{$small}),$brush,55,(65+$line*85));$line++}
- for($i=0;$i -lt 8;$i++){$g.DrawLine($pen,55,165+$i*85,845,165+$i*85)}
+ if($name -eq 'Inspection Certificate'){
+  for($i=1;$i -lt $docs[$name].Count;$i++){
+   $ruleY = 120 + $i*85
+   $g.DrawLine($pen,55,$ruleY,845,$ruleY)
+  }
+ }else{
+  for($i=0;$i -lt 8;$i++){$g.DrawLine($pen,55,165+$i*85,845,165+$i*85)}
+ }
  $bmp.Save("$target/$name.png",[System.Drawing.Imaging.ImageFormat]::Png)
  $g.Dispose();$bmp.Dispose();$pen.Dispose()
 }

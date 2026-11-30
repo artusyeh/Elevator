@@ -16,3 +16,6 @@ MonoBehaviour:
   title: An unfinished note
   body: "Check the fifth-floor complaints against the call log.\n\nAsk the resident
     in 201 what she meant about the voice. She started to tell me something, then\u2014"
+  previewEuler: {x: 12, y: -15, z: -7}
+  previewFraming: 1.1
+  previewSheetBack: 1

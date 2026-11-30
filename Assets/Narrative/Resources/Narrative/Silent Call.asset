@@ -16,28 +16,19 @@ MonoBehaviour:
   cues:
   - delay: 0
     actions:
-    - kind: 1
-      target: Aki
-      completionId: call.hello
-      text: Hello? Security office.
-      number: 2.1
+    - kind: 34
+      target: call.greeting
+      completionId: call.greeting
+      text: 
+      number: 0
       value: 0
       circuit: {fileID: 0}
       audio: {fileID: 0}
       sequence: {fileID: 0}
-    - kind: 14
-      target: protagonist.voice
-      completionId: 
-      text: 
-      number: 0.7
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 8300000, guid: 7446de3ed209af94da7827e091aa0c47, type: 3}
-      sequence: {fileID: 0}
     waitForCompletion: 1
     completion:
       kind: 14
-      target: call.hello
+      target: call.greeting
       value: 
       checkCurrentStateOnEnter: 0
     timeout: 75
@@ -61,23 +52,14 @@ MonoBehaviour:
     timeout: 75
   - delay: 0
     actions:
-    - kind: 1
-      target: Aki
+    - kind: 34
+      target: call.question
       completionId: call.question
-      text: Hello? Can you hear me?
-      number: 2.5
+      text: 
+      number: 0
       value: 0
       circuit: {fileID: 0}
       audio: {fileID: 0}
-      sequence: {fileID: 0}
-    - kind: 14
-      target: protagonist.voice
-      completionId: 
-      text: 
-      number: 0.7
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 8300000, guid: 38c03ae1ca707c1419ad7165f08d0123, type: 3}
       sequence: {fileID: 0}
     waitForCompletion: 1
     completion:
@@ -102,5 +84,23 @@ MonoBehaviour:
       kind: 17
       target: call.disconnect
       value: 
+      checkCurrentStateOnEnter: 0
+    timeout: 75
+  - delay: 0
+    actions:
+    - kind: 34
+      target: call.after
+      completionId: call.after
+      text:
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    waitForCompletion: 1
+    completion:
+      kind: 14
+      target: call.after
+      value:
       checkCurrentStateOnEnter: 0
     timeout: 75

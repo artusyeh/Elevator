@@ -49,20 +49,25 @@ namespace AlleyStudy
             if(StoryDirector.Active!=null&&StoryDirector.Active.Opening||narrativeUi!=null&&(narrativeUi.documentOpen||narrativeUi.cutscenePlaying||narrativeUi.menuOpen)){Step(Vector2.zero,Time.deltaTime,false);return;}
             var k = Keyboard.current; var m = Mouse.current;
             if (k == null || m == null || eyes == null) { Step(Vector2.zero, Time.deltaTime, false); return; }
-            if(Cursor.lockState==CursorLockMode.Locked||phoneInterfaceOpen)TickCrouch(k.leftCtrlKey.isPressed||k.rightCtrlKey.isPressed,Time.deltaTime);
+            var dialogue = StoryDirector.DialogueRestrictions;
+            bool canMove = (dialogue & DialogueControls.Movement)==0;
+            if(canMove && (Cursor.lockState==CursorLockMode.Locked||phoneInterfaceOpen))TickCrouch(k.leftCtrlKey.isPressed||k.rightCtrlKey.isPressed,Time.deltaTime);
             if(phoneInterfaceOpen)
             {
                 Vector2 phoneMove=new Vector2((k.dKey.isPressed?1:0)-(k.aKey.isPressed?1:0),(k.wKey.isPressed?1:0)-(k.sKey.isPressed?1:0));
-                Step(phoneMove,Time.deltaTime,false);return;
+                Step(canMove?phoneMove:Vector2.zero,Time.deltaTime,false);return;
             }
             if (k.escapeKey.wasPressedThisFrame) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
             if (m.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
             if (Cursor.lockState != CursorLockMode.Locked) { Step(Vector2.zero, Time.deltaTime, false); return; }
-            Vector2 delta = m.delta.ReadValue() * sensitivity;
-            transform.Rotate(0, delta.x, 0); pitch = Mathf.Clamp(pitch - delta.y, -80, 80);
-            eyes.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+            if((dialogue & DialogueControls.Look)==0)
+            {
+                Vector2 delta = m.delta.ReadValue() * sensitivity;
+                transform.Rotate(0, delta.x, 0); pitch = Mathf.Clamp(pitch - delta.y, -80, 80);
+                eyes.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+            }
             Vector2 move = new Vector2((k.dKey.isPressed ? 1 : 0)-(k.aKey.isPressed ? 1 : 0),(k.wKey.isPressed ? 1 : 0)-(k.sKey.isPressed ? 1 : 0));
-            Step(move, Time.deltaTime, k.leftShiftKey.isPressed);
+            Step(canMove?move:Vector2.zero, Time.deltaTime, k.leftShiftKey.isPressed);
         }
         public void Step(Vector2 input, float dt, bool sprint)
         {

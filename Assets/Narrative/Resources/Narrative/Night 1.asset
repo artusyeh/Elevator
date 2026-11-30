@@ -78,11 +78,12 @@ MonoBehaviour:
     outgoing: 0
     read: 0
   management: {fileID: 11400000, guid: e15e562723cc9f2479005f5dfcef3ca8, type: 2}
+  dialogue: {fileID: 11400000, guid: 11ac2b38fff927540b6ceea56ec7c96c, type: 2}
   shiftLabel: Overnight security
   staffPortalName: Aoba Property Management
   managementNoticeTitle: Shift handover
-  managementNotice: Keep shared passageways clear. Record unresolved faults before
-    signing out and return borrowed keys to the office.
+  managementNotice: One CCTV feed cut out earlier. Check the monitors at handover.
+    Log any faults and return borrowed keys before signing out.
   beats:
   - id: arrival
     title: Get to Aoba Apartments
@@ -128,10 +129,11 @@ MonoBehaviour:
   - id: begin
     title: Start the night shift
     objective: Start the night shift
-    guidance: Take the Security Office key from the utility-room workbench, unlock
-      the office, and sign in on the small desk pad or phone Tasks page.
-    supervisorMessage: Log in when you get to the desk. Don't worry about the old
-      guard's things. Just leave them where they are.
+    guidance: Get the Security Office key from the utility room. Unlock the office,
+      then open Apartment Management and tap Start shift.
+    supervisorMessage: Once you're inside the security office, open Apartment
+      Management on your phone and tap Start shift to sign in. Leave the old guard's
+      things where they are.
     protagonistDialogue: 
     nextStepId: rules
     conditions:
@@ -471,6 +473,25 @@ MonoBehaviour:
       circuit: {fileID: 0}
       audio: {fileID: 0}
       sequence: {fileID: 0}
+    - kind: 4
+      target: N1-LIGHT
+      completionId:
+      text: Reported
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 0
+      target: Maintenance
+      completionId: report.light.4
+      text: A resident on 4F says the light halfway down the hall keeps buzzing and
+        going out. I've logged it.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
     exit:
     - kind: 5
       target: 3F patrol
@@ -548,8 +569,8 @@ MonoBehaviour:
     objective: Reset the fourth-floor lighting
     guidance: At the far end of the 4F corridor, switch the local lighting control
       off first.
-    supervisorMessage: Got the light report. Try the local 4F lighting switch by
-      the back landing. Off, then on. Don't open the fitting yourself.
+    supervisorMessage: That sounds like the one they reported. Try the lighting
+      switch by the back landing. Off, then back on. Leave the fitting alone.
     protagonistDialogue: 
     nextStepId: maintenance.on
     conditions:

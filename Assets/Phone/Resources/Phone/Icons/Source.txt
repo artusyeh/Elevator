@@ -1,0 +1,7 @@
+Transparent PNGs rasterized from the original vector artwork, with white glyphs for Unity tinting.
+
+Lucide 0.468.0 supplies the interface glyphs. See Lucide-LICENSE.txt.
+https://github.com/lucide-icons/lucide/tree/0.468.0/icons
+
+WhatsApp app and message glyph by Font Awesome Free 6.7.2. See Font-Awesome-LICENSE.txt (icons licensed CC BY 4.0; brand marks identify their respective services).
+https://github.com/FortAwesome/Font-Awesome/blob/6.7.2/svgs/brands/whatsapp.svg

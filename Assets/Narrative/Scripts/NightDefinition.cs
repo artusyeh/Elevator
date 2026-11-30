@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-public enum NarrativeActionKind { Message,Subtitle,SetTime,TaskStatus,MaintenanceStatus,Record,SetFlag,SetCircuit,LightingMood,DoorLock,DoorOpen,Elevator,CctvChannel,MoveActor,Sound,SetActive,LightIntensity,Weather,InvokeBinding,Sequence,Battery,AdvanceTime,Animation,RestrictPlayer,Scene,Fade,PhoneCall,CameraFault,LightFault,RingTelephone,SeatLock,ElevatorDoors,CloseFloorDoors,ManagementNotice }
+public enum NarrativeActionKind { Message,Subtitle,SetTime,TaskStatus,MaintenanceStatus,Record,SetFlag,SetCircuit,LightingMood,DoorLock,DoorOpen,Elevator,CctvChannel,MoveActor,Sound,SetActive,LightIntensity,Weather,InvokeBinding,Sequence,Battery,AdvanceTime,Animation,RestrictPlayer,Scene,Fade,PhoneCall,CameraFault,LightFault,RingTelephone,SeatLock,ElevatorDoors,CloseFloorDoors,ManagementNotice,Dialogue }
 [Serializable]public class NarrativeAction
 {
     public NarrativeActionKind kind;
@@ -49,6 +49,7 @@ public sealed class NightDefinition : ScriptableObject
     public string approachSignal="approach.apartment";
     public PhoneStoryMessage[] approachMessages=new PhoneStoryMessage[0];
     public PhoneManagementData management;
+    public DialogueLibrary dialogue;
     [Header("Building Services dashboard")]
     public string shiftLabel="Overnight security";
     public string staffPortalName="Aoba Property Management";

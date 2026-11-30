@@ -26,6 +26,12 @@ public sealed class ApartmentRuntimeBatcher : MonoBehaviour
         foreach(var item in FindObjectsByType<PhoneChargingStation>(FindObjectsSortMode.None))if(item.dockedPhone!=null)moving.Add(item.dockedPhone.transform);
         foreach(var clock in FindObjectsByType<NarrativeAnalogClock>(FindObjectsSortMode.None)){if(clock.hourPivot!=null)moving.Add(clock.hourPivot);if(clock.minutePivot!=null)moving.Add(clock.minutePivot);}
         foreach(var fault in FindObjectsByType<NarrativeLightFault>(FindObjectsSortMode.None))moving.Add(fault.transform);
+        // Inspection needs each prop's original local mesh. Static batching replaces it with
+        // a combined world-space mesh and a renderer-specific submesh range.
+        foreach(var item in FindObjectsByType<NarrativeInteractable>(FindObjectsSortMode.None))
+            if(item.document!=null)moving.Add(item.transform);
+        foreach(var desk in FindObjectsByType<NarrativeWorkstation>(FindObjectsSortMode.None))
+            moving.Add(desk.transform);
         foreach(var item in FindObjectsByType<ElevatorController>(FindObjectsSortMode.None))
         {
             if(item.cabin!=null)moving.Add(item.cabin);

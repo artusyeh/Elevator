@@ -24,7 +24,7 @@ public static partial class ApartmentBuilder
     {
         var existing=pages.FirstOrDefault(p=>p.page==PhoneApplications.Page.Management);var dashboard=existing.root!=null?existing.root.transform:AppPage(screen,"Management · Overview","Building Services",pages,PhoneApplications.Page.Management);
         apps.management=dashboard.gameObject;dashboard.Find("App Title").GetComponent<Text>().fontSize=36;
-        foreach(var child in dashboard.Cast<Transform>().ToArray())if(child.name!="App Background"&&child.name!="Back"&&child.name!="App Title"&&!(child.name=="Divider"&&((RectTransform)child).anchoredPosition.y>550))UnityEngine.Object.DestroyImmediate(child.gameObject);
+        foreach(var child in dashboard.Cast<Transform>().ToArray())if(child.name!="App Background"&&child.name!="Back"&&child.name!="App Title"&&child.name!="Start Shift"&&!(child.name=="Divider"&&((RectTransform)child).anchoredPosition.y>550))UnityEngine.Object.DestroyImmediate(child.gameObject);
         Copy("Office Heading",dashboard,"Security office",new Vector2(680,84),new Vector2(0,472),56,true);
         var night=Copy("Night and Shift",dashboard,"",new Vector2(680,52),new Vector2(0,398),31,false,managementMuted);night.gameObject.SetActive(false);
         Copy("Shift Status Label",dashboard,"Shift status",new Vector2(300,52),new Vector2(-190,315),26,false,managementMuted);
@@ -138,24 +138,22 @@ public static partial class ApartmentBuilder
     }
     public static string InstallDeskPhoneCharger()
     {
-        var office=GameObject.Find("Management Room").transform;var existing=office.Find("Desk Phone Charger");if(existing!=null){FitDeskChargerSupply(existing);PrefabUtility.SaveAsPrefabAsset(existing.gameObject,"Assets/Phone/Desk Phone Charger.prefab");SaveApartment();return "Charger cable connected to the existing desk power outlet.";}
+        EnsureApartment();
+        var office=GameObject.Find("Management Room").transform;
+        var existing=office.Find("Desk Phone Charger");
+        if(existing!=null)
+        {
+            var fit=RefitDeskCharger(existing.GetComponent<PhoneChargingStation>());
+            PrefabUtility.SaveAsPrefabAsset(existing.gameObject,"Assets/Phone/Desk Phone Charger.prefab");
+            SaveApartment();
+            return fit;
+        }
         var station=G("Desk Phone Charger",office);station.position=new Vector3(-3.42f,.779f,2.59f);var charger=station.gameObject.AddComponent<PhoneChargingStation>();
         var hit=station.gameObject.AddComponent<BoxCollider>();hit.center=new Vector3(-.015f,.025f,0);hit.size=new Vector3(.17f,.06f,.23f);
         var placement=G("Phone Placement",station);placement.localPosition=new Vector3(0,.007f,0);placement.localRotation=Quaternion.Euler(90,0,0);charger.phonePlacement=placement;
         var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(PhonePath);var source=prefab.transform.Find("Presentation Rig/Replaceable Phone Model");var model=UnityEngine.Object.Instantiate(source.gameObject,placement,false);model.name="Docked Phone";charger.dockedPhone=model;
         foreach(var t in model.GetComponentsInChildren<Transform>())t.gameObject.layer=0;foreach(var renderer in model.GetComponentsInChildren<Renderer>())renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;model.SetActive(false);
-        PhonePart("USB Charger",station,new Vector3(-.06f,.016f,.13f),new Vector3(.034f,.032f,.044f),prefab.GetComponentsInChildren<Renderer>(true).First(r=>r.name=="Rounded Body").sharedMaterial,.004f);
-        CommonRoute("Charging Cable",station,.002f,"Black Rubber",new Vector3(0,.006f,-.082f),new Vector3(-.055f,.006f,-.11f),new Vector3(-.08f,.006f,-.035f),new Vector3(-.08f,.006f,.08f),new Vector3(-.06f,.012f,.11f));
-        B("USB Connector",station,new Vector3(0,.006f,-.082f),new Vector3(.011f,.004f,.009f),"Stainless Steel",false,.001f);
-        // A short mains lead descends behind the desk to the existing service area.
-        FitDeskChargerSupply(station);
+        RefitDeskCharger(charger);
         PrefabUtility.SaveAsPrefabAsset(station.gameObject,"Assets/Phone/Desk Phone Charger.prefab");EditorSceneManager.MarkSceneDirty(office.gameObject.scene);EditorSceneManager.SaveScene(office.gameObject.scene);AssetDatabase.SaveAssets();return "Desk charger fitted on the free front-left desk corner; 12% per minute, editable placement and cable.";
-    }
-    static void FitDeskChargerSupply(Transform station)
-    {
-        var original=station.Find("Charger Supply Lead");var lead=CommonRoute("Charger Supply Lead",station,.0025f,"Black Rubber",new Vector3(-.06f,.016f,.153f),new Vector3(-.11f,.006f,.18f),new Vector3(-.12f,-.12f,.22f),new Vector3(-.12f,-.62f,.22f),new Vector3(-.12f,-.62f,1.57f),new Vector3(1.14f,-.62f,1.61f),new Vector3(1.19f,-.439f,1.61f));
-        if(original!=null){original.GetComponent<MeshFilter>().sharedMesh=lead.GetComponent<MeshFilter>().sharedMesh;UnityEngine.Object.DestroyImmediate(lead.gameObject);}
-        if(station.Find("Mains Plug")==null)PhonePart("Mains Plug",station,new Vector3(1.19f,-.439f,1.61f),new Vector3(.032f,.030f,.024f),AssetDatabase.LoadAssetAtPath<Material>("Assets/Phone/Materials/Black Body.mat"),.004f);
-        foreach(var part in station.GetComponentsInChildren<Transform>(true))part.gameObject.layer=0;
     }
 }

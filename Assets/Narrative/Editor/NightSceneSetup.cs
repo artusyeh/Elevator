@@ -89,7 +89,8 @@ public static partial class ApartmentBuilder
         foreach(var spawn in new[]{new{name="spawn.office",at=new Vector3(-4.3f,.05f,4.6f)},new{name="spawn.utility",at=new Vector3(-3.7f,.05f,7.2f)},new{name="spawn.floor2",at=new Vector3(.4f,2.95f,7)},new{name="spawn.floor3",at=new Vector3(.4f,5.85f,6)},new{name="spawn.floor4",at=new Vector3(.4f,8.75f,9.6f)}}){var marker=G(spawn.name,root);marker.position=spawn.at;StoryBind(marker.gameObject,spawn.name);}
         var officeDoor=office.GetComponentInChildren<StairAccessDoor>();StoryBind(officeDoor.gameObject,"office.door").door=officeDoor;
         for(int floor=2;floor<=6;floor++)StoryZone(root,"Residential Area "+floor,"floor."+floor,new Vector3(0,(floor-1)*2.9f+.9f,6.2f),new Vector3(3.7f,1.8f,12.2f));
-        var corridor2=GameObject.Find("Floor 2").transform.Find("Residential Corridor");var door203=corridor2.Cast<Transform>().Where(t=>t.name=="Apartment Door").OrderBy(t=>Vector3.Distance(t.position,new Vector3(-1.94f,2.9f,8.2f))).First();var inspect=door203.gameObject.AddComponent<NarrativeInteractable>();inspect.prompt="Inspect Lock 203";inspect.signal="inspect.door.203";inspect.observation="203 is locked. The latch feels secure.";
+        var door203=ApartmentRoomAudit.FindDoor(GameObject.Find("Apartment").transform,"203");
+        var inspect=door203.gameObject.AddComponent<NarrativeInteractable>();inspect.prompt="Inspect Lock 203";inspect.signal="inspect.door.203";inspect.observation="203 is locked. The latch feels secure.";
         foreach(int floor in new[]{2,4})
         {
             var corridor=GameObject.Find("Floor "+floor).transform.Find("Residential Corridor");var fixture=corridor.Cast<Transform>().Where(t=>t.name=="Fluorescent Light").OrderBy(t=>Mathf.Abs(t.position.z-6.5f)).First();

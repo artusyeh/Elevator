@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 835c2eba6a0e07a45a41bf16ee2d071c, type: 3}
+  m_Name: Game Typography
+  m_EditorClassIdentifier: 
+  regular: {fileID: 12800000, guid: 4e83caba755e1fc46917da409ac20d8c, type: 3}
+  light: {fileID: 12800000, guid: daf2a943c0246b44486b168692fb4d6d, type: 3}
+  medium: {fileID: 12800000, guid: 3e2fff5196e71a1438345782958c1dec, type: 3}
+  semiBold: {fileID: 12800000, guid: 04b223e2200f5f6409df529b4ef95cd9, type: 3}
+  regularSdf: {fileID: 11400000, guid: f43034a606b0922498b0709a25b4191d, type: 2}
+  lightSdf: {fileID: 11400000, guid: f5add4ea673f3744a9ad48efec527e4d, type: 2}
+  mediumSdf: {fileID: 11400000, guid: 7ec9e298c4758004a80cf378fde18454, type: 2}
+  semiBoldSdf: {fileID: 11400000, guid: d43c3afe50e06774ba597526c4ddf64b, type: 2}
+  inspectionSdf: {fileID: 11400000, guid: 995451a3929134a47b8d827351f5aabe, type: 2}
+  primary: {r: 0.87, g: 0.86, b: 0.82, a: 1}
+  muted: {r: 0.67, g: 0.67, b: 0.63, a: 1}

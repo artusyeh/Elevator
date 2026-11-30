@@ -19,6 +19,7 @@ using UnityEngine;
     public Vector3 playerPosition,playerRotation,eyeRotation;
     public List<string> signals=new List<string>(),keys=new List<string>();
     public List<string> stepSignals=new List<string>(),completedSteps=new List<string>();
+    public List<string> heardDialogue=new List<string>();
     public List<NarrativeValue> tasks=new List<NarrativeValue>(),requests=new List<NarrativeValue>(),circuits=new List<NarrativeValue>(),cctv=new List<NarrativeValue>();
     public List<PhoneStoryMessage> messages=new List<PhoneStoryMessage>();
     public List<PhoneManagementData.Record> records=new List<PhoneManagementData.Record>();

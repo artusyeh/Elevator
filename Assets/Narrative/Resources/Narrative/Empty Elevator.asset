@@ -104,6 +104,24 @@ MonoBehaviour:
       value: 
       checkCurrentStateOnEnter: 1
     timeout: 75
+  - delay: 0
+    actions:
+    - kind: 34
+      target: elevator.empty
+      completionId:
+      text:
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    waitForCompletion: 0
+    completion:
+      kind: 0
+      target:
+      value:
+      checkCurrentStateOnEnter: 0
+    timeout: 75
   - delay: 4
     actions:
     - kind: 31

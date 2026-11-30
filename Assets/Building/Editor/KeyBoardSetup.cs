@@ -46,7 +46,7 @@ public static partial class ApartmentBuilder
         foreach(var old in apartment.GetComponentsInChildren<KeyPickup>(true).Where(k=>k.keyId=="Stairwell"&&!k.transform.IsChildOf(board)).ToArray())old.gameObject.SetActive(false);
         foreach(var id in AccessibleUnits)
         {
-            var door=apartment.Find("Floor "+id[0]+"/Residential Corridor").Cast<Transform>().First(t=>t.name=="Apartment Door"&&t.GetComponentsInChildren<TextMesh>(true).Any(x=>x.text==id));
+            var door=ApartmentRoomAudit.FindDoor(apartment,id);
             var target=door.GetComponent<RoomAccessLock>()??door.gameObject.AddComponent<RoomAccessLock>();target.roomNumber=id;target.requiredKeyId="Room "+id;target.locked=true;EditorUtility.SetDirty(target);
         }
         foreach(string path in new[]{BuildingBase+"Prefabs/Key Cabinet.prefab",Base+"Prefabs/Entrance Interior.prefab"})

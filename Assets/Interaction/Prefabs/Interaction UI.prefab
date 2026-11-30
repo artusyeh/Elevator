@@ -127,7 +127,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.87, g: 0.86, b: 0.82, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -135,7 +135,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_FontData:
-    m_Font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
+    m_Font: {fileID: 12800000, guid: 4e83caba755e1fc46917da409ac20d8c, type: 3}
     m_FontSize: 14
     m_FontStyle: 0
     m_BestFit: 0
@@ -161,6 +161,7 @@ GameObject:
   - component: {fileID: 5288927150197184160}
   - component: {fileID: 385158754760447584}
   - component: {fileID: 4532374290137473549}
+  - component: {fileID: 6030836140186672468}
   m_Layer: 5
   m_Name: Interaction UI
   m_TagString: Untagged
@@ -267,3 +268,15 @@ MonoBehaviour:
   idleOpacity: 0.4
   interactionOpacity: 0.9
   transitionSeconds: 0.14
+--- !u!114 &6030836140186672468
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6485504793428513277}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eed31a7d429789c4eb2c94373c3e1a27, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:

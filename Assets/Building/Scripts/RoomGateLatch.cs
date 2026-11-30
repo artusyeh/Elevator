@@ -14,8 +14,9 @@ public sealed class RoomGateLatch : MonoBehaviour,IInteractionTarget
     public bool CanInteract(InteractionScanner source)=>isActiveAndEnabled;
     public void Interact(InteractionScanner source)
     {
-        if(locked){if(!BuildingKeys.Has(requiredKeyId))return;locked=false;}
+        if(locked){if(!BuildingKeys.Has(requiredKeyId)){StoryDirector.DoorInteraction(this,null,requiredKeyId);return;}locked=false;}
         open=!open;
+        StoryDirector.DoorInteraction(this,open);
     }
     public void Tick(float dt)
     {

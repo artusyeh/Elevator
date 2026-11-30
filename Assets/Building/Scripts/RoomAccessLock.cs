@@ -16,8 +16,8 @@ public sealed class RoomAccessLock : MonoBehaviour,IInteractionTarget
     public bool CanInteract(InteractionScanner source)=>isActiveAndEnabled&&(locked||entrance!=null);
     public void Interact(InteractionScanner source)
     {
-        if(gate!=null&&!gate.open&&(entrance==null||!entrance.open))return;
-        if(locked){if(!BuildingKeys.Has(requiredKeyId))return;locked=false;if(entrance!=null)entrance.SetLocked(false);}
+        if(gate!=null&&!gate.open&&(entrance==null||!entrance.open)){StoryDirector.DoorInteraction(this,null,"gate",roomNumber);return;}
+        if(locked){if(!BuildingKeys.Has(requiredKeyId)){StoryDirector.DoorInteraction(this,null,"key",roomNumber);return;}locked=false;if(entrance!=null)entrance.SetLocked(false);}
         if(entrance!=null)entrance.Interact(source);
     }
     void Update()

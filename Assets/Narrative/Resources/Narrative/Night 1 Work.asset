@@ -42,12 +42,12 @@ MonoBehaviour:
     status: 0
   requests:
   - reference: N1-LIGHT
-    time: 01:10
+    time: 23:15
     location: 4F corridor
     title: Flickering corridor light
     status: Reported
-    description: Fluorescent fitting buzzes and briefly goes dark. Reset the local
-      4F lighting switch, then inspect the fitting again.
+    description: A resident reports that the light halfway down the fourth-floor
+      hall keeps buzzing and going dark.
   - reference: N1-CCTV
     time: 22:10
     location: Security office / 1F utility room

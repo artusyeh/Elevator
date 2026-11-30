@@ -17,7 +17,7 @@ public static partial class ApartmentBuilder
     }
     static RoomSpace RoomPlan(string id)
     {
-        bool left=id=="201"||id=="503";int bay=(int.Parse(id.Substring(1))-1)/2;
+        int unit=int.Parse(id.Substring(1));bool left=unit%2==1;int bay=(unit-1)/2;
         return new RoomSpace{id=id,floor=id[0]-'0',side=left?-1:1,depth=left?3.98f:3.08f,minZ=bay==0?.26f:bay==1?3.50f:6.64f,maxZ=bay==0?3.46f:bay==1?6.60f:8.99f};
     }
     static Material InteriorMaterial(string name,Color color,float smooth=.2f)
@@ -106,7 +106,7 @@ public static partial class ApartmentBuilder
         B("Outer Wall",room,s.At(s.depth,1.34f,s.length*.5f),new Vector3(.12f,2.68f,s.length),wall,true,.002f);
         foreach(float z in new[]{.057f,s.length-.057f})B("Skirting",room,s.At(width*.5f,.055f,z),new Vector3(width,.11f,.014f),"Household Timber",false,.001f);
         B("Skirting",room,s.At(s.depth-.068f,.055f,s.length*.5f),new Vector3(.014f,.11f,s.length),"Household Timber",false,.001f);
-        var corridor=floor.Find("Residential Corridor");var door=corridor.Cast<Transform>().First(t=>t.name=="Apartment Door"&&t.GetComponentsInChildren<TextMesh>(true).Any(x=>x.text==s.id));RoomOpening(corridor,door);OperableRoomDoor(door);
+        var door=ApartmentRoomAudit.FindDoor(floor.parent,s.id);RoomOpening(door.parent,door);OperableRoomDoor(door);
         return room;
     }
     static void InteriorLight(Transform room,RoomSpace s,Vector3 at,bool warm,float intensity)

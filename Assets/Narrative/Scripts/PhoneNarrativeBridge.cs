@@ -100,7 +100,7 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
     {
         if(!StoryActive||index<0||index>=StoryDirector.Active.state.records.Count)return;var record=StoryDirector.Active.state.records[index];var doc=ScriptableObject.CreateInstance<NarrativeDocument>();doc.title=record.title;doc.body=record.time+"\n"+record.location+"\n\n"+record.description;StoryDirector.Active.Presentation.Read(doc);Destroy(doc);
     }
-    public void BeginShift(){var director=StoryDirector.Active;var zone=director.Binding("office.zone");var player=InteractionScanner.Active;if(zone!=null&&player!=null&&zone.GetComponent<BoxCollider>().bounds.Contains(player.transform.position+Vector3.up*.5f))StoryDirector.Signal("shift.begin");else director.Remind();}
+    public void BeginShift()=>StoryDirector.Active?.TryBeginShift();
     public void ShowReport(){reportInput.text="";reportForm.SetActive(true);}
     public void CancelReport(){reportForm.SetActive(false);}
     public void SubmitReport(){if(StoryActive&&StoryDirector.Active.TrySubmitReport(reportInput.text))reportForm.SetActive(false);}

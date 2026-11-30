@@ -1,0 +1,10 @@
+Barlow Semi Condensed (Light, Regular, Medium and SemiBold) and Barlow Condensed
+(Regular) from Jeremy Tribby's official release 1.422. Unmodified TrueType files.
+https://github.com/jpt/barlow/releases/tag/1.422
+https://github.com/jpt/barlow/tree/1.422/fonts/ttf
+SIL Open Font License 1.1. See Barlow-OFL.txt for the original notice and terms.
+
+Barlow Semi Condensed is the interface family. Examination descriptions use the
+Condensed cut to emphasize the narrower body typography seen in the references.
+IBM Plex Sans Regular supplies only characters missing from Barlow, such as
+the existing objective arrows and receipt ticks. Its notice is in license.txt.

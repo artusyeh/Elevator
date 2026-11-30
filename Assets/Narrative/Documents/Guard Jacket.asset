@@ -20,3 +20,6 @@ MonoBehaviour:
     There
     is an old bus ticket in one pocket and a dry pen in the other. Whoever wore it
     seems to have expected to come back.'
+  previewPart: Leather Jacket Model
+  previewEuler: {x: -4, y: 164, z: -2}
+  previewFraming: 1.14

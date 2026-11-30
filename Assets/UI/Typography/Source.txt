@@ -1,0 +1,6 @@
+IBM Plex Sans, static TrueType faces Light, Regular, Medium, and SemiBold.
+Source: IBM Plex official release v6.4.0
+https://github.com/IBM/plex/releases/tag/v6.4.0
+Archive: IBM-Plex-Sans.zip
+SHA-256: E9CAC220220F66E8C3B903320A1EBD0E0BCFBFD216772879D33CC71DE94570AB
+The font binaries are unmodified. The original SIL Open Font License 1.1 and copyright notice are in license.txt.

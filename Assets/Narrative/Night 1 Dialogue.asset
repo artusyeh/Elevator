@@ -1,0 +1,557 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c01627ff263f9f449947774371c77d0, type: 3}
+  m_Name: Night 1 Dialogue
+  m_EditorClassIdentifier: 
+  entries:
+  - id: opening
+    category: 2
+    priority: 20
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Two months behind on rent.
+      seconds: 2.3
+      pauseAfter: 0.5
+      voice: {fileID: 0}
+    - speaker: 
+      text: Then this guy calls. Overnight security. Starts tonight.
+      seconds: 3.3
+      pauseAfter: 0.4
+      voice: {fileID: 0}
+    - speaker: 
+      text: He didn't even ask for an interview.
+      seconds: 2.6
+      pauseAfter: 0.7
+      voice: {fileID: 0}
+    - speaker: 
+      text: Whatever. I need the money.
+      seconds: 2.4
+      pauseAfter: 0.3
+      voice: {fileID: 0}
+  - id: alley.arrive
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: This should be the right street.
+      seconds: 2.3
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: apartment.approach
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Oh God... This is the place?
+      seconds: 2.6
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: office.enter
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Okay. At least there's a chair.
+      seconds: 2.5
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: guard.jacket
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Wait, is this his jacket?
+      seconds: 2.1
+      pauseAfter: 0.55
+      voice: {fileID: 0}
+    - speaker: 
+      text: Why wouldn't he take it with him?
+      seconds: 2.5
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: guard.log
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: He didn't finish the report.
+      seconds: 2.1
+      pauseAfter: 0.45
+      voice: {fileID: 0}
+    - speaker: 
+      text: Maybe he thought he'd be right back.
+      seconds: 2.8
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: guard.note
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: He wrote down 201. What was he going to ask her?
+      seconds: 3.2
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: rules.read
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: What the hell are these rules?
+      seconds: 2.2
+      pauseAfter: 0.5
+      voice: {fileID: 0}
+    - speaker: 
+      text: Is this some kind of joke?
+      seconds: 2.3
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: cctv.fault
+    category: 3
+    priority: 30
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Seriously? First night and it's already broken.
+      seconds: 3.4
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: cctv.fixed
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: There we go. Just a bad feed.
+      seconds: 2.4
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: reminder.keys
+    category: 1
+    priority: 10
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Right. Stairwell key before I go upstairs.
+      seconds: 3
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: reminder.rules
+    category: 1
+    priority: 10
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: 
+      text: I still need to finish reading the rules.
+      seconds: 2.8
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: reminder.report
+    category: 1
+    priority: 10
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Report first. Then I can go home.
+      seconds: 2.7
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: key.stairs
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Stairwell. Got it.
+      seconds: 1.9
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: stairs.locked
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: They lock the stairs? Isn't that a fire hazard?
+      seconds: 3.1
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: inspect.door.203
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Locked. Good.
+      seconds: 1.8
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: inspect.light.2
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: These are working, at least.
+      seconds: 2.2
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: inspect.light.4
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Okay. The buzzing stopped.
+      seconds: 2.2
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: light.fault
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Is it supposed to make that noise?
+      seconds: 2.7
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: late.exit
+    category: 1
+    priority: 10
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: I can't leave before I send the report.
+      seconds: 2.8
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: phone.quiet
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Nothing.
+      seconds: 1.5
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: slam.reaction
+    category: 3
+    priority: 30
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Oh shit!
+      seconds: 1.3
+      pauseAfter: 0.35
+      voice: {fileID: 0}
+    - speaker: 
+      text: What was that?
+      seconds: 1.7
+      pauseAfter: 0.6
+      voice: {fileID: 0}
+    - speaker: 
+      text: Hello? Is someone there?
+      seconds: 2.2
+      pauseAfter: 1.7
+      voice: {fileID: 0}
+    - speaker: 
+      text: ...Okay. I'm going back downstairs.
+      seconds: 3
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: call.greeting
+    category: 2
+    priority: 20
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Hello? Security office.
+      seconds: 2.2
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: call.question
+    category: 2
+    priority: 20
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Hello?
+      seconds: 1.45
+      pauseAfter: 0.95
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Can you hear me?
+      seconds: 1.9
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: call.after
+    category: 2
+    priority: 20
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: 
+      text: What the fuck? Who does that at this hour?
+      seconds: 3.25
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: elevator.empty
+    category: 3
+    priority: 30
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Huh? Someone's still up?
+      seconds: 2.1
+      pauseAfter: 0.6
+      voice: {fileID: 0}
+    - speaker: 
+      text: Wait... Nobody's inside?
+      seconds: 2.4
+      pauseAfter: 0.75
+      voice: {fileID: 0}
+    - speaker: 
+      text: Probably just another thing that needs fixing.
+      seconds: 3.2
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: shift.done
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Finally... I need some sleep.
+      seconds: 2.55
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: alley.home
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Six more nights. I can do this.
+      seconds: 2.8
+      pauseAfter: 0
+      voice: {fileID: 0}
+  - id: alley.po
+    category: 3
+    priority: 30
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: ...What the hell was that?
+      seconds: 2.8
+      pauseAfter: 0
+      voice: {fileID: 0}
+  routes:
+  - trigger:
+      kind: 1
+      target: Alley
+      value: 
+      checkCurrentStateOnEnter: 0
+    step: arrival
+    dialogueId: alley.arrive
+  - trigger:
+      kind: 0
+      target: approach.apartment
+      value: 
+      checkCurrentStateOnEnter: 0
+    step: arrival
+    dialogueId: apartment.approach
+  - trigger:
+      kind: 1
+      target: office.zone
+      value: 
+      checkCurrentStateOnEnter: 0
+    step: begin
+    dialogueId: office.enter
+  - trigger:
+      kind: 3
+      target: inspect.guard-jacket
+      value: 
+      checkCurrentStateOnEnter: 0
+    step: 
+    dialogueId: guard.jacket
+  - trigger:
+      kind: 3
+      target: inspect.guard-logbook
+      value: 
+      checkCurrentStateOnEnter: 0
+    step: 
+    dialogueId: guard.log
+  - trigger:
+      kind: 3
+      target: inspect.unfinished-note
+      value: 
+      checkCurrentStateOnEnter: 0
+    step: 
+    dialogueId: guard.note
+  - trigger:
+      kind: 0
+      target: rules.read
+      value: 
+      checkCurrentStateOnEnter: 0
+    step: rules
+    dialogueId: rules.read
+  - trigger:
+      kind: 13
+      target: security.monitors
+      value: 
+      checkCurrentStateOnEnter: 0
+    step: cctv
+    dialogueId: cctv.fault
+  - trigger:
+      kind: 7
+      target: CCTV Cameras
+      value: on
+      checkCurrentStateOnEnter: 0
+    step: camera.on
+    dialogueId: cctv.fixed
+  - trigger:
+      kind: 4
+      target: Stairwell
+      value: 
+      checkCurrentStateOnEnter: 0
+    step: keys
+    dialogueId: key.stairs
+  - trigger:
+      kind: 20
+      target: 
+      value: Stairwell
+      checkCurrentStateOnEnter: 0
+    step: keys
+    dialogueId: stairs.locked
+  - trigger:
+      kind: 20
+      target: 
+      value: Stairwell
+      checkCurrentStateOnEnter: 0
+    step: patrol2
+    dialogueId: stairs.locked
+  - trigger:
+      kind: 0
+      target: light.fault.approached
+      value: 
+      checkCurrentStateOnEnter: 0
+    step: patrol4
+    dialogueId: light.fault
+  - trigger:
+      kind: 20
+      target: shift.exit
+      value: 
+      checkCurrentStateOnEnter: 0
+    step: 
+    dialogueId: late.exit
+  - trigger:
+      kind: 20
+      target: desk.telephone
+      value: quiet
+      checkCurrentStateOnEnter: 0
+    step: 
+    dialogueId: phone.quiet
+  - trigger:
+      kind: 17
+      target: door.slam.done
+      value: 
+      checkCurrentStateOnEnter: 0
+    step: slam
+    dialogueId: slam.reaction
+  - trigger:
+      kind: 0
+      target: report.submitted
+      value: 
+      checkCurrentStateOnEnter: 0
+    step: report
+    dialogueId: shift.done
+  - trigger:
+      kind: 1
+      target: Alley
+      value: 
+      checkCurrentStateOnEnter: 0
+    step: leave
+    dialogueId: alley.home
+  - trigger:
+      kind: 17
+      target: alley.voice.done
+      value: 
+      checkCurrentStateOnEnter: 0
+    step: alley.voice
+    dialogueId: alley.po

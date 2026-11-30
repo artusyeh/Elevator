@@ -19,9 +19,11 @@ public sealed class InteractionScanner : MonoBehaviour
     int ignoreInputFrame=-1;
     public void IgnoreInputThisFrame(){ignoreInputFrame=Time.frameCount;}
     public IInteractionTarget FocusedTarget { get; private set; }
-    public bool UiVisible=>isActiveAndEnabled&&eyes!=null&&eyes.isActiveAndEnabled&&eyes==Camera.main&&
-        (walker==null||walker.isActiveAndEnabled)&&Cursor.lockState==CursorLockMode.Locked&&Time.timeScale>0&&
-        !menuOpen&&!cutscenePlaying&&!documentOpen&&!phoneOpen;
+    bool GameplayInputAvailable=>isActiveAndEnabled&&eyes!=null&&eyes.isActiveAndEnabled&&eyes==Camera.main&&
+        (walker==null||walker.isActiveAndEnabled)&&Time.timeScale>0&&
+        !menuOpen&&!cutscenePlaying&&!documentOpen&&!phoneOpen&&
+        (StoryDirector.DialogueRestrictions & DialogueControls.Interaction)==0;
+    public bool UiVisible=>GameplayInputAvailable&&Cursor.lockState==CursorLockMode.Locked;
     readonly RaycastHit[] buffer=new RaycastHit[32];
     AlleyStudy.AlleyWalker walker;
     void Awake(){walker=GetComponent<AlleyStudy.AlleyWalker>();}
@@ -58,6 +60,15 @@ public sealed class InteractionScanner : MonoBehaviour
     public bool TryInteract(Ray ray,float maximumDistance=-1,bool elevatorOnly=false)
     {
         if(!UiVisible)return false;
+        return UseTarget(ray,maximumDistance,elevatorOnly);
+    }
+#if UNITY_EDITOR
+    // A headless editor has no game window in which to lock the OS cursor.
+    public bool TryInteractInBatchTest(Ray ray) =>
+        Application.isBatchMode&&GameplayInputAvailable&&UseTarget(ray,-1,false);
+#endif
+    bool UseTarget(Ray ray,float maximumDistance,bool elevatorOnly)
+    {
         var target=Probe(ray,maximumDistance);if(target==null||(elevatorOnly&&!(target is ElevatorButton)))return false;
         target.Interact(this);Interacted?.Invoke(target);return true;
     }
