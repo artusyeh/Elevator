@@ -21,14 +21,24 @@ public sealed class StoryDirector : MonoBehaviour
     public bool Opening {get;private set;}
     public bool Running=>state!=null&&!state.completed;
     public string CurrentId=>Running&&state.index<definition.beats.Length?definition.beats[state.index].id:"complete";
-    public DateTime Clock=>DateTime.ParseExact(definition.date,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture).AddSeconds(state.seconds);
+    public bool Working=>Running&&!Opening&&CurrentId==definition.workBeatId;
+    public bool OrdinaryElevatorAvailable=>Running&&!Opening&&runningSequences.Count==0&&
+        state.pendingWorkEncounters.Count==0;
+    public bool OfficeEncounterAvailable=>Working&&OrdinaryElevatorAvailable&&!Dialogue.HasMandatory;
+    public int FinishedWorkCount => definition?.management?.assignments?.Count(task=>
+        task.requirements.Length>0&&state!=null&&NarrativeWork.Finished(state,task.id))??0;
+    public bool WorkTaskAvailable(string id)=>Working&&work.TaskAvailable(id);
+    public DateTime Clock=>definition.CalendarDate.AddSeconds(state.seconds);
+    public static DateTime CurrentClock => Active != null && Active.state != null
+        ? Active.Clock
+        : NightDefinition.CampaignStart.AddHours(22);
     public string ClockText=>Clock.ToString("HH:mm");
     public string ManagementNoticeTitle=>state!=null&&state.hasManagementNotice?state.managementNoticeTitle:definition.managementNoticeTitle;
     public string ManagementNotice=>state!=null&&state.hasManagementNotice?state.managementNotice:definition.managementNotice;
     public string ShiftStatus=>state!=null&&(state.completed||Has("leave.allowed")||Has("shift.completed"))?"Completed":state!=null&&(state.completedSteps.Contains("begin")||Has("shift.active"))?"Active":"Awaiting sign-in";
     public void SetManagementNotice(string title,string body){if(state==null)return;state.hasManagementNotice=true;state.managementNoticeTitle=title??"";state.managementNotice=body??"";Changed?.Invoke();}
     public bool AllowLeave=>state==null||state.completed||Has("leave.allowed");
-    bool advancing,restoring,waitingForBeatPause;
+    bool advancing,restoring,waitingForBeatPause,savePending;
     [Min(10)]public float idleReminderSeconds=60;
     float inactivity,reminderCooldown;
     Vector3 lastPlayerPosition;
@@ -39,6 +49,8 @@ public sealed class StoryDirector : MonoBehaviour
     string resumeScene;
     bool skipOpeningRequested;
     readonly HashSet<string> runningSequences=new HashSet<string>();
+    NarrativeWork work;
+    string temporaryCheckpoint;
     float nextUiClock;
     public static string CheckpointPath {
         get {
@@ -56,7 +68,13 @@ public sealed class StoryDirector : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]static void Boot()
     {
         var scene=SceneManager.GetActiveScene().name;if(scene!="Alley"&&scene!="Apartment"||Active!=null)return;
-        var prefab=Resources.Load<GameObject>("Narrative/Narrative Runtime");if(prefab!=null)Instantiate(prefab);
+        EnsureRuntime();
+    }
+    public static StoryDirector EnsureRuntime()
+    {
+        if(Active!=null)return Active;
+        var prefab=Resources.Load<GameObject>("Narrative/Narrative Runtime");
+        return prefab!=null?Instantiate(prefab).GetComponent<StoryDirector>():null;
     }
     void Awake()
     {
@@ -65,6 +83,7 @@ public sealed class StoryDirector : MonoBehaviour
         Presentation=GetComponentInChildren<NarrativePresentation>(true);
         Dialogue=gameObject.AddComponent<DialoguePlayer>();
         Dialogue.Initialize(Presentation.subtitle);
+        work=new NarrativeWork(this);
     }
     void OnEnable(){SceneManager.sceneLoaded+=Loaded;InteractionScanner.Interacted+=Interacted;BuildingKeys.Changed+=KeysChanged;ChairSeat.OccupancyChanged+=SeatChanged;ElevatorController.Arrived+=LiftArrived;PhoneBattery.DockChanged+=PhoneDockChanged;}
     void OnDisable(){SceneManager.sceneLoaded-=Loaded;InteractionScanner.Interacted-=Interacted;BuildingKeys.Changed-=KeysChanged;ChairSeat.OccupancyChanged-=SeatChanged;ElevatorController.Arrived-=LiftArrived;PhoneBattery.DockChanged-=PhoneDockChanged;if(Active==this)Active=null;}
@@ -93,21 +112,28 @@ public sealed class StoryDirector : MonoBehaviour
     {
         var requested=GetNight(number);
         if(requested==null){Debug.LogWarning("Night "+number+" has no authored definition.");return;}
-        BeginNight(requested,loadArrival);
+        GameProgress.TryRead(out var progress);
+        BeginNight(requested,loadArrival,progress?.storyFlags,progress?.highestCompletedNight??0);
     }
+    public void DiscardTemporaryCheckpoint()=>temporaryCheckpoint=null;
     static NightDefinition GetNight(int number)=>number>=1&&number<=7?Resources.Load<NightDefinition>("Narrative/Night "+number):null;
     bool PlaysOpeningHere=>IsApartmentShowcase||SceneManager.GetActiveScene().name=="Alley";
-    void BeginNight(NightDefinition requested,bool loadArrival,PhoneStoryMessage[] carriedMessages=null)
+    void BeginNight(NightDefinition requested,bool loadArrival,IEnumerable<string> carriedRequests=null,int highestCompletedNight=0)
     {
-        StopAllCoroutines();runningSequences.Clear();waitingForBeatPause=false;skipOpeningRequested=false;Opening=false;restoring=true;
+        StopAllCoroutines();runningSequences.Clear();recentEvents.Clear();savePending=false;waitingForBeatPause=false;skipOpeningRequested=false;Opening=false;restoring=true;
         definition=requested;
-        state=new NightState{night=requested.nightNumber,seconds=definition.startSeconds,battery=definition.startingBattery};
-        foreach(var message in (carriedMessages??Array.Empty<PhoneStoryMessage>()).Concat(definition.history??Array.Empty<PhoneStoryMessage>()))
+        DiscardTemporaryCheckpoint();
+        PhoneControls.ResetForChapter();
+        LightingMoodController.ResetForChapter();
+        work=new NarrativeWork(this);
+        state=new NightState{night=requested.nightNumber,seconds=definition.startSeconds,battery=definition.startingBattery,highestCompletedNight=highestCompletedNight};
+        if(carriedRequests!=null)state.previousReportRequests.AddRange(carriedRequests);
+        foreach(var message in definition.history??Array.Empty<PhoneStoryMessage>())
             state.messages.Add(new PhoneStoryMessage{id=message.id,contact=message.contact,time=message.time,body=message.body,outgoing=message.outgoing,read=message.read});
         BuildingKeys.Restore(new string[0]);BuildingPower.RestoreState(new NarrativeValue[0],true);CctvSystem.RestoreSelections(new NarrativeValue[0]);
-        var phone=FindFirstObjectByType<PhoneBattery>();if(phone!=null)phone.ResetForNight(definition.startingBattery);
+        PhoneBattery.ResetForChapter(definition.startingBattery);
         Presentation.ResetView();restoring=false;Rebind();
-        if(loadArrival){Opening=true;Presentation.blackout.gameObject.SetActive(true);Presentation.blackout.alpha=1;resumeScene="start";SceneManager.LoadScene("Alley");}
+        if(loadArrival){Opening=true;Presentation.blackout.gameObject.SetActive(true);Presentation.blackout.alpha=1;resumeScene="start";GameTransitions.Load("Alley",highestCompletedNight>0?LoadingStyle.NightMarks:LoadingStyle.Brush,requested.nightNumber,highestCompletedNight);}
         else{Opening=PlaysOpeningHere;if(Opening){Presentation.blackout.gameObject.SetActive(true);Presentation.blackout.alpha=1;var scanner=InteractionScanner.Active;if(scanner!=null)scanner.cutscenePlaying=true;}StartCoroutine(BeginOpening());}
     }
     IEnumerator BeginOpening()
@@ -160,6 +186,8 @@ public sealed class StoryDirector : MonoBehaviour
             state.completionPauseElapsed+=Mathf.Max(0,seconds);
             if(state.completionPauseElapsed>=definition.beats[state.index].completionPause)Evaluate();
         }
+        if(Working&&runningSequences.Count==0&&!Dialogue.HasMandatory&&!Presentation.Busy&&(scan==null||!scan.phoneOpen))
+            work.Tick(Mathf.Max(0,seconds));
     }
     public bool Has(string signal)=>state!=null&&state.signals.Contains(signal);
     public static void Signal(string id){if(Active!=null)Active.Emit(id);}
@@ -192,6 +220,11 @@ public sealed class StoryDirector : MonoBehaviour
         var beat=definition.beats[state.index];for(int i=0;i<beat.conditions.Length;i++)if(beat.conditions[i].Matches(kind,target,value)&&!state.stepSignals.Contains("condition."+i)){state.stepSignals.Add("condition."+i);inactivity=0;}
         if(kind==StoryEventKind.Signal&&beat.waitForSignals.Contains(target)&&!state.stepSignals.Contains(target)){state.stepSignals.Add(target);inactivity=0;}
         RouteDialogue(kind,target,value,beat.id);
+        if(Working&&work.Observe(kind,target,value))
+        {
+            SaveCheckpoint();
+            Changed?.Invoke();
+        }
         Evaluate();
     }
     public void RecallObjective(){if(Running){var beat=definition.beats[state.index];Presentation.Objective(beat.objective,beat.guidance);}}
@@ -215,6 +248,7 @@ public sealed class StoryDirector : MonoBehaviour
         }
     }
     public bool PlayDialogue(string id, Action finished=null) => QueueDialogue(definition?.dialogue?.Find(id),finished);
+    internal bool PlayOfficeDialogue(DialogueEntry entry,Action finished)=>QueueDialogue(entry,finished);
     public bool CanStartDialogue(string id)
     {
         var entry=definition?.dialogue?.Find(id);
@@ -281,11 +315,15 @@ public sealed class StoryDirector : MonoBehaviour
             Changed?.Invoke();
             return;
         }
+        state.highestCompletedNight=Mathf.Max(state.highestCompletedNight,state.night);
+        var followUps=state.previousReportRequests??new List<string>();
+        if(!string.IsNullOrWhiteSpace(state.report)&&state.requests.Any(request=>request.id=="N1-LIGHT"&&request.value=="Inspected")&&
+            !followUps.Contains("N1-LIGHT"))followUps.Add("N1-LIGHT");
+        if(!GameProgress.Finish(state.night,followUps))Presentation.Notify("Chapter progress could not be saved.");
         var next=GetNight(state.night+1);
         if(next!=null)
         {
-            SaveCheckpoint();
-            BeginNight(next,true,state.messages.ToArray());
+            BeginNight(next,true,followUps,state.highestCompletedNight);
             return;
         }
         Presentation.Finish();
@@ -297,9 +335,11 @@ public sealed class StoryDirector : MonoBehaviour
         waitingForBeatPause=false;state.completionPauseElapsed=0;
         state.stepSignals.Clear();var beat=definition.beats[state.index];inactivity=0;
         Run(beat.enter);if(!string.IsNullOrEmpty(beat.supervisorMessage))Send("Supervisor",beat.supervisorMessage);if(!string.IsNullOrEmpty(beat.protagonistDialogue))Presentation.Say("Aki",beat.protagonistDialogue,5);
-        if(beat.scriptedSequence!=null)StartCoroutine(PlaySequence(beat.scriptedSequence));RecallObjective();
+        RecallObjective();
         for(int i=0;i<beat.conditions.Length;i++){var condition=beat.conditions[i];if(condition.checkCurrentStateOnEnter&&StateMatches(condition))state.stepSignals.Add("condition."+i);}
-        if(beat.checkpointOnBegin)SaveCheckpoint();Changed?.Invoke();
+        if(beat.checkpointOnBegin)SaveCheckpoint();
+        if(beat.scriptedSequence!=null)StartCoroutine(PlaySequence(beat.scriptedSequence));
+        Changed?.Invoke();
     }
     public void Run(NarrativeAction[] actions){if(actions!=null)foreach(var action in actions)Execute(action);}
     public void Execute(NarrativeAction action)
@@ -321,7 +361,7 @@ public sealed class StoryDirector : MonoBehaviour
             case NarrativeActionKind.Sequence:if(action.sequence!=null)StartCoroutine(PlaySequence(action.sequence));break;
             case NarrativeActionKind.Battery:var phone=FindFirstObjectByType<PhoneBattery>();if(phone!=null)phone.SetCharge(action.number);break;
             case NarrativeActionKind.RestrictPlayer:Presentation.Restrict(action.value);break;
-            case NarrativeActionKind.Scene:SaveCheckpoint();SceneManager.LoadScene(action.text);break;
+            case NarrativeActionKind.Scene:SaveCheckpoint();GameTransitions.Load(action.text,LoadingStyle.Seam);break;
             case NarrativeActionKind.Fade:StartCoroutine(FadeAndSignal(action));break;
             case NarrativeActionKind.PhoneCall:Presentation.Say(action.target,action.text,action.number>0?action.number:5,action.completionId);Presentation.Notify("Call · "+action.target);break;
             default:
@@ -331,12 +371,18 @@ public sealed class StoryDirector : MonoBehaviour
                 break;
         }
     }
-    IEnumerator PlaySequence(NarrativeSequence sequence)
+    IEnumerator PlaySequence(NarrativeSequence sequence)=>PlaySequence(sequence.sequenceId,sequence.cues);
+    internal void StartWorkEncounter(string id,NarrativeSequence.Cue[] cues)
     {
-        if(!runningSequences.Add(sequence.sequenceId))yield break;
+        SaveCheckpoint();
+        StartCoroutine(PlaySequence(id,cues));
+    }
+    IEnumerator PlaySequence(string id,NarrativeSequence.Cue[] cues)
+    {
+        if(!runningSequences.Add(id))yield break;
         try
         {
-            foreach(var cue in sequence.cues)
+            foreach(var cue in cues)
             {
                 if(cue.delay>0)yield return new WaitForSeconds(cue.delay);
                 long before=eventCounter;
@@ -346,27 +392,34 @@ public sealed class StoryDirector : MonoBehaviour
                 while(!(cue.completion.checkCurrentStateOnEnter&&StateMatches(cue.completion)) &&
                     !recentEvents.Any(e=>e.serial>before&&cue.completion.Matches(e.kind,e.target,e.value)))
                 {
-                    if(cue.completion.kind!=StoryEventKind.DialogueCompleted || !DialogueSuspended)
+                    if(Time.timeScale>0&&(cue.completion.kind!=StoryEventKind.DialogueCompleted || !DialogueSuspended))
                         waiting+=Time.unscaledDeltaTime;
-                    if(waiting>cue.timeout){Debug.LogWarning("Sequence timed out: "+sequence.sequenceId);yield break;}
+                    if(waiting>cue.timeout){Debug.LogWarning("Sequence timed out: "+id);yield break;}
                     yield return null;
                 }
             }
-            Publish(StoryEventKind.SequenceCompleted,sequence.sequenceId);
+            Publish(StoryEventKind.SequenceCompleted,id);
         }
-        finally{runningSequences.Remove(sequence.sequenceId);Presentation.Restrict(false);foreach(var seat in FindObjectsByType<ChairSeat>(FindObjectsSortMode.None))seat.standingLocked=false;}
+        finally{runningSequences.Remove(id);Presentation.Restrict(false);foreach(var seat in FindObjectsByType<ChairSeat>(FindObjectsSortMode.None))seat.standingLocked=false;if(savePending&&runningSequences.Count==0)SaveCheckpoint();}
     }
     IEnumerator FadeAndSignal(NarrativeAction action){yield return Presentation.Fade(action.value?1:0,Mathf.Max(.1f,action.number));if(!string.IsNullOrEmpty(action.completionId))Publish(StoryEventKind.Signal,action.completionId);}
     bool StateMatches(StoryCondition condition)
     {
         if(condition.kind==StoryEventKind.ItemCollected)return BuildingKeys.IsCollected(condition.target);
-        if(condition.kind==StoryEventKind.ItemReturned)return !BuildingKeys.IsCollected(condition.target)&&Has("returned."+condition.target);
+        if(condition.kind==StoryEventKind.ItemReturned)return !BuildingKeys.IsCollected(condition.target);
+        if(condition.kind==StoryEventKind.AreaEntered)return IsInArea(condition.target);
+        if(condition.kind==StoryEventKind.DoorUnlocked){var door=Binding(condition.target)?.door;return door!=null&&!door.locked;}
         if(condition.kind==StoryEventKind.CircuitChanged){var circuit=BuildingPower.Active!=null?BuildingPower.Active.circuits.FirstOrDefault(c=>c!=null&&c.id==condition.target):null;return circuit!=null&&BuildingPower.IsEnabled(circuit)==(condition.value=="on");}
         if(condition.kind==StoryEventKind.Signal&&condition.target=="phone.docked")return PhoneBattery.IsDocked;
         if(condition.kind==StoryEventKind.Signal&&condition.target=="phone.collected")return !PhoneBattery.IsDocked&&Has("phone.was.docked");
         var lift=FindFirstObjectByType<ElevatorController>();
         if(lift!=null){if(condition.kind==StoryEventKind.ElevatorArrived)return !lift.Moving&&lift.currentFloor.ToString()==condition.target;if(condition.kind==StoryEventKind.Signal&&condition.target=="elevator.opened")return !lift.Moving&&lift.DoorAmount>.999f;if(condition.kind==StoryEventKind.Signal&&condition.target=="elevator.closed")return lift.DoorAmount<.001f;}
         return false;
+    }
+    internal bool IsInArea(string id)
+    {
+        var player=InteractionScanner.Active;
+        return player!=null&&Binding(id)?.GetComponent<NarrativeSignalZone>()?.Contains(player.transform)==true;
     }
     void SeatChanged(ChairSeat seat,bool occupied){Publish(occupied?StoryEventKind.Sitting:StoryEventKind.Standing,"security.chair");}
     void LiftArrived(int floor){Publish(StoryEventKind.ElevatorArrived,floor.ToString());}
@@ -379,7 +432,7 @@ public sealed class StoryDirector : MonoBehaviour
     public void AddRecord(string title,string description){state.records.Add(new PhoneManagementData.Record{time=ClockText,title=title,location="Security office",description=description});}
     public void Send(string contact,string body,bool outgoing=false,string messageId=null)
     {
-        var message=new PhoneStoryMessage{id=messageId??"message."+state.messages.Count,contact=contact,time=Clock.ToString("yyyy-MM-dd HH:mm"),body=body,outgoing=outgoing,read=outgoing};
+        var message=new PhoneStoryMessage{id=messageId??"message."+state.messages.Count,contact=contact,time=Clock.ToString("yyyy-MM-dd HH:mm",System.Globalization.CultureInfo.InvariantCulture),body=body,outgoing=outgoing,read=outgoing};
         state.messages.Add(message);
         if(!outgoing)Presentation.NotifyMessage(message);
         Changed?.Invoke();
@@ -406,7 +459,8 @@ public sealed class StoryDirector : MonoBehaviour
         var scan=InteractionScanner.Active;var office=Binding("office.zone");
         if(scan==null||office==null||!office.GetComponent<BoxCollider>().bounds.Contains(scan.transform.position+Vector3.up*.5f)){Presentation.Notify("Submit the report from the security office.");return false;}
         if(string.IsNullOrWhiteSpace(body)||body.Trim().Length<12){Presentation.Notify("Please write a short account of your shift.");return false;}
-        state.report=body.Trim();AddRecord("Nightly report submitted",state.report);Signal("report.submitted");SaveCheckpoint();return true;
+        state.report=body.Trim();
+        AddRecord("Nightly report submitted",state.report);Signal("report.submitted");SaveCheckpoint();return true;
     }
     public bool CanTravel(string destination)
     {
@@ -453,64 +507,129 @@ public sealed class StoryDirector : MonoBehaviour
             if(binding.actor!=null){state.actors.RemoveAll(v=>v.binding==binding.id);state.actors.Add(new NarrativeActorState{binding=binding.id,position=binding.actor.transform.position,waypoint=binding.actor.Waypoint,walking=binding.actor.Walking});}
         }
     }
-    public void SaveCheckpoint(){if(IsApartmentShowcase||state==null||Opening||restoring)return;state.stepId=CurrentId;SnapshotWorld();Directory.CreateDirectory(Path.GetDirectoryName(CheckpointPath));File.WriteAllText(CheckpointPath,JsonUtility.ToJson(state,true));}
+    public void SaveCheckpoint()
+    {
+        if(IsApartmentShowcase||state==null||Opening||restoring)return;
+        if(runningSequences.Count>0){savePending=true;return;}
+        savePending=false;
+        state.stepId=CurrentId;
+        SnapshotWorld();
+        temporaryCheckpoint=JsonUtility.ToJson(state);
+    }
     public bool LoadCheckpoint()
     {
-        if(IsApartmentShowcase||!File.Exists(CheckpointPath))return false;var loaded=JsonUtility.FromJson<NightState>(File.ReadAllText(CheckpointPath));
-        if(loaded==null||loaded.version<1||loaded.version>2||loaded.night<1||loaded.night>7)return false;
-        var savedDefinition=Resources.Load<NightDefinition>("Narrative/Night "+loaded.night);
-        if(savedDefinition==null||!ResolveCheckpointStep(loaded,savedDefinition))return false;
-        definition=savedDefinition;
+        if(IsApartmentShowcase||string.IsNullOrEmpty(temporaryCheckpoint))return false;
+        var loaded=JsonUtility.FromJson<NightState>(temporaryCheckpoint);
+        var savedNight=GetNight(loaded.night);
+        if(savedNight==null||!PrepareCheckpoint(loaded,savedNight))return false;
+        definition=savedNight;
         if(!loaded.completed&&definition.beats[loaded.index].id=="empty"){int sit=Array.FindIndex(definition.beats,b=>b.id=="sit");loaded.index=sit;loaded.completedSteps.Remove("sit");loaded.stepSignals.Clear();loaded.completionPauseElapsed=0;loaded.playerInElevator=false;loaded.playerPosition=new Vector3(-4.3f,.05f,4.8f);}
-        StopAllCoroutines();runningSequences.Clear();waitingForBeatPause=false;Opening=false;Presentation.ResetView();state=loaded;resumeScene="checkpoint";SceneManager.LoadScene(state.scene);return true;
+        restoring=true;
+        StopAllCoroutines();runningSequences.Clear();recentEvents.Clear();savePending=false;waitingForBeatPause=false;Opening=false;Presentation.ResetView();state=loaded;work=new NarrativeWork(this);resumeScene="checkpoint";
+        GameTransitions.Load(state.scene,LoadingStyle.Seam);
+        return true;
+    }
+    internal static bool PrepareCheckpoint(NightState loaded,NightDefinition night)
+    {
+        loaded.officeDesk??=new OfficeDeskState();
+        loaded.workChecks??=new List<string>();
+        loaded.pendingWorkEncounters??=new List<string>();
+        loaded.completedWorkEncounters??=new List<string>();
+        if(loaded.stepSignals==null||loaded.completedSteps==null||loaded.signals==null||loaded.tasks==null||
+            loaded.keys==null||loaded.circuits==null||loaded.messages==null||loaded.world==null||loaded.doors==null||
+            loaded.actors==null||loaded.cctv==null||loaded.requests==null||loaded.records==null)return false;
+        loaded.heardDialogue??=new List<string>();
+        loaded.previousReportRequests??=new List<string>();
+        return ResolveCheckpointStep(loaded,night);
     }
     static bool ResolveCheckpointStep(NightState saved,NightDefinition night)
     {
-        if(saved.version==1 && saved.night==1)
-        {
-            int oldIndex=saved.index;
-            if(oldIndex==3)
-                saved.world.RemoveAll(value=>value.kind==NarrativeActionKind.CameraFault&&value.binding=="camera.fault");
-            if(oldIndex>=8&&oldIndex<=12)
-            {
-                ResumeFourthFloorInspection(saved,night);
-                if(oldIndex>=10)SetValue(saved.circuits,"Fourth Floor","on");
-            }
-            else if(oldIndex>=13)
-            {
-                saved.index=oldIndex-3;
-                if(!saved.completedSteps.Contains("leave4"))saved.completedSteps.Add("leave4");
-            }
-            saved.completedSteps.RemoveAll(id=>id=="maintenance.off"||id=="maintenance.on"||id=="verify4");
-        }
-        else if(!saved.completed&&saved.night==1&&saved.stepId=="patrol3")
-            ResumeFourthFloorInspection(saved,night);
-        else if(!saved.completed&&!string.IsNullOrEmpty(saved.stepId))
+        if(saved.version<3&&saved.night==1&&night.workBeatId=="work")
+            MigrateNightOneWork(saved,night);
+        if(!saved.completed&&!string.IsNullOrEmpty(saved.stepId))
             saved.index=Array.FindIndex(night.beats,beat=>beat.id==saved.stepId);
         if(saved.index<0||saved.index>=night.beats.Length&&!saved.completed)return false;
-        if(saved.night==1)saved.completedSteps.Remove("patrol3");
-        saved.version=2;
+        saved.highestCompletedNight=Mathf.Clamp(Mathf.Max(saved.highestCompletedNight,saved.completed?saved.night:saved.night-1),0,saved.night);
+        saved.version=3;
         return true;
     }
-    static void ResumeFourthFloorInspection(NightState saved,NightDefinition night)
+
+    static void MigrateNightOneWork(NightState saved,NightDefinition night)
     {
-        saved.stepId="patrol4";
-        saved.index=Array.FindIndex(night.beats,beat=>beat.id==saved.stepId);
+        string[] previousSteps={"arrival","handover.board","begin","rules","cctv","camera.off","camera.on","keys",
+            "patrol2","patrol4","leave4","slam","return","returnkey","charge","telephone","sit","empty",
+            "collect","report","leave","alley.trigger","alley.voice","home","fade"};
+        string oldStep=saved.stepId;
+        if(saved.version==1)
+        {
+            int oldIndex=saved.index;
+            int mapped=oldIndex>=13?oldIndex-2:oldIndex>=8?9:oldIndex>0?oldIndex+1:0;
+            if(mapped<previousSteps.Length)oldStep=previousSteps[mapped];
+            if(oldIndex>=10&&oldIndex<=12)SetValue(saved.circuits,"Fourth Floor","on");
+        }
+        if(oldStep=="patrol3")oldStep="patrol4";
+        saved.stepId=oldStep;
+        int position=saved.completed?previousSteps.Length:Array.IndexOf(previousSteps,oldStep);
+        if(position<4)return;
+
+        foreach(var task in night.management.assignments)
+        {
+            int count=task.id switch
+            {
+                "cctv" => position>6?3:position==6?2:position==5||saved.stepSignals.Contains("condition.0")?1:0,
+                "door.203" => position>8||position==8&&saved.stepSignals.Contains("condition.1")?1:0,
+                "light.2" => position>8||position==8&&saved.stepSignals.Contains("condition.2")?1:0,
+                "light.4" => position>9?1:0,
+                _ => 0
+            };
+            NarrativeWork.RestoreChecks(saved,task,count);
+        }
+        SetValue(saved.tasks,"handover","Completed");
+        saved.tasks.RemoveAll(value=>value.id=="services"||value.id=="corridors");
+        if(position>=5)
+        {
+            saved.signals.Add("work.cctv.fault");
+            saved.completedWorkEncounters.Add("cctv-interference");
+        }
+        else
+        {
+            saved.world.RemoveAll(value=>value.kind==NarrativeActionKind.CameraFault&&value.binding=="camera.fault");
+            if(saved.stepSignals.Contains("condition.0"))saved.pendingWorkEncounters.Add("cctv-interference");
+        }
+        if(position>=12)
+        {
+            saved.completedWorkEncounters.Add("fourth-floor-slam");
+            if(!saved.completedSteps.Contains(night.workBeatId))saved.completedSteps.Add(night.workBeatId);
+            return;
+        }
+        if(position==11)saved.pendingWorkEncounters.Add("fourth-floor-slam");
+        if(!saved.world.Any(value=>value.kind==NarrativeActionKind.LightFault&&value.binding=="light.fault"))
+            saved.world.Add(new NarrativeWorldValue{binding="light.fault",kind=NarrativeActionKind.LightFault,value=true});
+        saved.stepId=night.workBeatId;
         saved.stepSignals.Clear();
-        saved.completedSteps.Remove(saved.stepId);
         saved.completionPauseElapsed=0;
-        saved.world.RemoveAll(value=>value.kind==NarrativeActionKind.LightFault&&value.binding=="light.fault");
-        saved.world.Add(new NarrativeWorldValue{binding="light.fault",kind=NarrativeActionKind.LightFault,value=true});
-        SetValue(saved.tasks,"services","InProgress");
     }
     public void JumpToBeat(int index)
     {
-        if(index<0||index>=definition.beats.Length)return;StopAllCoroutines();runningSequences.Clear();waitingForBeatPause=false;Opening=false;Presentation.ResetView();restoring=true;state=new NightState{seconds=definition.startSeconds,night=definition.nightNumber,battery=definition.startingBattery};
+        if(index<0||index>=definition.beats.Length)return;StopAllCoroutines();runningSequences.Clear();waitingForBeatPause=false;Opening=false;Presentation.ResetView();restoring=true;state=new NightState{seconds=definition.startSeconds,night=definition.nightNumber,battery=definition.startingBattery};work=new NarrativeWork(this);
         foreach(var message in definition.history)state.messages.Add(new PhoneStoryMessage{id=message.id,contact=message.contact,time=message.time,body=message.body,outgoing=message.outgoing,read=message.read});
         BuildingKeys.Restore(new string[0]);BuildingPower.RestoreState(new NarrativeValue[0],true);CctvSystem.RestoreSelections(new NarrativeValue[0]);
         for(int i=0;i<index;i++){ReplayPersistent(definition.beats[i].enter);ReplayPersistent(definition.beats[i].exit);state.completedSteps.Add(definition.beats[i].id);}
-        int keys=Array.FindIndex(definition.beats,b=>b.id=="keys"),returned=Array.FindIndex(definition.beats,b=>b.id=="returnkey"),charge=Array.FindIndex(definition.beats,b=>b.id=="charge"),collect=Array.FindIndex(definition.beats,b=>b.id=="collect");
-        if(index>1)state.keys.Add("Management");if(index>keys&&index<=returned)state.keys.Add("Stairwell");if(index>returned)state.signals.Add("returned.Stairwell");
+        int working=Array.FindIndex(definition.beats,b=>b.id==definition.workBeatId),returned=Array.FindIndex(definition.beats,b=>b.id=="returnkey"),charge=Array.FindIndex(definition.beats,b=>b.id=="charge"),collect=Array.FindIndex(definition.beats,b=>b.id=="collect");
+        int signIn=Array.FindIndex(definition.beats,b=>b.id=="begin");
+        if(working>=0&&index>working)
+        {
+            foreach(var task in definition.management.assignments)
+            {
+                if(task.requirements.Length==0)continue;
+                NarrativeWork.RestoreChecks(state,task,task.requirements.Length);
+                ReplayPersistent(task.onCompletion);
+            }
+            state.completedWorkEncounters.AddRange(definition.workEncounters.Select(item=>item.id));
+            if(index<=returned)state.keys.Add("Stairwell");
+        }
+        if(signIn>=0&&index>signIn)state.keys.Add("Management");
+        if(returned>=0&&index>returned)state.signals.Add("returned.Stairwell");
         if(index>charge){state.signals.Add("phone.was.docked");if(index<=collect){var station=FindFirstObjectByType<PhoneChargingStation>();if(station!=null)state.dockId=station.stationId;}}
         state.circuits=BuildingPower.CaptureState().ToList();state.mainPower=BuildingPower.MainSupply;
         state.index=index;state.scene=definition.beats[index].scene;state.playerPosition=state.scene=="Alley"?new Vector3(0,.1f,2):new Vector3(0,.1f,5);state.playerRotation=Vector3.zero;state.eyeRotation=Vector3.zero;restoring=false;

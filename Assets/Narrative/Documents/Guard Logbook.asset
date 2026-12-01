@@ -13,16 +13,17 @@ MonoBehaviour:
   m_Name: Guard Logbook
   m_EditorClassIdentifier: 
   documentId: guard-logbook
+  title: Previous guard's shift log
+  body: "04 NOV \u2014 22:05\nChecked the entrance. Left 201's parcel outside her
+    door, as requested.\n\n05 NOV \u2014 00:40\nTube on 4F slow to come on. Told
+    maintenance. Water pressure fine.\n\n07 NOV \u2014 01:08\nHeard someone talking
+    on the stairs at 3F. Empty when I got there. Might've been someone at the entrance.\n\n09
+    NOV \u2014 03:15\nLift stopped at 6 twice. No call lit up on the panel. Ask about
+    the contacts in the morning.\n\n11 NOV \u2014 23:50\nMrs. Sato in 201 asked if
+    I'd heard anyone outside her door after midnight. Said she knew the voice. Wouldn't
+    say whose.\n\n12 NOV \u2014 02:13\nAnother noise call from 5F. Going up."
+  previewPart:
   previewEuler: {x: 74, y: -8, z: -7}
   previewFraming: 1.08
-  title: Previous guard's shift log
-  body: "23 OCT \u2014 22:05\nEntrance checked. Parcel for Room 201 left outside
-    as requested.\n\n24 OCT \u2014 00:40\nFourth-floor tube slow to start. Maintenance
-    informed. Water pressure normal.\n\n26 OCT \u2014 01:08\nHeard someone speaking
-    in the third-floor stairwell. No one there when I checked. Could have carried
-    up from the entrance.\n\n28 OCT \u2014 03:15\nLift stopped at the sixth floor
-    twice without a call showing on the panel. Will ask the supervisor about the
-    contacts.\n\n30 OCT \u2014 23:50\nThe elderly resident in Room 201 asked whether
-    I'd heard anyone outside her door after midnight. Said it sounded familiar. Didn't
-    want to explain.\n\n02:13 AM \u2014 Another noise complaint from the fifth floor.
-    Going upstairs to check."
+  previewSheetBack: 0
+  previewBackMaterial: {fileID: 0}

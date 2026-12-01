@@ -11,49 +11,286 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c7b77c3a8ce00bf40b613b127286bd67, type: 3}
   m_Name: Night 1 Work
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier:
   assignments:
   - id: handover
-    time: 22:00
-    title: Shift handover and CCTV
-    location: Security office
-    description: Sign in, read the night regulations, inspect the CCTV feeds, and
-      borrow the stairwell key.
+    time:
+    title: Shift handover
+    location: Lobby and security office
+    description: Read the whiteboard, sign in, then read Regulations. If you're taking
+      the stairs, the key's on the board in the office.
     status: 0
-  - id: corridors
-    time: 22:30
-    title: Residential patrol
-    location: 2F and 4F corridors
-    description: Check door 203 and the second-floor corridor light, then inspect
-      the reported light fault on 4F.
-    status: 0
-  - id: services
-    time: 01:10
-    title: Inspect reported light fault
+    reportReference:
+    reportSource:
+    requiredForCloseout: 0
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements: []
+    completionStatus: 2
+    onCompletion: []
+  - id: cctv
+    time:
+    title: Check the CCTV feed
+    location: Security office / 1F utility room
+    description: Check a monitor at the desk. If the picture cuts out, go to the
+      utility room and switch CCTV CAMERAS off, then back on.
+    status: 3
+    reportReference: N1-CCTV
+    reportSource: Day desk staff
+    requiredForCloseout: 1
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: view
+      interaction:
+        kind: 13
+        target: security.monitors
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: switch-off
+      interaction:
+        kind: 7
+        target: CCTV Cameras
+        value: off
+        checkCurrentStateOnEnter: 0
+      requiredSignals:
+      - work.cctv.fault
+      actions: []
+    - id: switch-on
+      interaction:
+        kind: 7
+        target: CCTV Cameras
+        value: on
+        checkCurrentStateOnEnter: 0
+      requiredSignals:
+      - work.cctv.fault
+      actions: []
+    completionStatus: 2
+    onCompletion:
+    - kind: 27
+      target: camera.fault
+      completionId:
+      text:
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 4
+      target: N1-CCTV
+      completionId:
+      text: Resolved
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 5
+      target: CCTV service
+      completionId:
+      text: Reset camera power. Picture came back.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 34
+      target: cctv.fixed
+      completionId:
+      text:
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+  - id: door.203
+    time:
+    title: Check Room 203's latch
+    location: "Room 203 \u2022 2F"
+    description: The resident came home and found the door open. Check the lock and
+      latch on 203.
+    status: 3
+    reportReference: N1-203
+    reportSource: Room 203 resident, via management
+    requiredForCloseout: 1
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: inspect
+      interaction:
+        kind: 0
+        target: inspect.door.203
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion:
+    - kind: 4
+      target: N1-203
+      completionId:
+      text: Checked
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 5
+      target: Room 203 lock
+      completionId:
+      text: Door latched and locked normally.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+  - id: light.2
+    time:
+    title: Check the second-floor lights
+    location: 2F corridor
+    description: Residents saw the lights flicker. Check the fixture halfway down
+      the hall.
+    status: 3
+    reportReference: N1-LIGHT-2
+    reportSource: Second-floor residents, via management
+    requiredForCloseout: 1
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: inspect
+      interaction:
+        kind: 0
+        target: inspect.light.2
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion:
+    - kind: 4
+      target: N1-LIGHT-2
+      completionId:
+      text: Checked
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 5
+      target: 2F lighting inspection
+      completionId:
+      text: Both tubes stayed on while I checked.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+  - id: light.4
+    time:
+    title: Check the buzzing light on 4F
     location: 4F corridor
-    description: Inspect the buzzing fluorescent light halfway down the hall and
-      log what you find.
-    status: 0
+    description: Check the light halfway down the hall on 4F. Maintenance wants to
+      know if it flickers as well as buzzes.
+    status: 3
+    reportReference: N1-LIGHT
+    reportSource: Fourth-floor resident, via management
+    requiredForCloseout: 1
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: inspect
+      interaction:
+        kind: 0
+        target: inspect.light.4
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals:
+      - light.fault.approached
+      actions: []
+    completionStatus: 4
+    onCompletion:
+    - kind: 4
+      target: N1-LIGHT
+      completionId:
+      text: Inspected
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 5
+      target: 4F lighting inspection
+      completionId:
+      text: Tube buzzes and flickers. Left it for maintenance.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
   - id: entrance
     time: 05:45
     title: Shift closeout
     location: Security office
-    description: Return borrowed equipment and submit a short nightly report before
-      leaving.
+    description: Put back any keys you borrowed and send in your report before you
+      leave.
     status: 0
+    reportReference:
+    reportSource:
+    requiredForCloseout: 0
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements: []
+    completionStatus: 2
+    onCompletion: []
   requests:
-  - reference: N1-LIGHT
-    time: 23:15
-    location: 4F corridor
-    title: Flickering corridor light
-    status: Reported
-    description: A resident reports that the light halfway down the fourth-floor
-      hall keeps buzzing and going dark.
   - reference: N1-CCTV
-    time: 22:10
+    time: 16:40
     location: Security office / 1F utility room
-    title: Camera signal loss
+    title: Intermittent camera feed
     status: Reported
-    description: Restart CCTV CAMERAS using the local power control. Switch it off,
-      then back on.
+    postedAtHandover: 1
+    description: One feed went out twice this afternoon. Check it after you sign
+      in. If it goes again, switch CCTV CAMERAS off and back on.
+  - reference: N1-203
+    time: 15:20
+    location: "Room 203 \u2022 2F"
+    title: Room 203 door found open
+    status: Reported
+    postedAtHandover: 1
+    description: Resident says they locked up before going out. The day crew worked
+      on several locks. Check that 203 latches and locks on rounds.
+  - reference: N1-LIGHT-2
+    time: 17:10
+    location: 2F corridor
+    title: Intermittent corridor lights
+    status: Reported
+    postedAtHandover: 1
+    description: Two residents said the lights sometimes cut out. Check the fixture
+      halfway down the hall after dark. It's easier to see then.
+  - reference: N1-LIGHT
+    time: 16:55
+    location: 4F corridor
+    title: Buzzing corridor tube
+    status: Reported
+    postedAtHandover: 1
+    description: A resident called about a light buzzing halfway down the hall. See
+      if it flickers too. Leave a note for maintenance.
+  - reference: N1-SPILL
+    time: 14:35
+    location: "Outside Room 306 \u2022 3F"
+    title: Detergent near the laundry room
+    status: Housekeeping
+    postedAtHandover: 1
+    description: Someone spilled detergent by 306. We wiped up what we could and
+      left a bucket in the office. Cleaners can mop it in the morning.
+  - reference: N1-MAIL
+    time: 13:10
+    location: Lobby
+    title: Parcel left by the lifts
+    status: Closed
+    postedAtHandover: 1
+    description: A resident found a parcel by the lift. It's behind the desk now.
+      Yuri in 503 has been told.
   records: []

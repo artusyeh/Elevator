@@ -51,6 +51,14 @@ public sealed class PhoneBattery : MonoBehaviour
     }
     public void BeginNight(float percentage){notified20=notified10=false;notifications.Clear();shutdown=false;drainMultiplier=1;SetCharge(percentage);}
     public void ResetForNight(float percentage){dockId=null;chargingRate=0;BeginNight(percentage);DockChanged?.Invoke(false);}
+    public static void ResetForChapter(float percentage)
+    {
+        var phone=FindFirstObjectByType<PhoneBattery>();
+        if(phone!=null){phone.ResetForNight(percentage);return;}
+        dockId=null;chargingRate=0;shutdown=false;drainMultiplier=1;
+        charge=Mathf.Clamp(percentage,0,100);initialized=true;
+        notified20=notified10=false;notifications.Clear();
+    }
     public void RestoreStoryState(float percentage,string dock){dockId=dock;chargingRate=string.IsNullOrEmpty(dock)?0:12;shutdown=false;SetCharge(percentage);DockChanged?.Invoke(IsDocked);}
     public void SetDrainMultiplier(float multiplier){drainMultiplier=Mathf.Max(0,multiplier);}
     public void SetShutdown(bool value){shutdown=value;if(value)DisableUse();}

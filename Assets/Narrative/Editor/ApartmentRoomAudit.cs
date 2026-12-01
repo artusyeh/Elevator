@@ -76,8 +76,13 @@ internal static class ApartmentRoomAudit
         var nights = AssetDatabase.FindAssets("t:NightDefinition")
             .Select(id => AssetDatabase.LoadAssetAtPath<NightDefinition>(AssetDatabase.GUIDToAssetPath(id)));
         foreach (var night in nights)
-        foreach (var beat in night.beats ?? Array.Empty<NarrativeBeat>())
-            ValidateBeat(beat, doors, hooks, keys);
+        {
+            foreach (var beat in night.beats ?? Array.Empty<NarrativeBeat>())
+                ValidateReferences(beat.id, beat.objective + " " + beat.guidance, beat.conditions, doors, hooks, keys);
+            foreach (var job in night.management?.assignments ?? Array.Empty<PhoneManagementData.Assignment>())
+                ValidateReferences(job.id, job.title + " " + job.location + " " + job.description,
+                    job.requirements?.Select(check => check.interaction), doors, hooks, keys);
+        }
 
         return $"Verified {doors.Count} corridor doors, {interiors.Length} interiors and their keys, and room references in the authored nights.";
     }
@@ -109,29 +114,30 @@ internal static class ApartmentRoomAudit
             $"{room.name} is missing its matching labeled key.");
     }
 
-    static void ValidateBeat(NarrativeBeat beat, Dictionary<string, Transform> doors,
+    static void ValidateReferences(string id, string instructions, IEnumerable<StoryCondition> conditions,
+        Dictionary<string, Transform> doors,
         Dictionary<string, NarrativeInteractable> hooks, KeyPickup[] keys)
     {
-        var mentioned = RoomMention.Matches(beat.objective + " " + beat.guidance)
+        var mentioned = RoomMention.Matches(instructions)
             .Cast<Match>().Select(match => match.Groups[1].Value).ToArray();
         foreach (string room in mentioned)
-            Require(doors.ContainsKey(room), $"{beat.id} mentions room {room}, which has no door on the corridor.");
-        foreach (var condition in beat.conditions ?? Array.Empty<StoryCondition>())
+            Require(doors.ContainsKey(room), $"{id} mentions room {room}, which has no door on the corridor.");
+        foreach (var condition in conditions ?? Array.Empty<StoryCondition>())
         {
             string target = condition.target ?? "";
             if (target.StartsWith(InspectionPrefix, StringComparison.Ordinal))
             {
-                Require(hooks.ContainsKey(target), $"{beat.id} has no inspection interaction for {target}.");
+                Require(hooks.ContainsKey(target), $"{id} has no inspection interaction for {target}.");
                 string room = target.Substring(InspectionPrefix.Length);
                 Require(mentioned.Length == 0 || mentioned.Contains(room),
-                    $"{beat.id} directs the player to a different room from {target}.");
+                    $"{id} directs the player to a different room from {target}.");
             }
             if ((condition.kind == StoryEventKind.ItemCollected || condition.kind == StoryEventKind.ItemReturned) &&
                 Regex.IsMatch(target, @"^Room [2-6]\d{2}$"))
-                Require(keys.Any(key => key.keyId == target), $"{beat.id} references a missing key for {target}.");
+                Require(keys.Any(key => key.keyId == target), $"{id} references a missing key for {target}.");
             if (condition.kind == StoryEventKind.DoorUnlocked && Regex.IsMatch(target, @"^[2-6]\d{2}$"))
                 Require(doors.TryGetValue(target, out var door) && door.GetComponent<RoomAccessLock>() != null,
-                    $"{beat.id} requires unlocking room {target}, which has no functional lock.");
+                    $"{id} requires unlocking room {target}, which has no functional lock.");
         }
     }
 

@@ -8,7 +8,7 @@ using System.IO;
 using UnityEditor.SceneManagement;
 
 // Editor-only acceptance driver. Positions the player between locations; it does not emit completion signals.
-public static class NightOnePlaytest
+public static partial class NightOnePlaytest
 {
     static readonly Stack<IEnumerator> routines=new Stack<IEnumerator>();
     static double waitUntil;
@@ -23,7 +23,9 @@ public static class NightOnePlaytest
             Environment.GetEnvironmentVariable("ELEVATOR_EDITOR_CHECKPOINT_DIRECTORY")))
             throw new InvalidOperationException("Use batch mode and an isolated ELEVATOR_EDITOR_CHECKPOINT_DIRECTORY.");
         SessionState.SetBool(BatchKey,true);
-        EditorSceneManager.OpenScene("Assets/Scenes/Alley.unity");
+        EditorSceneManager.OpenScene(!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ELEVATOR_PRESENTATION_TEST"))?
+            GamePresentationSetup.MenuPath:Environment.GetEnvironmentVariable("ELEVATOR_DESK_ONLY")=="1"?
+                "Assets/Scenes/Apartment.unity":"Assets/Scenes/Alley.unity");
         EditorApplication.EnterPlaymode();
     }
 
@@ -38,7 +40,11 @@ public static class NightOnePlaytest
     [MenuItem("Horror Game/Narrative/Run Night 1 Acceptance Test")]
     public static void Start()
     {
-        if(!Application.isPlaying){Result="Enter Play Mode first.";return;}EditorApplication.isPaused=false;routines.Clear();passed.Clear();routines.Push(Run());waitUntil=0;Result="Running";oldBackground=Application.runInBackground;Application.runInBackground=true;EditorApplication.update-=Update;EditorApplication.update+=Update;
+        if(!Application.isPlaying){Result="Enter Play Mode first.";return;}EditorApplication.isPaused=false;routines.Clear();passed.Clear();
+        string presentation=Environment.GetEnvironmentVariable("ELEVATOR_PRESENTATION_TEST");
+        routines.Push(!string.IsNullOrEmpty(presentation)?RunPresentation(presentation):
+            Environment.GetEnvironmentVariable("ELEVATOR_DESK_ONLY")=="1"?RunDeskOnly():Run());
+        waitUntil=0;Result="Running";oldBackground=Application.runInBackground;Application.runInBackground=true;EditorApplication.update-=Update;EditorApplication.update+=Update;
     }
     static void Update()
     {
@@ -62,9 +68,147 @@ public static class NightOnePlaytest
     }
     static StoryDirector Director=>StoryDirector.Active;
     static PhoneControls Phone=>UnityEngine.Object.FindFirstObjectByType<PhoneControls>();
-    static void Check(bool condition,string description){if(!condition)throw new Exception(description+" (step "+Director.CurrentId+")");passed.Add(description);}
+    static void Check(bool condition,string description){if(!condition)throw new Exception(description+" (step "+(Director?.CurrentId??"menu")+")");passed.Add(description);}
     static IEnumerator WaitStep(string id,float timeout=15)
     {double end=EditorApplication.timeSinceStartup+timeout;while(Director==null||Director.CurrentId!=id){if(EditorApplication.timeSinceStartup>end)throw new Exception("Expected "+id+", got "+(Director==null?"no director":Director.CurrentId));yield return null;}}
+    static IEnumerator Until(Func<bool> condition,string description,float timeout=15)
+    {
+        double end=EditorApplication.timeSinceStartup+timeout;
+        while(!condition())
+        {
+            if(EditorApplication.timeSinceStartup>end)throw new Exception(description+" timed out");
+            yield return null;
+        }
+    }
+    static PhoneManagementData.TaskStatus Status(string id)=>Phone.GetComponentInChildren<PhoneManagement>(true).GetTaskStatus(id);
+    static void CheckLegacyWorkMigration()
+    {
+        var resolve=typeof(StoryDirector).GetMethod("ResolveCheckpointStep",
+            System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic);
+        var partial=new NightState{version=2,stepId="patrol2",stepSignals=new List<string>{"condition.0","condition.1"}};
+        Check((bool)resolve.Invoke(null,new object[]{partial,Director.definition})&&partial.stepId=="work"&&
+            StoryDirector.Value(partial.tasks,"cctv","")=="Completed"&&StoryDirector.Value(partial.tasks,"door.203","")=="Completed"&&
+            StoryDirector.Value(partial.tasks,"light.2","Pending")=="Pending","Legacy patrol checkpoints keep the checks already performed");
+        var departure=new NightState{version=2,stepId="slam"};
+        Check((bool)resolve.Invoke(null,new object[]{departure,Director.definition})&&
+            StoryDirector.Value(departure.tasks,"light.4","")=="Reported"&&departure.pendingWorkEncounters.Contains("fourth-floor-slam"),
+            "Legacy departure checkpoints preserve the 4F inspection and resume the unfinished slam");
+    }
+    static IEnumerator ReloadWorkCheckpoint()
+    {
+        var before=Director.state;
+        Check(Director.LoadCheckpoint(),"A saved work checkpoint can be loaded");
+        yield return Until(()=>Director.state!=before&&!GameTransitions.Busy&&InteractionScanner.Active!=null&&
+            UnityEngine.SceneManagement.SceneManager.GetActiveScene().isLoaded,"Reload work checkpoint",60);
+        yield return .35f;
+        Check(Director.CurrentId=="work","The checkpoint resumes the open work phase");
+    }
+
+    static IEnumerator CameraWork(bool reload)
+    {
+        var cameraPower=UnityEngine.Object.FindObjectsByType<PowerSwitch>(FindObjectsSortMode.None)
+            .First(s=>s.circuit!=null&&s.circuit.id=="CCTV Cameras"&&s.transform.position.y>0);
+        var panel=new Vector3(-4.4f,.05f,7.1f);
+        Use(cameraPower,panel);
+        Use(cameraPower,panel);
+        Check(Status("cctv")==PhoneManagementData.TaskStatus.Pending,"A power cycle before checking the monitors does not complete CCTV work");
+        var monitor=UnityEngine.Object.FindFirstObjectByType<CctvSystem>().monitors[0];
+        Use(monitor,new Vector3(-4.15f,.05f,3.7f));
+        yield return .7f;
+        Check(Status("cctv")==PhoneManagementData.TaskStatus.InProgress&&
+            !Director.Binding("camera.fault").cameraFault.scriptedSignalLoss,"Checking the monitor starts the job before the delayed fault");
+        yield return Until(()=>Director.Binding("camera.fault").cameraFault.scriptedSignalLoss,"Delayed camera fault");
+        Use(cameraPower,panel);
+        Check(Status("cctv")==PhoneManagementData.TaskStatus.InProgress,"Switching off is partial CCTV progress");
+        if(reload)
+        {
+            yield return ReloadWorkCheckpoint();
+            cameraPower=UnityEngine.Object.FindObjectsByType<PowerSwitch>(FindObjectsSortMode.None)
+                .First(s=>s.circuit!=null&&s.circuit.id=="CCTV Cameras"&&s.transform.position.y>0);
+            Check(Status("cctv")==PhoneManagementData.TaskStatus.InProgress&&!BuildingPower.IsPowered(cameraPower.circuit)&&
+                Director.Binding("camera.fault").cameraFault.scriptedSignalLoss,"Reload restores the tripped feed, breaker and partial CCTV work");
+        }
+        Use(cameraPower,panel);
+        Check(Status("cctv")==PhoneManagementData.TaskStatus.Completed&&!Director.Binding("camera.fault").cameraFault.scriptedSignalLoss,
+            "Restoring camera power resolves the original CCTV fault");
+    }
+
+    static IEnumerator SecondFloorWork(bool lightFirst)
+    {
+        yield return Ride(2);
+        var door=UnityEngine.Object.FindObjectsByType<NarrativeInteractable>(FindObjectsSortMode.None).Single(i=>i.signal=="inspect.door.203");
+        var light=UnityEngine.Object.FindObjectsByType<NarrativeInteractable>(FindObjectsSortMode.None).Single(i=>i.signal=="inspect.light.2");
+        Check(door.GetComponentsInChildren<TextMesh>(true).Any(label=>label.text.Trim()=="203"),"The actual Room 203 door receives the lock check");
+        if(lightFirst)
+        {
+            Use(light,new Vector3(0,2.94f,5.5f));
+            Check(Status("light.2")==PhoneManagementData.TaskStatus.Completed&&Status("door.203")==PhoneManagementData.TaskStatus.Pending,
+                "The 2F light can be checked before Room 203");
+            Use(door,door.transform.position+new Vector3(.99f,.04f,0));
+        }
+        else
+        {
+            Use(door,door.transform.position+new Vector3(.99f,.04f,0));
+            Check(Status("door.203")==PhoneManagementData.TaskStatus.Completed&&Status("light.2")==PhoneManagementData.TaskStatus.Pending,
+                "Room 203 can be checked before the 2F light");
+            Use(light,new Vector3(0,2.94f,5.5f));
+        }
+        Check(StoryDirector.Value(Director.state.requests,"N1-203","")=="Checked"&&
+            StoryDirector.Value(Director.state.requests,"N1-LIGHT-2","")=="Checked","Both 2F checks update their daytime maintenance records");
+    }
+
+    static IEnumerator FourthFloorWork(bool reload)
+    {
+        yield return Ride(4);
+        Position(new Vector3(2.2f,8.74f,10.8f));
+        var slam=Director.Binding("door.slam").sound;
+        Check(!slam.isPlaying&&Director.state.pendingWorkEncounters.Count==0,"The 4F exit cannot trigger the slam before inspecting the light");
+        Position(new Vector3(0,8.74f,7.6f));
+        var fault=UnityEngine.Object.FindFirstObjectByType<NarrativeLightFault>();
+        fault.Tick(.01f,InteractionScanner.Active.eyes.transform.position);
+        Check(fault.Active&&Status("light.4")==PhoneManagementData.TaskStatus.Pending,"Approaching the 4F fixture does not count as inspection");
+        var light=UnityEngine.Object.FindObjectsByType<NarrativeInteractable>(FindObjectsSortMode.None).Single(i=>i.signal=="inspect.light.4");
+        var scanner=InteractionScanner.Active;
+        Position(new Vector3(0,8.74f,5.5f));
+        var eye=scanner.eyes.transform;
+        var levelView=new Ray(eye.position,Vector3.ProjectOnPlane(eye.forward,Vector3.up).normalized);
+        fault.Tick(.01f,eye.position);
+        Check(scanner.Probe(levelView)!=light&&fault.NearbyInspection(scanner)==light,
+            "The player can target the 4F fixture while looking straight down the hall");
+        Check(Application.isBatchMode?scanner.TryInteractInBatchTest(levelView):scanner.TryInteract(levelView),
+            "Using the physical fixture performs the inspection");
+        Check(Status("light.4")==PhoneManagementData.TaskStatus.Reported&&
+            StoryDirector.Value(Director.state.requests,"N1-LIGHT","")=="Inspected"&&fault.Active,
+            "Recording a fault completes the 4F assignment without repairing the tube");
+        yield return .6f;
+        Check(!slam.isPlaying&&Director.state.pendingWorkEncounters.Count==0,"No slam plays beside the inspected fixture");
+        if(reload)
+        {
+            yield return ReloadWorkCheckpoint();
+            slam=Director.Binding("door.slam").sound;
+            Check(Status("light.4")==PhoneManagementData.TaskStatus.Reported,
+                "The completed 4F inspection stays reported after reloading");
+        }
+        var exits=UnityEngine.Object.FindObjectsByType<NarrativeSignalZone>(FindObjectsSortMode.None)
+            .Where(zone=>zone.signal=="floor.4.leave").ToArray();
+        Check(exits.Length==2,"Both 4F exits can trigger the scripted slam");
+        var departure=reload?new Vector3(-1.7f,8.74f,9.56f):new Vector3(2.2f,8.74f,10.8f);
+        Position(departure);
+        Phone.SetOpen(true);
+        yield return .6f;
+        Check(!slam.isPlaying&&Director.state.pendingWorkEncounters.Contains("fourth-floor-slam"),
+            "An open phone defers the latched door slam");
+        Phone.SetOpen(false);
+        yield return Until(()=>slam.isPlaying,"Spatial door slam after closing the phone");
+        yield return WaitSubtitle("Oh shit!");
+        yield return WaitSubtitle("Is someone there?");
+        yield return WaitSubtitle("going back downstairs");
+        yield return Until(()=>Director.state.completedWorkEncounters.Contains("fourth-floor-slam"),"Finish the 4F encounter");
+        Position(departure);
+        yield return .2f;
+        Check(!slam.isPlaying&&Director.state.completedWorkEncounters.Count(id=>id=="fourth-floor-slam")==1,
+            "Crossing the 4F departure area again does not repeat the slam");
+    }
     static IEnumerator WaitSubtitle(string fragment,float timeout=12)
     {
         double end=EditorApplication.timeSinceStartup+timeout;
@@ -165,7 +309,12 @@ public static class NightOnePlaytest
     }
     static void Use(MonoBehaviour target,Vector3 at)
     {
-        Position(at);var scan=InteractionScanner.Active;var colliders=target.GetComponentsInChildren<Collider>(true).Where(c=>c.enabled&&c.gameObject.activeInHierarchy&&!c.isTrigger).ToArray();if(colliders.Length==0)throw new Exception("No physical collider for "+target.name);
+        Position(at);
+        UseFromHere(target);
+    }
+    static void UseFromHere(MonoBehaviour target)
+    {
+        var scan=InteractionScanner.Active;var colliders=target.GetComponentsInChildren<Collider>(true).Where(c=>c.enabled&&c.gameObject.activeInHierarchy&&!c.isTrigger).ToArray();if(colliders.Length==0)throw new Exception("No physical collider for "+target.name);
         foreach(var collider in colliders)foreach(var offset in new[]{Vector3.zero,Vector3.up*.35f,Vector3.down*.35f,Vector3.right*.35f,Vector3.left*.35f})
         {
             var point=collider.bounds.center+Vector3.Scale(collider.bounds.extents,offset);var ray=new Ray(scan.eyes.transform.position,(point-scan.eyes.transform.position).normalized);
@@ -177,7 +326,267 @@ public static class NightOnePlaytest
                 " (camera="+(scan.eyes==Camera.main)+", menu="+scan.menuOpen+", cutscene="+scan.cutscenePlaying+
                 ", document="+scan.documentOpen+", phone="+scan.phoneOpen+")");
         }
-        throw new Exception("Occluded/out of range: "+target.GetType().Name+" "+target.name+" from "+at);
+        throw new Exception("Occluded/out of range: "+target.GetType().Name+" "+target.name+" from "+scan.transform.position);
+    }
+
+    static IEnumerator DeskDutyWork()
+    {
+        var duty=UnityEngine.Object.FindFirstObjectByType<OfficeDeskDuty>();
+        var radio=UnityEngine.Object.FindFirstObjectByType<OfficeRadio>();
+        var controls=radio.GetComponentsInChildren<RadioControl>();
+        var desk=new Vector3(-4.08f,.05f,2.99f);
+        var seat=Director.Binding("security.chair").chair;
+        Use(seat,new Vector3(-4.8f,.05f,4.3f));
+        UseFromHere(controls.Single(input=>input.control==RadioControl.Action.Power));
+        Check(seat.IsOccupied&&radio.IsOn&&radio.speaker.isPlaying,
+            "The physical radio is usable from the chair");
+        yield return InspectProp(duty.register.transform,"Visitor register",()=>UseFromHere(duty.register));
+        var ink=duty.register.GetComponent<DeskPageInk>();
+        var properties=new MaterialPropertyBlock();
+        ink.paper[0].GetPropertyBlock(properties);
+        var page=properties.GetTexture("_BaseMap") as RenderTexture;
+        Check(page!=null&&page.IsCreated()&&ink.lettering.All(line=>!line.GetComponent<Renderer>().enabled),
+            "The physical paper receives an ink texture and world-space lettering is disabled");
+        Check(radio.speaker.transform.position.x<seat.eyePosition.position.x-1,
+            "Radio audio originates from the shelf behind the seated guard");
+        string images=Path.GetDirectoryName(StoryDirector.CheckpointPath);
+        if(Application.isBatchMode)
+        {
+            AimDesk(new Vector3(-3.12f,.87f,3.37f));
+            yield return .45f;
+            ScreenCapture.CaptureScreenshot(Path.Combine(images,"Office seated.png"));
+            yield return .3f;
+        }
+        seat.Stand();
+        if(Application.isBatchMode)
+        {
+            Position(new Vector3(-4.80f,.03f,3.03f));
+            AimDesk(new Vector3(-3.02f,.87f,3.43f));
+            yield return .40f;
+            ScreenCapture.CaptureScreenshot(Path.Combine(images,"Office standing.png"));
+            yield return .30f;
+            Position(new Vector3(.35f,.03f,10.12f));
+            AimDesk(new Vector3(3.17f,1.28f,10.80f));
+            var lift=UnityEngine.Object.FindFirstObjectByType<ElevatorController>();
+            lift.CloseDoors();
+            yield return Until(()=>lift.DoorAmount<.05f,"The aged elevator doors close for the hallway view");
+            yield return .28f;
+            ScreenCapture.CaptureScreenshot(Path.Combine(images,"Hallway elevator.png"));
+            yield return .30f;
+            lift.OpenDoors();
+        }
+        foreach(var action in new[]{RadioControl.Action.Tune,RadioControl.Action.Tune,RadioControl.Action.Volume})
+            Use(controls.Single(input=>input.control==action),new Vector3(-4.1f,.05f,4.15f));
+        Check(radio.Channel==2&&radio.Volume==3&&radio.speaker.spatialBlend==1&&radio.speaker.maxDistance<9,
+            "Radio tuning and volume change its physical spatial speaker");
+
+        var reception=UnityEngine.Object.FindObjectsByType<ReceptionControl>(FindObjectsSortMode.None);
+        var window=reception.Single(item=>!item.visitorSide);
+        var bell=reception.Single(item=>item.visitorSide);
+        var windowApproach=new Vector3(-2.72f,.05f,4.69f);
+        Use(bell,new Vector3(-1.27f,.05f,3.74f));
+        Check(duty.bell.isPlaying,"The physical bell on the lobby sill rings");
+        Position(windowApproach);
+        Check(duty.Arrive(duty.demoResident)&&duty.bell.isPlaying,"Arrival while in the office rings the bell");
+        Use(window,windowApproach);
+        Check(duty.Waiting==null&&Director.state.officeDesk.signedIn.Count==0,"A resident complaint creates no register row");
+
+        yield return Ride(2);
+        int untouched=Director.state.workChecks.Count;
+        Check(duty.Arrive(duty.demoDelivery)&&Director.state.officeDesk.signedIn.Count==0,
+            "A delivery waits while the player is upstairs");
+        yield return Until(()=>GameObject.Find("Incoming Message")?.transform.Find("Title")
+            .GetComponent<TMPro.TMP_Text>().text=="Visitor waiting","Reception notification",10);
+        Check(radio.IsOn&&radio.Channel==2&&radio.Volume==3,"Radio state stays set while the player is on another floor");
+        yield return Ride(1);
+        Use(window,windowApproach);
+        Check(duty.CanSignIn&&Director.state.officeDesk.signedIn.Count==0,"Answering a visitor leaves confirmation to the physical register");
+        Use(duty.register,desk);
+        var saved=Director.state.officeDesk.signedIn.Single();
+        Check(saved.arrivalTime=="22:43"&&!saved.left&&duty.register.pen.isPlaying,"Confirming the delivery plays pen audio and records the authored arrival");
+        yield return Until(()=>duty.register.liveRows[0].timeIn.text=="22:43"&&duty.register.liveRows[0].visitor.text=="N. Tanaka",
+            "Ink appears on the actual register page");
+        if(Application.isBatchMode)
+        {
+            yield return .3f;
+            ScreenCapture.CaptureScreenshot(Path.Combine(images,"Register with fresh ink.png"));
+            yield return .3f;
+        }
+        Check(duty.OfferSignOut(saved.id),"The returning visitor can sign out at the register");
+        Use(duty.register,desk);
+        yield return Until(()=>duty.register.liveRows[0].timeOut.text=="22:51","Departure ink");
+        Check(saved.left&&Director.state.officeDesk.signedIn.Count==1&&Director.state.workChecks.Count==untouched,
+            "Departure updates the original row and leaves ordinary work progress alone");
+        Use(duty.register,desk);
+        var registerText=GameObject.Find("Object Inspection").transform.Find("Description Scroll/Viewport/Description")
+            .GetComponent<TMPro.TMP_Text>().text;
+        Check(registerText.Contains("N. Tanaka")&&registerText.Contains("Room 404")&&registerText.Contains("Out 22:51"),
+            "Checking the register shows the current visitor entry and sign-out time");
+        Director.Presentation.Close();
+        Check(!duty.Arrive(duty.demoDelivery),"The same named visit cannot be logged twice");
+
+        yield return ReloadWorkCheckpoint();
+        duty=UnityEngine.Object.FindFirstObjectByType<OfficeDeskDuty>();
+        radio=UnityEngine.Object.FindFirstObjectByType<OfficeRadio>();
+        Check(duty.register.liveRows[0].timeOut.text=="22:51"&&radio.IsOn&&radio.Channel==2&&radio.Volume==3,
+            "Register ink and radio controls restore from the shift checkpoint");
+        var power=radio.GetComponentsInChildren<RadioControl>().Single(input=>input.control==RadioControl.Action.Power);
+        Use(power,new Vector3(-4.1f,.05f,4.15f));
+        Check(!radio.IsOn&&!radio.speaker.isPlaying,"Turning off the radio stops the physical speaker");
+    }
+    static void AimDesk(Vector3 point)
+    {
+        var scanner=InteractionScanner.Active;
+        scanner.eyes.transform.LookAt(point);
+        scanner.GetComponent<AlleyStudy.AlleyWalker>().SyncLookPitch();
+    }
+    static IEnumerator RunDeskOnly()
+    {
+        if(Application.isBatchMode)SetGameViewSize(1600,900);
+        yield return Until(()=>Director!=null&&Director.state!=null&&!Director.Opening,"Load security desk test");
+        Director.JumpToBeat(Array.FindIndex(Director.definition.beats,beat=>beat.id=="work"));
+        yield return WaitStep("work");
+        yield return 1f;
+        yield return DeskDutyWork();
+        if(Environment.GetEnvironmentVariable("ELEVATOR_TEST_DESK_NPCS")=="1")yield return NpcDutyWork();
+    }
+
+    static IEnumerator NpcDutyWork()
+    {
+        var encounter=UnityEngine.Object.FindFirstObjectByType<DeskNpcEncounter>();
+        var desk=encounter.desk;
+        var window=UnityEngine.Object.FindObjectsByType<ReceptionControl>(FindObjectsSortMode.None).Single(control=>!control.visitorSide);
+        var guard=new Vector3(-2.72f,.05f,4.69f);
+        var bookApproach=new Vector3(-4.08f,.05f,2.99f);
+        var monitor=UnityEngine.Object.FindFirstObjectByType<CctvSystem>().monitors[0];
+        Use(monitor,new Vector3(-4.15f,.05f,3.7f));
+        Check(encounter.Queue("nakamura"),"Nakamura can queue while CCTV attention is pending");
+        yield return .45f;
+        Check(encounter.Actor==null,"An ordinary encounter waits for the camera interference");
+        yield return Until(()=>encounter.Current?.phase==OfficeNpcPhase.Entering,"Nakamura begins his outside entrance",22);
+        Check(Vector3.Distance(encounter.Actor.transform.position,desk.futureEntranceBuffer.position)<.8f&&
+            !DeskNpcEncounter.CanSee(InteractionScanner.Active.eyes,desk.futureEntranceBuffer.position),
+            "Nakamura begins at the concealed external approach rather than in the lobby");
+        yield return Until(()=>encounter.entrance.IsOpen,"The existing entrance opens for the actor");
+        Check(encounter.entrance.playerTravelCollider.enabled&&encounter.entrance.playerTravelCollider.GetComponent<SceneEntrance>()!=null,
+            "The opening animation preserves the player's scene transition collider");
+        yield return Until(()=>encounter.Current?.phase==OfficeNpcPhase.Waiting,"Nakamura reaches the office window",25);
+        Check(encounter.KnocksPlayed==2&&encounter.Actor.animator!=null&&desk.Waiting.kind==OfficeVisitorKind.Resident,
+            "Nakamura walks to the window, knocks twice and waits as a resident");
+        CheckNpcVisualRig(encounter.Actor);
+        Use(window,guard);
+        yield return WaitSubtitle("You're the new guard");
+        yield return WaitSubtitle("Good to meet you.");
+        yield return Until(()=>encounter.Current?.phase==OfficeNpcPhase.AtElevator,"Nakamura proceeds to the elevator",28);
+        Check(Director.state.officeDesk.signedIn.All(entry=>entry.id!="nakamura"),
+            "Nakamura goes to the elevator without a register entry");
+        var lift=UnityEngine.Object.FindFirstObjectByType<ElevatorController>();
+        var body=encounter.Actor.Body;
+        yield return Until(()=>lift.HasPassenger(body)&&lift.Moving,"Nakamura boards and rides from the lobby without the guard",28);
+        var cabinCamera=encounter.cctv.channels.Single(channel=>channel.location=="Lift Car").cameraSource;
+        var viewed=cabinCamera.WorldToViewportPoint(encounter.Actor.transform.position+Vector3.up);
+        Check(viewed.z>0&&viewed.x>0&&viewed.x<1&&viewed.y>0&&viewed.y<1,"The live cabin CCTV camera frames Nakamura");
+        yield return Until(()=>encounter.Current?.phase==OfficeNpcPhase.ToRoom&&lift.currentFloor==6,"Nakamura exits on 6F",35);
+        yield return Until(()=>encounter.Current==null,"Nakamura walks into 601 and closes the door",32);
+
+        yield return Ride(2);
+        Check(encounter.Queue("ito"),"Ito can be queued while the player is working upstairs");
+        yield return Until(()=>encounter.Current?.phase==OfficeNpcPhase.Waiting,"Ito waits at the window",28);
+        CheckNpcVisualRig(encounter.Actor);
+        yield return Until(()=>GameObject.Find("Incoming Message")?.transform.Find("Title")
+            .GetComponent<TMPro.TMP_Text>().text=="Visitor waiting","Ito notification upstairs");
+        var waitingAt=encounter.Actor.transform.position;
+        var fixture=UnityEngine.Object.FindObjectsByType<NarrativeInteractable>(FindObjectsSortMode.None).Single(item=>item.signal=="inspect.light.2");
+        Use(fixture,new Vector3(0,2.94f,5.5f));
+        Check(Status("light.2")==PhoneManagementData.TaskStatus.Completed&&encounter.Current.phase==OfficeNpcPhase.Waiting&&
+            Vector3.Distance(waitingAt,encounter.Actor.transform.position)<.05f,"Ito waits in place while the player finishes the 2F job");
+        yield return ReloadWorkCheckpoint();
+        encounter=UnityEngine.Object.FindFirstObjectByType<DeskNpcEncounter>();
+        desk=encounter.desk;
+        window=UnityEngine.Object.FindObjectsByType<ReceptionControl>(FindObjectsSortMode.None).Single(control=>!control.visitorSide);
+        Check(encounter.Current?.phase==OfficeNpcPhase.Waiting&&desk.Waiting?.id=="ito"&&
+            Vector3.Distance(waitingAt,encounter.Actor.transform.position)<.05f&&Status("light.2")==PhoneManagementData.TaskStatus.Completed,
+            "Reloading preserves the waiting actor, pending registration and work completed upstairs");
+        yield return Ride(1);
+        Use(window,guard);
+        yield return WaitSubtitle("delivery for 404");
+        Check(!desk.CanSignIn&&encounter.Current.phase==OfficeNpcPhase.Waiting,"The conversation finishes before Ito can sign in");
+        yield return Until(()=>desk.CanSignIn,"Ito is ready to sign in");
+        Use(desk.register,bookApproach);
+        var visit=Director.state.officeDesk.signedIn.Single(entry=>entry.id=="ito");
+        yield return Until(()=>encounter.Current?.phase==OfficeNpcPhase.AtElevator,"Ito proceeds to the elevator",24);
+        Check(visit.destination=="404"&&!string.IsNullOrWhiteSpace(visit.arrivalTime)&&!visit.left&&
+            desk.register.liveRows.Any(row=>row.visitor.text=="Ito"),"Signing Ito in writes his name and Room 404 in the book");
+        lift=UnityEngine.Object.FindFirstObjectByType<ElevatorController>();
+        Position(lift.cabin.TransformPoint(new Vector3(0,.045f,.91f)));
+        body=encounter.Actor.Body;
+        yield return Until(()=>lift.HasPassenger(body),"Ito enters with the player already inside",24);
+        Check(Vector3.Distance(encounter.Actor.transform.position,InteractionScanner.Active.transform.position)>.49f,
+            "Ito reserves a passenger spot away from the player");
+        var panel=lift.cabin.GetComponentsInChildren<ElevatorButton>();
+        Use(panel.First(b=>b.action==ElevatorButton.Action.Floor&&b.floor==2),InteractionScanner.Active.transform.position);
+        yield return Until(()=>lift.DoorsReady(2),"A player-requested intermediate floor is served",20);
+        Check(lift.HasPassenger(body),"Ito stays in the car at the intermediate stop");
+        Use(panel.First(b=>b.action==ElevatorButton.Action.Floor&&b.floor==4),InteractionScanner.Active.transform.position);
+        yield return WaitSubtitle("orders this late");
+        yield return Until(()=>encounter.Current?.phase==OfficeNpcPhase.ToRoom&&lift.currentFloor==4,"Ito exits at 4F",25);
+        Position(new Vector3(-.46f,8.74f,6.2f));
+        yield return Until(()=>encounter.Current?.phase==OfficeNpcPhase.ReturningToLift,"Ito completes the delivery at 404",26);
+        yield return Until(()=>encounter.Current?.phase==OfficeNpcPhase.AtDesk,"Ito returns independently and waits to sign out",55);
+        Check(!visit.left,"The original register row remains open while Ito waits at the desk");
+        Use(desk.register,bookApproach);
+        yield return Until(()=>encounter.Current==null,"Ito leaves through the entrance after signing out",24);
+        Check(visit.left&&string.CompareOrdinal(visit.departureTime,visit.arrivalTime)>0&&Status("light.2")==PhoneManagementData.TaskStatus.Completed&&
+            Director.state.officeDesk.signedIn.Count(entry=>entry.id=="ito")==1,"Ito's departure updates his existing row with a later shift time");
+        lift.RequestPassengerFloor(6);
+        lift.RequestStoryFloor(1);
+        Check(!lift.IsRequested(6),"A story instruction overrides requests from ordinary passengers");
+
+        Position(guard);
+        lift.RestoreAtFloor(1);
+        var service=encounter.elevator;
+        var prefab=encounter.scenarios.First(s=>s.visit.id=="nakamura").prefab;
+        var first=UnityEngine.Object.Instantiate(prefab,service.HallPoint(1,-.32f),Quaternion.identity);
+        var second=UnityEngine.Object.Instantiate(prefab,service.HallPoint(1,.32f),Quaternion.identity);
+        int exited=0;
+        Action<int> record=floor=>{if(floor==2)exited++;};
+        try
+        {
+            Check(service.Travel(first,1,2,false,null,null,record)&&service.Travel(second,1,2,false,null,null,record),
+                "The elevator accepts two independent passenger journeys");
+            yield return Until(()=>service.AboardCount==2,"Both passengers share the real cabin",22);
+            Check(Vector3.Distance(first.transform.position,second.transform.position)>.55f,
+                "Independent passengers keep separate standing positions");
+            yield return Until(()=>exited==2,"Both passengers disembark at 2F",25);
+        }
+        finally
+        {
+            service.Cancel(first);service.Cancel(second);
+            UnityEngine.Object.Destroy(first.gameObject);
+            UnityEngine.Object.Destroy(second.gameObject);
+        }
+
+        Director.JumpToBeat(Array.FindIndex(Director.definition.beats,beat=>beat.id=="sit"));
+        yield return Until(()=>lift==null&&Director.Binding("security.chair")?.chair!=null,
+            "The scripted lift encounter starts with a fresh scene");
+        yield return WaitStep("sit");
+        lift=UnityEngine.Object.FindFirstObjectByType<ElevatorController>();
+        lift.metresPerSecond=6;
+        var seat=Director.Binding("security.chair").chair;
+        Use(seat,new Vector3(-4.8f,.05f,4.3f));
+        yield return WaitStep("empty");
+        yield return WaitStep("collect",65);
+        Check(lift.currentFloor==1&&lift.DoorAmount<.01f&&!seat.standingLocked&&
+            lift.GetComponent<ElevatorPassengerService>().AboardCount==0,
+            "The authored empty elevator encounter returns and closes without NPC interference");
+    }
+
+    static void CheckNpcVisualRig(NarrativeActor actor)
+    {
+        var meshes=actor.model.GetComponentsInChildren<Renderer>();
+        Check(meshes.Length==1&&meshes[0] is SkinnedMeshRenderer&&Mathf.Abs(meshes[0].bounds.min.y-actor.transform.position.y)<.07f&&
+            meshes[0].sharedMaterials.Any(mat=>mat.name.Contains("Face_")&&mat.mainTexture!=null),
+            actor.name+" uses a grounded rigged body and its licensed face texture");
     }
     static IEnumerator Ride(int floor)
     {
@@ -185,6 +594,48 @@ public static class NightOnePlaytest
         var button=lift.cabin.GetComponentsInChildren<ElevatorButton>().First(b=>b.action==ElevatorButton.Action.Floor&&b.floor==floor);Use(button,InteractionScanner.Active.transform.position);
         double end=EditorApplication.timeSinceStartup+18;while(lift.currentFloor!=floor||lift.DoorAmount<.99f){lift.Tick(.1f);if(EditorApplication.timeSinceStartup>end)throw new Exception("Elevator failed to reach "+floor);yield return null;}
         Position(new Vector3(1.1f,(floor-1)*2.9f+.04f,10.8f));yield return .08f;
+    }
+    static void CheckDailyEnvironment(DailyEnvironment environment)
+    {
+        var board=environment.whiteboard;
+        var content=board.Content;
+        var tool=environment.props.Single(prop=>prop.id=="supervisor.screwdriver").target;
+        var mug=environment.props.Single(prop=>prop.id=="guard.mug").target;
+        var marker=environment.placements.Single(placement=>placement.id=="desk.spare.tool").marker;
+        var originalToolPosition=tool.transform.position;
+        var originalMarkerPosition=marker.position;
+        var profile=UnityEngine.Object.Instantiate(Director.definition.environment);
+        var alternate=ScriptableObject.CreateInstance<ShiftBoardContent>();
+        var state=new NightState();
+        try
+        {
+            marker.position+=Vector3.forward*.1f;
+            profile.phases=profile.phases.Concat(new[]{new DailyEnvironmentProfile.Phase {
+                afterBeat="first",requiredSignal="test.notice",previousReportRequest="N1-LIGHT",board=alternate,
+                props=new[]{new DailyEnvironmentProfile.PropChange{propId="guard.mug",visibility=DailyEnvironmentProfile.Visibility.Hide},
+                    new DailyEnvironmentProfile.PropChange{propId="supervisor.screwdriver",placementId="desk.spare.tool"}}
+            }}).ToArray();
+            state.completedSteps.Add("first");
+            environment.Apply(profile,state);
+            Check(board.Content==content&&tool.activeSelf&&mug.activeSelf,"A future environment phase waits for its narrative signal");
+            state.signals.Add("test.notice");
+            environment.Apply(profile,state);
+            Check(board.Content==content&&mug.activeSelf,"A report-dependent phase waits for an earlier shift report");
+            state.previousReportRequests.Add("N1-LIGHT");
+            environment.Apply(profile,state);
+            Check(board.Content==alternate&&!mug.activeSelf&&tool.transform.position==marker.position,
+                "A matched phase swaps the board, hides a prop and moves equipment to its marker");
+            environment.Apply(null,state);
+            Check(board.Content==null&&mug.activeSelf&&!tool.activeSelf&&tool.transform.position==originalToolPosition,
+                "A night without a profile restores the original board and prop placement");
+        }
+        finally
+        {
+            marker.position=originalMarkerPosition;
+            environment.Apply(Director.definition.environment,Director.state);
+            UnityEngine.Object.Destroy(alternate);
+            UnityEngine.Object.Destroy(profile);
+        }
     }
     static IEnumerator Run()
     {
@@ -228,7 +679,31 @@ public static class NightOnePlaytest
         Check(Director.definition.approachMessages.All(expected=>Director.state.messages.Any(saved=>saved.id==expected.id&&saved.body==expected.body)),
             "All incoming messages retain their complete WhatsApp history");
         if(Application.isBatchMode&&Environment.GetCommandLineArgs().Contains("-verifyNotificationOnly"))yield break;
-        UnityEngine.Object.FindObjectsByType<SceneEntrance>(FindObjectsSortMode.None).First(e=>e.destination=="Apartment").Travel();yield return WaitStep("begin");
+        UnityEngine.Object.FindObjectsByType<SceneEntrance>(FindObjectsSortMode.None).First(e=>e.destination=="Apartment").Travel();yield return WaitStep("handover.board",60);
+        var environment=UnityEngine.Object.FindFirstObjectByType<DailyEnvironment>();
+        var board=environment.whiteboard;
+        Check(board.Content!=null&&board.GetComponentInChildren<Canvas>().renderMode==RenderMode.WorldSpace,
+            "Night 1 handover is displayed on the existing physical lobby board");
+        var handoverRecords=Phone.GetComponent<PhoneNarrativeBridge>();
+        handoverRecords.RefreshManagement();
+        var reports=handoverRecords.maintenanceContent.GetComponentsInChildren<PhoneStoryRow>(true)
+            .Where(row=>row.gameObject.activeSelf).ToArray();
+        Check(new[]{"N1-203","N1-LIGHT-2","N1-LIGHT","N1-CCTV","N1-SPILL","N1-MAIL"}.All(id=>reports.Any(row=>row.name==id&&row.time.text.Contains(" · "))),
+            "Daytime reports are visible before Night 1 checklists begin");
+        var complaint=environment.props.Single(prop=>prop.id=="mail.201.complaint").target.GetComponent<NarrativeInteractable>();
+        var mailApproach=complaint.transform.position-complaint.transform.forward*.7f;
+        mailApproach.y=.05f;
+        Use(complaint,mailApproach);
+        Check(Director.Presentation.Inspection.IsOpen&&Director.CurrentId=="handover.board","Mailbox correspondence opens the standard physical inspection and is optional");
+        Director.Presentation.Close();
+        var tool=environment.props.Single(prop=>prop.id=="supervisor.screwdriver");
+        Check(tool.target.activeInHierarchy&&!Director.TryBeginShift(),"Night 1 supplies appear and sign-in waits for the whiteboard");
+        CheckDailyEnvironment(environment);
+        var approach=board.transform.position-board.transform.forward*.85f;
+        approach.y=.05f;
+        Use(board,approach);yield return WaitStep("begin");
+        Check(Director.Has(ShiftWhiteboard.ReadSignal)&&!Director.Presentation.Reading&&!InteractionScanner.Active.documentOpen,
+            "Reading the board advances the handover without opening an overlay");
         passed.Add(ApartmentRoomAudit.Validate(GameObject.Find("Apartment").transform));
         var utility=GameObject.Find("Electrical Room").GetComponentInChildren<MaintenanceDoor>();Use(utility,new Vector3(-1.3f,.05f,7.2f));yield return .4f;
         var key=UnityEngine.Object.FindObjectsByType<KeyPickup>(FindObjectsSortMode.None).First(k=>k.keyId=="Management");Use(key,new Vector3(-3.65f,.05f,7.35f));var officeDoor=Director.Binding("office.door").door;Use(officeDoor,new Vector3(-1.1f,.05f,5.75f));yield return .4f;
@@ -251,7 +726,7 @@ public static class NightOnePlaytest
         Check(!Director.Presentation.Inspection.IsOpen&&!InteractionScanner.Active.documentOpen&&
             GameObject.Find("Inspection Camera")==null&&Director.Has("document.guard-logbook.read"),
             "Closing inspection releases the preview and retains the document read event");
-        yield return WaitSubtitle("didn't finish the report");
+        yield return WaitSubtitle("stopped halfway through");
         yield return WaitSubtitle("right back");
         double logbookTimeout=EditorApplication.timeSinceStartup+8;
         while(!Director.state.heardDialogue.Contains("guard.log")&&EditorApplication.timeSinceStartup<logbookTimeout)
@@ -282,63 +757,62 @@ public static class NightOnePlaytest
         yield return .8f;
         Check(Director.CurrentId=="rules"&&!Director.Binding("camera.fault").cameraFault.scriptedSignalLoss,
             "Reading the rules with the phone up does not start the CCTV fault");
-        Phone.SetOpen(false);yield return WaitStep("cctv");
-        var desk=UnityEngine.Object.FindFirstObjectByType<NarrativeWorkstation>();
-        yield return InspectProp(desk.transform,"Desk notebook",()=>desk.Interact(InteractionScanner.Active));
-        var monitor=UnityEngine.Object.FindFirstObjectByType<CctvSystem>().monitors[0];
-        Use(monitor,new Vector3(-4.15f,.05f,3.7f));
-        yield return .8f;
-        Check(Director.CurrentId=="cctv"&&!Director.Binding("camera.fault").cameraFault.scriptedSignalLoss,
-            "Checking the monitor shows a normal feed before the fault");
-        yield return WaitStep("camera.off");
-        Check(Director.Binding("camera.fault").cameraFault.scriptedSignalLoss,"Designated camera loses signal after the viewing pause");
-        var cameraPower=UnityEngine.Object.FindObjectsByType<PowerSwitch>(FindObjectsSortMode.None).First(s=>s.circuit!=null&&s.circuit.id=="CCTV Cameras"&&s.transform.position.y>0);Use(cameraPower,new Vector3(-4.4f,.05f,7.1f));yield return WaitStep("camera.on");Use(cameraPower,new Vector3(-4.4f,.05f,7.1f));yield return WaitStep("keys");Check(!Director.Binding("camera.fault").cameraFault.scriptedSignalLoss,"Restart restores CCTV feed");
-        var stairKey=UnityEngine.Object.FindObjectsByType<KeyPickup>(FindObjectsSortMode.None).First(k=>k.keyId=="Stairwell");Use(stairKey,new Vector3(-4.05f,.05f,5.75f));yield return WaitStep("patrol2");yield return Ride(2);
-        var door=UnityEngine.Object.FindObjectsByType<NarrativeInteractable>(FindObjectsSortMode.None).Single(i=>i.signal=="inspect.door.203");
-        Check(door.GetComponentsInChildren<TextMesh>(true).Any(label=>label.text.Trim()=="203"),
-            "The patrol inspection is attached to the door marked 203");
-        Use(door,door.transform.position+new Vector3(.99f,.04f,0));
-        var light2=UnityEngine.Object.FindObjectsByType<NarrativeInteractable>(FindObjectsSortMode.None).First(i=>i.signal=="inspect.light.2");Use(light2,new Vector3(0,2.94f,5.5f));yield return WaitStep("patrol4");
-        var lightReport=Director.state.messages.SingleOrDefault(message=>message.id=="report.light.4");
-        Check(lightReport!=null && lightReport.contact=="Maintenance" &&
-            StoryDirector.Value(Director.state.requests,"N1-LIGHT","")=="Reported",
-            "Maintenance relays the resident's report after the second-floor patrol");
-        yield return Ride(4);
-        Position(new Vector3(0,8.74f,7.6f));var fault=UnityEngine.Object.FindFirstObjectByType<NarrativeLightFault>();
-        fault.Tick(.01f,InteractionScanner.Active.eyes.transform.position);
-        Check(fault.Active&&Director.CurrentId=="patrol4","Approaching the 4F light does not skip physical inspection");
-        var light4=UnityEngine.Object.FindObjectsByType<NarrativeInteractable>(FindObjectsSortMode.None).First(i=>i.signal=="inspect.light.4");
-        var scanner=InteractionScanner.Active;
-        Position(new Vector3(0,8.74f,5.5f));
-        var eye=scanner.eyes.transform;
-        Vector3 forward=Vector3.ProjectOnPlane(eye.forward,Vector3.up).normalized;
-        var levelView=new Ray(eye.position,forward);
-        fault.Tick(.01f,eye.position);
-        Check(scanner.Probe(levelView)!=light4&&fault.NearbyInspection(scanner)==light4,
-            "The faulty light can be selected while looking straight down the corridor");
-        Check(Application.isBatchMode?scanner.TryInteractInBatchTest(levelView):scanner.TryInteract(levelView),
-            "The standard interact input inspects the nearby light without aiming at the ceiling");
-        yield return WaitStep("leave4");
-        Check(StoryDirector.Value(Director.state.requests,"N1-LIGHT","")=="Inspected"&&fault.Active,
-            "Direct inspection records the result without requiring a switch or fixing the light");
-        var slam=Director.Binding("door.slam").sound;
-        yield return .6f;
-        Check(Director.CurrentId=="leave4"&&!slam.isPlaying,"No slam plays beside the inspected fixture");
-        var exitZones=UnityEngine.Object.FindObjectsByType<NarrativeSignalZone>(FindObjectsSortMode.None).Where(zone=>zone.signal=="floor.4.leave").ToArray();
-        Check(exitZones.Length==2&&exitZones.Any(zone=>zone.GetComponent<BoxCollider>().bounds.Contains(new Vector3(-1.7f,8.74f,9.56f))),
-            "The stairwell exit also has a departure trigger");
-        Position(new Vector3(2.2f,8.74f,10.8f));yield return WaitStep("slam");
-        Check(slam.isPlaying,"Approaching the elevator plays the spatial slam");
-        yield return WaitSubtitle("Oh shit!");
-        Check(Director.Dialogue.CurrentId=="slam.reaction","The door slam reaction follows the sound");
-        yield return WaitStep("return",5);
-        yield return WaitSubtitle("Is someone there?");
-        yield return WaitSubtitle("going back downstairs");
-        yield return Ride(1);
-        Position(new Vector3(-4.05f,.05f,5.75f));yield return WaitStep("returnkey");Use(stairKey,new Vector3(-4.05f,.05f,5.75f));yield return WaitStep("charge");var station=UnityEngine.Object.FindFirstObjectByType<PhoneChargingStation>();Use(station,new Vector3(-4.1f,.05f,2.59f));yield return WaitStep("telephone");Check(PhoneBattery.IsDocked,"Borrowed key returned and phone docked");var telephone=UnityEngine.Object.FindFirstObjectByType<NarrativeTelephone>();Use(telephone,new Vector3(-4.1f,.05f,2.59f));
+        Phone.SetOpen(false);yield return WaitStep("work");
+        Check(new[]{"cctv","door.203","light.2","light.4"}.All(id=>Status(id)==PhoneManagementData.TaskStatus.Pending)&&
+            Director.Presentation.objectiveGroup.alpha==0,"Four daytime jobs are open together without a forced objective");
+        Check(Director.state.messages.Any(message=>message.id=="report.light.4"&&message.contact=="Maintenance"),
+            "The 4F report is available before starting any ordinary work");
+        CheckLegacyWorkMigration();
+        Phone.SetOpen(true);
+        Phone.presentation.Tick(1);
+        Phone.applications.Open(PhoneApplications.Page.Tasks);
+        var tasks=Phone.GetComponentInChildren<PhoneManagement>(true);
+        tasks.ShowTask(Array.FindIndex(tasks.data.assignments,task=>task.id=="door.203"));
+        Check(tasks.detailBody.text.Contains("N1-203")&&tasks.detailBody.text.Contains("15:20")&&
+            tasks.detailBody.text.Contains("Room 203 resident"),"The phone task shows its original report, time and source");
+        tasks.ShowList();
+        Phone.SetOpen(false);
+        if(Environment.GetEnvironmentVariable("ELEVATOR_TEST_DESK_DUTY")=="1")yield return DeskDutyWork();
+        bool fourthFirst=Environment.GetEnvironmentVariable("ELEVATOR_NIGHT_ONE_WORK_ORDER")=="fourth-first";
+        if(!fourthFirst)
+        {
+            var keyForRounds=UnityEngine.Object.FindObjectsByType<KeyPickup>(FindObjectsSortMode.None).First(k=>k.keyId=="Stairwell");
+            Use(keyForRounds,new Vector3(-4.05f,.05f,5.75f));
+            Check(BuildingKeys.IsCollected("Stairwell"),"The stairwell key can be borrowed before doing any maintenance");
+            yield return CameraWork(true);
+            Check(Status("door.203")==PhoneManagementData.TaskStatus.Pending,"CCTV repair leaves other work available");
+            yield return SecondFloorWork(false);
+            yield return FourthFloorWork(false);
+        }
+        else
+        {
+            yield return FourthFloorWork(true);
+            Check(Director.CurrentId=="work"&&Status("cctv")==PhoneManagementData.TaskStatus.Pending,
+                "The 4F encounter can finish first without skipping the rest of the work");
+            yield return SecondFloorWork(true);
+            yield return Ride(1);
+            yield return CameraWork(false);
+        }
+        yield return WaitStep("return");
+        if(!fourthFirst)yield return Ride(1);
+        Position(new Vector3(-4.05f,.05f,5.75f));
+        if(!fourthFirst)
+        {
+            yield return WaitStep("returnkey");
+            var stairKey=UnityEngine.Object.FindObjectsByType<KeyPickup>(FindObjectsSortMode.None).First(k=>k.keyId=="Stairwell");
+            Use(stairKey,new Vector3(-4.05f,.05f,5.75f));
+        }
+        yield return WaitStep("charge");
+        Check(!BuildingKeys.IsCollected("Stairwell"),fourthFirst?"Elevator-only rounds skip returning an unborrowed key":"A borrowed key must be returned during closeout");
+        var station=UnityEngine.Object.FindFirstObjectByType<PhoneChargingStation>();
+        Use(station,new Vector3(-4.1f,.05f,2.59f));
+        yield return WaitStep("telephone");
+        Check(PhoneBattery.IsDocked,"The phone docks before the telephone rings");
+        var telephone=UnityEngine.Object.FindFirstObjectByType<NarrativeTelephone>();
+        Use(telephone,new Vector3(-4.1f,.05f,2.59f));
         yield return WaitSubtitle("Security office.");
         yield return WaitSubtitle("Can you hear me?");
-        yield return WaitSubtitle("Who does that at this hour?");
+        yield return WaitSubtitle("What the fuck was that?");
         Check(Director.CurrentId=="telephone"&&!telephone.Ringing,"Answering ends the ring and the last line still gates progression");
         yield return WaitStep("sit",20);
         var seat=Director.Binding("security.chair").chair;Use(seat,new Vector3(-4.8f,.05f,4.3f));yield return WaitStep("empty");Check(seat.IsOccupied&&seat.standingLocked,"Seated elevator encounter locks standing only");seat.Stand();Check(seat.IsOccupied,"Standing prevented during encounter");var lift=UnityEngine.Object.FindFirstObjectByType<ElevatorController>();float speed=lift.metresPerSecond;lift.metresPerSecond=6;yield return WaitStep("collect",65);lift.metresPerSecond=speed;Check(lift.currentFloor==1&&lift.DoorAmount<.01f&&!seat.standingLocked,"Real elevator returns empty and closes; seat unlocks");seat.Stand();Use(station,new Vector3(-4.1f,.05f,2.59f));yield return WaitStep("report");
@@ -349,11 +823,14 @@ public static class NightOnePlaytest
             Director.definition.beats.Where(beat=>new[]{"empty","leave","alley.trigger","alley.voice","home","fade"}.Contains(beat.id))
                 .All(beat=>string.IsNullOrWhiteSpace(beat.objective)&&string.IsNullOrWhiteSpace(beat.guidance)),
             "The elevator encounter and shift departure play without objective prompts");
-        Phone.SetOpen(false);UnityEngine.Object.FindObjectsByType<SceneEntrance>(FindObjectsSortMode.None).First(e=>e.destination=="Alley").Travel();yield return WaitStep("alley.trigger");Position(new Vector3(12,.05f,58));yield return WaitStep("alley.voice");yield return WaitStep("home",15);Position(new Vector3(0,.05f,-1));yield return WaitStep("fade");
-        yield return WaitStep("arrival",10);
+        Phone.SetOpen(false);UnityEngine.Object.FindObjectsByType<SceneEntrance>(FindObjectsSortMode.None).First(e=>e.destination=="Alley").Travel();yield return WaitStep("alley.trigger",60);Position(new Vector3(12,.05f,58));yield return WaitStep("alley.voice");yield return WaitStep("home",15);Position(new Vector3(0,.05f,-1));yield return WaitStep("fade");
+        yield return WaitStep("arrival",60);
         Check(nightOne.completed&&nightOne.completedSteps.Count==nightOneSteps,"All Night 1 steps complete before the automatic handoff");
-        Check(Director.state.night==2&&Director.state.messages.Any(message=>message.id=="report.light.4"),
-            "Night 2 starts automatically with the previous shift's messages");
+        Check(Director.state.night==2&&!Director.state.messages.Any(message=>message.id=="report.light.4"),
+            "Night 2 starts automatically with its authored message history");
+        Check(GameProgress.TryRead(out var chapter)&&chapter.currentNight==2&&chapter.highestCompletedNight==1,
+            "A completed night saves only the next chapter and highest completion");
+        Check(Director.state.previousReportRequests.Contains("N1-LIGHT"),"The submitted 4F inspection is available to later environment profiles");
         double handoff=EditorApplication.timeSinceStartup+12;
         while(Director.Opening&&EditorApplication.timeSinceStartup<handoff)yield return null;
         Check(!Director.Opening&&Director.CurrentId=="arrival"&&!InteractionScanner.Active.menuOpen&&GameObject.Find("Replay Night One")==null&&

@@ -1,0 +1,437 @@
+using System;
+using UnityEngine;
+
+public sealed class DeskNpcEncounter : MonoBehaviour
+{
+    [Serializable]
+    public sealed class Scenario
+    {
+        public OfficeVisit visit;
+        public NarrativeActor prefab;
+        public DialogueEntry conversation;
+        public DialogueEntry escortRequest, rideConversation;
+        public int destinationFloor;
+        public Transform[] roomRoute;
+        public NpcHomeDoor home;
+        public Transform inside;
+        [Range(1,7)]public int night=1;
+        public string workStep="work";
+        [Min(0)]public int minimumCompletedJobs;
+        public string playerArea;
+        [Range(0,3)]public int knocks;
+        public bool queueAutomatically;
+        [TextArea]public string modelCredit;
+    }
+
+    public OfficeDeskDuty desk;
+    public NpcEntranceDoor entrance;
+    public Scenario[] scenarios;
+    public Transform[] entryRoute, elevatorRoute, exitRoute;
+    public Transform knockPoint;
+    public AudioSource glassSound;
+    public CctvSystem cctv;
+    public ElevatorPassengerService elevator;
+    public NarrativeSignalZone[] areaZones;
+    public NarrativeActor Actor {get;private set;}
+    public int KnocksPlayed {get;private set;}
+    StoryDirector Story=>StoryDirector.Active;
+    OfficeDeskState DeskState=>Story?.state?.officeDesk;
+    public OfficeNpcProgress Current=>!string.IsNullOrEmpty(DeskState?.encounter?.id)?DeskState.encounter:null;
+    public string QueuedId=>DeskState?.queuedEncounter;
+
+    OfficeDeskState appliedState;
+    Scenario active;
+    Transform head, shoulder, elbow, hand;
+    float attentionTime, nextSpawnCheck, phaseTime;
+    bool liftJourneyActive;
+
+    void OnEnable(){desk.BeginConversation=Talk;}
+    void OnDisable(){desk.BeginConversation=null;if(elevator!=null&&Actor!=null)elevator.Cancel(Actor);}
+
+    public bool Queue(string id)
+    {
+        if(Story?.Working!=true||DeskState==null||Current!=null||!string.IsNullOrEmpty(QueuedId)||
+            DeskState.handled.Contains(id)||Array.Find(scenarios,item=>item.visit.id==id)==null)return false;
+        DeskState.queuedEncounter=id;
+        Story.SaveCheckpoint();
+        return true;
+    }
+
+    void Update()
+    {
+        if(GameShell.Paused)return;
+        if(DeskState!=appliedState)
+        {
+            appliedState=DeskState;
+            if(Actor!=null){if(elevator!=null)elevator.Cancel(Actor);Destroy(Actor.gameObject);}
+            Actor=null;
+            if(Current!=null)RestoreActor();
+        }
+        if(DeskState==null)return;
+        if(Current==null)
+        {
+            if(Story.OfficeEncounterAvailable&&Time.unscaledTime>=nextSpawnCheck)
+            {
+                nextSpawnCheck=Time.unscaledTime+.2f;
+                LookForArrival();
+            }
+            return;
+        }
+        if(Actor==null)return;
+        phaseTime+=Time.deltaTime;
+        var position=Actor.transform.position;
+        entrance.SetPassing((Current.phase==OfficeNpcPhase.Entering||Current.phase==OfficeNpcPhase.Leaving)&&
+            Mathf.Abs(position.z)<1.24f&&Mathf.Abs(position.x)<2.2f);
+        CaptureProgress();
+        if(!Story.Working&&(Current.phase==OfficeNpcPhase.Entering||Current.phase==OfficeNpcPhase.Attention||
+            Current.phase==OfficeNpcPhase.Waiting||Current.phase==OfficeNpcPhase.ToElevator))
+        {
+            Leave();
+            return;
+        }
+        if(Current.phase==OfficeNpcPhase.Attention||Current.phase==OfficeNpcPhase.Waiting)
+        {
+            var forward=desk.visitorWindowMark.forward;
+            Actor.transform.rotation=Quaternion.RotateTowards(Actor.transform.rotation,Quaternion.LookRotation(forward),220*Time.deltaTime);
+        }
+        if(Current.phase==OfficeNpcPhase.Attention)
+        {
+            if(desk.Waiting?.id==Current.id)ChangePhase(OfficeNpcPhase.Waiting);
+            else if(desk.CanAcceptArrival)AttendWindow();
+        }
+        if(Current.phase==OfficeNpcPhase.Waiting&&desk.Waiting?.id!=Current.id)
+        {
+            ChangePhase(OfficeNpcPhase.ToElevator);
+            if(active.escortRequest!=null)
+                Story.PlayOfficeDialogue(active.escortRequest,null);
+            Follow(elevatorRoute);
+        }
+        else if(Current.phase==OfficeNpcPhase.Waiting&&!active.visit.RequiresSignIn&&phaseTime>10&&
+            !Story.Dialogue.Has(active.conversation.id))
+            desk.FinishAnswer(desk.Waiting);
+
+        if(Current.phase==OfficeNpcPhase.AtRoom)VisitRoom();
+        if(Current.phase==OfficeNpcPhase.AtDesk)
+        {
+            var visit=DeskState.signedIn.Find(row=>row.id==Current.id);
+            if(visit?.left==true)Leave();
+            else if(phaseTime>22||!Story.Working){desk.Depart(Current.id);Leave();}
+        }
+    }
+
+    void LookForArrival()
+    {
+        if(!desk.CanAcceptArrival)return;
+        var scenario=string.IsNullOrEmpty(QueuedId)?Array.Find(scenarios,item=>item.queueAutomatically&&Eligible(item)):
+            Array.Find(scenarios,item=>item.visit.id==QueuedId);
+        if(scenario==null||!Eligible(scenario,string.IsNullOrEmpty(QueuedId))||SpawnVisible())return;
+        DeskState.queuedEncounter=null;
+        DeskState.encounter=new OfficeNpcProgress{id=scenario.visit.id,phase=OfficeNpcPhase.Entering,
+            position=desk.futureEntranceBuffer.position,yaw=90};
+        RestoreActor();
+        Story.SaveCheckpoint();
+    }
+
+    bool Eligible(Scenario scenario,bool scheduled=true)
+    {
+        if(Story.state.night!=scenario.night||(!string.IsNullOrEmpty(scenario.workStep)&&Story.CurrentId!=scenario.workStep)||
+            scheduled&&Story.FinishedWorkCount<scenario.minimumCompletedJobs||
+            DeskState.handled.Contains(scenario.visit.id)||elevator==null||!elevator.GetComponent<ElevatorController>().HasPower)return false;
+        var player=InteractionScanner.Active;
+        return !scheduled||string.IsNullOrEmpty(scenario.playerArea)||player!=null&&
+            Array.Exists(areaZones,zone=>zone.signal==scenario.playerArea&&zone.Contains(player.transform));
+    }
+
+    bool SpawnVisible()
+    {
+        var at=desk.futureEntranceBuffer.position;
+        if(CanSee(Camera.main,at))return true;
+        return cctv!=null&&Array.Exists(cctv.channels,channel=>channel.Powered&&CanSee(channel.cameraSource,at));
+    }
+
+    public static bool CanSee(Camera camera,Vector3 at,Transform subject=null)
+    {
+        if(camera==null)return false;
+        return Visible(at+Vector3.up*.85f)||Visible(at+Vector3.up*1.56f);
+        bool Visible(Vector3 point)
+        {
+            var viewport=camera.WorldToViewportPoint(point);
+            if(viewport.z<=0||viewport.x<=-.03f||viewport.x>=1.03f||viewport.y<=-.04f||viewport.y>=1.04f)return false;
+            var ray=point-camera.transform.position;
+            foreach(var hit in Physics.RaycastAll(camera.transform.position,ray.normalized,ray.magnitude,~0,QueryTriggerInteraction.Ignore))
+                if(hit.collider.GetComponent<SceneEntrance>()==null&&
+                    (subject==null||!hit.transform.IsChildOf(subject)))return false;
+            return true;
+        }
+    }
+
+    void RestoreActor()
+    {
+        active=Array.Find(scenarios,item=>item.visit.id==Current.id);
+        if(active==null||active.prefab==null){DeskState.encounter=null;return;}
+        Actor=Instantiate(active.prefab,Current.position,Quaternion.Euler(0,Current.yaw,0),transform);
+        Actor.gameObject.name=active.visit.name;
+        Actor.gameObject.SetActive(true);
+        var body=Actor.GetComponent<CharacterController>();
+        Physics.IgnoreCollision(body,entrance.playerTravelCollider);
+        Actor.RouteFinished+=RouteFinished;
+        var bones=Actor.GetComponentsInChildren<Transform>(true);
+        head=Array.Find(bones,bone=>bone.name=="Head");
+        shoulder=Array.Find(bones,bone=>bone.name=="UpperArm_R");
+        elbow=Array.Find(bones,bone=>bone.name=="LowerArm_R");
+        hand=Array.Find(bones,bone=>bone.name=="Hand_R");
+        attentionTime=phaseTime=0;
+        liftJourneyActive=false;
+        KnocksPlayed=0;
+        switch(Current.phase)
+        {
+            case OfficeNpcPhase.Entering:Follow(entryRoute,Current.waypoint);break;
+            case OfficeNpcPhase.ToElevator:Follow(elevatorRoute,Current.waypoint);break;
+            case OfficeNpcPhase.Leaving:Follow(exitRoute,Current.waypoint);break;
+            case OfficeNpcPhase.AtElevator:RestoreLiftTrip(false);break;
+            case OfficeNpcPhase.ReturningToLift:RestoreLiftTrip(true);break;
+            case OfficeNpcPhase.ToRoom:Follow(active.roomRoute,Current.waypoint);break;
+            case OfficeNpcPhase.GoingInside:if(active.home!=null){active.home.Open=true;WalkInside();}break;
+            case OfficeNpcPhase.ReturningToDesk:FollowToDesk(Current.waypoint);break;
+        }
+    }
+
+    void Follow(Transform[] route,int waypoint=0)
+    {
+        waypoint=Mathf.Clamp(waypoint,0,route.Length-1);
+        Actor.Follow(route,waypoint);
+        Current.waypoint=waypoint;
+    }
+
+    void RouteFinished()
+    {
+        switch(Current.phase)
+        {
+            case OfficeNpcPhase.Entering:ChangePhase(OfficeNpcPhase.Attention);break;
+            case OfficeNpcPhase.ToElevator:
+                ChangePhase(OfficeNpcPhase.AtElevator);
+                StartLiftTrip(1,false);
+                break;
+            case OfficeNpcPhase.ToRoom:ChangePhase(OfficeNpcPhase.AtRoom);break;
+            case OfficeNpcPhase.GoingInside:active.home.Open=false;break;
+            case OfficeNpcPhase.ReturningToLift:
+                if(!liftJourneyActive)StartLiftTrip(Current.floor,true);
+                break;
+            case OfficeNpcPhase.ReturningToDesk:
+                ChangePhase(OfficeNpcPhase.AtDesk);
+                if(!desk.OfferSignOut(Current.id))Leave();
+                break;
+            case OfficeNpcPhase.Leaving:
+                FinishVisit();
+                break;
+        }
+    }
+
+    void StartLiftTrip(int from,bool returning)
+    {
+        if(liftJourneyActive)return;
+        int to=returning?1:active.destinationFloor;
+        Story.Publish(StoryEventKind.Signal,"npc.elevator.request",active.visit.destination);
+        if(from==to){FinishLiftTrip(to,returning);return;}
+        bool escort=!returning&&active.visit.RequiresSignIn&&from==1;
+        liftJourneyActive=elevator.Travel(Actor,from,to,escort,
+            ()=>Story.Publish(StoryEventKind.Signal,"npc.elevator.boarded",Current.id),
+            escort?()=>PlayRideDialogue():null,
+            floor=>FinishLiftTrip(floor,returning));
+        if(!liftJourneyActive)
+            Debug.LogError("Could not schedule the elevator trip for "+active.visit.name,this);
+    }
+
+    void PlayRideDialogue()
+    {
+        var entry=active.rideConversation;
+        if(entry!=null)Story.PlayOfficeDialogue(entry,null);
+    }
+
+    void RestoreLiftTrip(bool returning)
+    {
+        // A checkpoint restores the lift at a landing. Resume from that landing if saved aboard.
+        var lift=elevator.GetComponent<ElevatorController>();
+        int floor=Mathf.Max(1,Current.floor);
+        var local=lift.cabin.InverseTransformPoint(Current.position);
+        bool savedInShaft=Mathf.Abs(local.x)<.78f&&local.z>-.15f&&local.z<1.6f;
+        if(savedInShaft)floor=lift.currentFloor;
+        Actor.Restore(elevator.HallPoint(floor,.32f),0,false);
+        Current.floor=floor;
+        StartLiftTrip(floor,returning);
+    }
+
+    void FinishLiftTrip(int floor,bool returning)
+    {
+        liftJourneyActive=false;
+        if(Current==null||Actor==null)return;
+        Current.floor=floor;
+        int intended=returning?1:active.destinationFloor;
+        Story.Publish(StoryEventKind.Signal,"npc.elevator.exited",Current.id+"."+floor);
+        if(floor!=intended)
+        {
+            StartLiftTrip(floor,returning);
+            return;
+        }
+        if(returning){ChangePhase(OfficeNpcPhase.ReturningToDesk);FollowToDesk();}
+        else {ChangePhase(OfficeNpcPhase.ToRoom);Follow(active.roomRoute);}
+    }
+
+    void FollowToDesk(int start=0)
+    {
+        var route=new[]{elevatorRoute[2].position,elevatorRoute[1].position,
+            elevatorRoute[0].position,desk.visitorWindowMark.position};
+        Actor.Follow(route,start);
+    }
+
+    void VisitRoom()
+    {
+        var player=InteractionScanner.Active;
+        var toward=active.roomRoute[active.roomRoute.Length-1].forward;
+        Actor.transform.rotation=Quaternion.RotateTowards(Actor.transform.rotation,Quaternion.LookRotation(toward),180*Time.deltaTime);
+        if(active.home!=null)
+        {
+            active.home.Open=true;
+            if(!active.home.IsOpen)return;
+            ChangePhase(OfficeNpcPhase.GoingInside);
+            WalkInside();
+            return;
+        }
+        if(phaseTime<2.4f)return;
+        if(player!=null&&Vector3.Distance(player.transform.position,Actor.transform.position)<2.8f&&Story.OrdinaryElevatorAvailable)
+            Story.PlayLegacyDialogue("Ito","That's it. Thanks for coming up.",2.1f);
+        Story.Publish(StoryEventKind.Signal,"npc.delivery.completed",Current.id);
+        ChangePhase(OfficeNpcPhase.ReturningToLift);
+        Actor.Follow(new[]{active.roomRoute[active.roomRoute.Length-2].position,active.roomRoute[0].position,
+            elevator.HallPoint(Current.floor,.32f)});
+    }
+
+    void WalkInside()=>Actor.Follow(new[]{active.inside.position},tolerance:.09f);
+
+    void Leave()
+    {
+        int start=Array.FindIndex(exitRoute,mark=>mark.position.z<Actor.transform.position.z-.15f);
+        start=start<0?exitRoute.Length-1:start;
+        ChangePhase(OfficeNpcPhase.Leaving,start);
+        Follow(exitRoute,start);
+    }
+
+    void FinishVisit()
+    {
+        if(active.visit.RequiresSignIn||desk.Waiting?.id==active.visit.id)desk.Depart(active.visit.id);
+        if(!DeskState.handled.Contains(active.visit.id))DeskState.handled.Add(active.visit.id);
+        if(active.home!=null)active.home.Open=false;
+        DeskState.encounter=null;
+        entrance.SetPassing(false);
+        Destroy(Actor.gameObject);
+        Actor=null;
+        Story.SaveCheckpoint();
+    }
+
+    void AttendWindow()
+    {
+        attentionTime+=Time.deltaTime;
+        float first=.57f;
+        int expected=active.knocks;
+        if(KnocksPlayed<expected&&attentionTime>=first+KnocksPlayed*.22f)
+        {
+            glassSound.PlayOneShot(glassSound.clip);
+            KnocksPlayed++;
+        }
+        if(attentionTime<first+Mathf.Max(1,expected)*.22f+.15f)return;
+        if(desk.Arrive(active.visit,expected==0))ChangePhase(OfficeNpcPhase.Waiting);
+    }
+
+    bool Talk(OfficeVisit visit)
+    {
+        return Current?.phase==OfficeNpcPhase.Waiting&&visit.id==Current.id&&
+            Story.PlayOfficeDialogue(active.conversation,()=>desk.FinishAnswer(visit));
+    }
+
+    void ChangePhase(OfficeNpcPhase phase,int waypoint=0)
+    {
+        Current.phase=phase;
+        Current.waypoint=waypoint;
+        phaseTime=0;
+        CaptureProgress(false);
+        Story.SaveCheckpoint();
+    }
+
+    void CaptureProgress(bool captureWaypoint=true)
+    {
+        Current.position=Actor.transform.position;
+        Current.yaw=Actor.transform.eulerAngles.y;
+        if(captureWaypoint)Current.waypoint=Actor.Waypoint;
+    }
+
+    void LateUpdate()
+    {
+        if(GameShell.Paused)return;
+        if(Actor==null||Current==null)return;
+        if(Current.phase==OfficeNpcPhase.AtElevator)
+        {
+            if(!Actor.Walking)
+            {
+                var source=InteractionScanner.Active;
+                var lift=elevator.GetComponent<ElevatorController>();
+                bool aboard=lift.HasPassenger(Actor.Body);
+                var gaze=aboard?-lift.cabin.forward:lift.cabin.forward;
+                if(aboard&&source!=null&&active.rideConversation!=null&&Story.Dialogue.CurrentId==active.rideConversation.id&&lift.IsInside(source.transform))
+                {
+                    var toward=Vector3.ProjectOnPlane(source.transform.position-Actor.transform.position,Vector3.up);
+                    float yaw=Mathf.Clamp(Vector3.SignedAngle(gaze,toward,Vector3.up),-36f,36f);
+                    gaze=Quaternion.AngleAxis(yaw,Vector3.up)*gaze;
+                }
+                Actor.transform.rotation=Quaternion.RotateTowards(Actor.transform.rotation,Quaternion.LookRotation(gaze),100*Time.deltaTime);
+            }
+            return;
+        }
+        if(Current.phase==OfficeNpcPhase.GoingInside&&!Actor.Walking&&active.home.IsShut&&
+            !CanSee(Camera.main,Actor.transform.position,Actor.transform)&&
+            (cctv==null||!Array.Exists(cctv.channels,c=>c.Powered&&CanSee(c.cameraSource,Actor.transform.position,Actor.transform))))
+        {
+            Story.Publish(StoryEventKind.Signal,"npc.resident.home",Current.id);
+            FinishVisit();
+            return;
+        }
+        if(Current.phase==OfficeNpcPhase.AtRoom&&active.visit.RequiresSignIn&&shoulder!=null&&elbow!=null&&hand!=null)
+        {
+            var mark=active.roomRoute[active.roomRoute.Length-1];
+            float reach=Mathf.Clamp01((phaseTime-.2f)*4)*Mathf.Clamp01((1.38f-phaseTime)*4);
+            Reach(mark.position+mark.forward*.67f+Vector3.up*1.22f+mark.right*.23f,reach*.85f);
+            return;
+        }
+        if(Current.phase!=OfficeNpcPhase.Attention&&Current.phase!=OfficeNpcPhase.Waiting)return;
+        var player=InteractionScanner.Active;
+        if(head!=null&&player!=null&&Story.IsInArea("office.zone"))
+        {
+            var look=Vector3.ProjectOnPlane(player.eyes.transform.position-head.position,Vector3.up);
+            float yaw=Mathf.Clamp(Vector3.SignedAngle(Actor.transform.forward,look,Vector3.up),-27f,27f);
+            if(Story.Dialogue.CurrentId==active.conversation.id)
+                yaw+=Mathf.Sin(Time.time*2.4f)*2.5f;
+            head.rotation=Quaternion.AngleAxis(yaw*.75f,Vector3.up)*head.rotation;
+        }
+        if(Current.phase!=OfficeNpcPhase.Attention||shoulder==null||elbow==null||hand==null)return;
+        float blend=Mathf.Clamp01((attentionTime-.16f)*5)*Mathf.Clamp01((1.04f-attentionTime)*5);
+        var point=active.knocks>0?knockPoint.position:desk.bell.transform.position+Vector3.up*.045f;
+        if(active.knocks>0)point.x+=Mathf.Abs(Mathf.Sin((attentionTime-.57f)*14.28f))*.048f;
+        Reach(point,blend*.92f);
+    }
+
+    void Reach(Vector3 target,float strength)
+    {
+        var a=shoulder.position;
+        var reach=target-a;
+        float upper=Vector3.Distance(a,elbow.position), lower=Vector3.Distance(elbow.position,hand.position);
+        if(reach.sqrMagnitude<.001f||upper<.001f||lower<.001f)return;
+        var direction=reach.normalized;
+        float d=Mathf.Clamp(reach.magnitude,Mathf.Abs(upper-lower)+.001f,upper+lower-.002f);
+        float x=(upper*upper-lower*lower+d*d)/(2*d);
+        var pole=Vector3.ProjectOnPlane(Vector3.down+Actor.transform.right*.28f,direction).normalized;
+        var bend=a+direction*x+pole*Mathf.Sqrt(Mathf.Max(0,upper*upper-x*x));
+        var turn=Quaternion.FromToRotation(elbow.position-a,bend-a);
+        shoulder.rotation=Quaternion.Slerp(Quaternion.identity,turn,strength)*shoulder.rotation;
+        turn=Quaternion.FromToRotation(hand.position-elbow.position,target-elbow.position);
+        elbow.rotation=Quaternion.Slerp(Quaternion.identity,turn,strength)*elbow.rotation;
+    }
+}

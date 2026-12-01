@@ -90,13 +90,13 @@ MonoBehaviour:
     color: {r: 1, g: 1, b: 1, a: 1}
     useTemperature: 1
     shadows: 2
-  - intensity: 0.65
-    range: 2.7
-    temperature: 4200
-    spotAngle: 30
-    innerSpotAngle: 21.80208
-    bias: 0.012
-    normalBias: 0.04
+  - intensity: 5
+    range: 3.1
+    temperature: 3690
+    spotAngle: 84
+    innerSpotAngle: 61
+    bias: 0.018
+    normalBias: 0.11
     color: {r: 1, g: 1, b: 1, a: 1}
     useTemperature: 1
     shadows: 2
@@ -170,13 +170,13 @@ MonoBehaviour:
     color: {r: 1, g: 1, b: 1, a: 1}
     useTemperature: 1
     shadows: 2
-  - intensity: 0.65
-    range: 2.7
-    temperature: 4200
-    spotAngle: 30
-    innerSpotAngle: 21.80208
-    bias: 0.012
-    normalBias: 0.04
+  - intensity: 5
+    range: 3.1
+    temperature: 3690
+    spotAngle: 84.00004
+    innerSpotAngle: 61
+    bias: 0.018
+    normalBias: 0.11
     color: {r: 1, g: 1, b: 1, a: 1}
     useTemperature: 1
     shadows: 2
@@ -250,13 +250,13 @@ MonoBehaviour:
     color: {r: 1, g: 1, b: 1, a: 1}
     useTemperature: 1
     shadows: 2
-  - intensity: 0.65
-    range: 2.7
-    temperature: 4200
-    spotAngle: 30
-    innerSpotAngle: 21.80208
-    bias: 0.012
-    normalBias: 0.04
+  - intensity: 5
+    range: 3.1
+    temperature: 3690
+    spotAngle: 84.00004
+    innerSpotAngle: 61
+    bias: 0.018
+    normalBias: 0.11
     color: {r: 1, g: 1, b: 1, a: 1}
     useTemperature: 1
     shadows: 2
@@ -330,13 +330,13 @@ MonoBehaviour:
     color: {r: 1, g: 1, b: 1, a: 1}
     useTemperature: 1
     shadows: 2
-  - intensity: 0.65
-    range: 2.7
-    temperature: 4200
-    spotAngle: 30
-    innerSpotAngle: 21.80208
-    bias: 0.012
-    normalBias: 0.04
+  - intensity: 5
+    range: 3.1
+    temperature: 3690
+    spotAngle: 84.00004
+    innerSpotAngle: 61
+    bias: 0.018
+    normalBias: 0.11
     color: {r: 1, g: 1, b: 1, a: 1}
     useTemperature: 1
     shadows: 2
@@ -410,13 +410,13 @@ MonoBehaviour:
     color: {r: 1, g: 1, b: 1, a: 1}
     useTemperature: 1
     shadows: 2
-  - intensity: 0.65
-    range: 2.7
-    temperature: 4200
-    spotAngle: 30
-    innerSpotAngle: 21.80208
-    bias: 0.012
-    normalBias: 0.04
+  - intensity: 5
+    range: 3.1
+    temperature: 3690
+    spotAngle: 84
+    innerSpotAngle: 61
+    bias: 0.018
+    normalBias: 0.11
     color: {r: 1, g: 1, b: 1, a: 1}
     useTemperature: 1
     shadows: 2
@@ -480,13 +480,13 @@ MonoBehaviour:
     color: {r: 0.93, g: 0.98, b: 1, a: 1}
     useTemperature: 1
     shadows: 0
-  - intensity: 0.65
-    range: 2.7
-    temperature: 4200
-    spotAngle: 30
-    innerSpotAngle: 21.80208
-    bias: 0.012
-    normalBias: 0.04
+  - intensity: 5
+    range: 3.1
+    temperature: 3690
+    spotAngle: 84
+    innerSpotAngle: 61
+    bias: 0.018
+    normalBias: 0.11
     color: {r: 1, g: 1, b: 1, a: 1}
     useTemperature: 1
     shadows: 2
@@ -550,6 +550,16 @@ MonoBehaviour:
     color: {r: 0.93, g: 0.98, b: 1, a: 1}
     useTemperature: 1
     shadows: 0
+  - intensity: 5
+    range: 3.1
+    temperature: 3690
+    spotAngle: 93.90274
+    innerSpotAngle: 61
+    bias: 0.018
+    normalBias: 0.11
+    color: {r: 1, g: 1, b: 1, a: 1}
+    useTemperature: 1
+    shadows: 2
   covers:
   - materials:
     - {fileID: 2100000, guid: c1b1ba2d46dc94d4aac89e3e1363a3bf, type: 2}

@@ -6,8 +6,8 @@ using UnityEngine.UI;
 [DefaultExecutionOrder(100)]
 public sealed class NarrativePresentation : MonoBehaviour
 {
-    public CanvasGroup blackout,titleGroup;
-    public Text monologue,nightTitle,chapterTitle,subtitle,notification;
+    public CanvasGroup blackout;
+    public Text monologue,subtitle,notification;
     public AudioClip messageChime;
     public CanvasGroup objectiveGroup;
     public Text objectiveText,guidanceText;
@@ -33,13 +33,13 @@ public sealed class NarrativePresentation : MonoBehaviour
         SetInspectionHud(true);
         ClearObjective();
         readSignal=null;restorePhone=false;
-        blackout.alpha=0;blackout.gameObject.SetActive(false);titleGroup.alpha=0;titleGroup.gameObject.SetActive(false);modal.SetActive(false);subtitle.text="";notification.text="";
+        blackout.alpha=0;blackout.gameObject.SetActive(false);modal.SetActive(false);subtitle.text="";notification.text="";
         var scan=InteractionScanner.Active;if(scan!=null){scan.documentOpen=false;scan.menuOpen=false;scan.cutscenePlaying=false;}Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
     }
     public IEnumerator Opening(NightDefinition night)
     {
         var scan=InteractionScanner.Active;if(scan!=null)scan.cutscenePlaying=true;
-        blackout.gameObject.SetActive(true);blackout.alpha=1;titleGroup.alpha=0;
+        blackout.gameObject.SetActive(true);blackout.alpha=1;
         bool finished=false;
         if(StoryDirector.Active.PlayDialogue("opening",()=>finished=true))
         {
@@ -48,20 +48,10 @@ public sealed class NarrativePresentation : MonoBehaviour
         else foreach(string line in night.openingLines)
         {
             monologue.text=line;float elapsed=0;
-            while(elapsed<night.openingLineSeconds){elapsed+=Time.unscaledDeltaTime;float fade=Mathf.Min(elapsed/.3f,(night.openingLineSeconds-elapsed)/.3f);monologue.color=new Color(.88f,.89f,.88f,Mathf.Clamp01(fade));yield return null;}
+            while(elapsed<night.openingLineSeconds){elapsed+=Time.deltaTime;float fade=Mathf.Min(elapsed/.3f,(night.openingLineSeconds-elapsed)/.3f);monologue.color=new Color(.88f,.89f,.88f,Mathf.Clamp01(fade));yield return null;}
         }
         monologue.text="";
-        if(night.nightNumber>1)
-        {
-            nightTitle.text=$"NIGHT {night.nightNumber:00}";
-            chapterTitle.text=night.title;
-            titleGroup.gameObject.SetActive(true);
-            titleGroup.alpha=1;
-            yield return new WaitForSecondsRealtime(1.5f);
-            titleGroup.gameObject.SetActive(false);
-        }
-        titleGroup.alpha=0;
-        float t=0;while(t<night.fadeSeconds){t+=Time.unscaledDeltaTime;blackout.alpha=1-Mathf.SmoothStep(0,1,t/night.fadeSeconds);yield return null;}
+        float t=0;while(t<night.fadeSeconds){t+=Time.deltaTime;blackout.alpha=1-Mathf.SmoothStep(0,1,t/night.fadeSeconds);yield return null;}
         blackout.alpha=0;blackout.gameObject.SetActive(false);if(scan!=null)scan.cutscenePlaying=false;
     }
     public void Say(string speaker,string text,float seconds,string completionId=null) =>
@@ -84,19 +74,28 @@ public sealed class NarrativePresentation : MonoBehaviour
         objectiveGroup.alpha=0;
     }
     public void Restrict(bool value){var scan=InteractionScanner.Active;if(scan!=null)scan.SetCutscenePlaying(value);}
-    public IEnumerator Fade(float target,float seconds){blackout.gameObject.SetActive(true);float initial=blackout.alpha,elapsed=0;while(elapsed<seconds){elapsed+=Time.unscaledDeltaTime;blackout.alpha=Mathf.Lerp(initial,target,Mathf.SmoothStep(0,1,elapsed/seconds));yield return null;}blackout.alpha=target;if(target<=0)blackout.gameObject.SetActive(false);}
+    public IEnumerator Fade(float target,float seconds){blackout.gameObject.SetActive(true);float initial=blackout.alpha,elapsed=0;while(elapsed<seconds){elapsed+=Time.deltaTime;blackout.alpha=Mathf.Lerp(initial,target,Mathf.SmoothStep(0,1,elapsed/seconds));yield return null;}blackout.alpha=target;if(target<=0)blackout.gameObject.SetActive(false);}
     public void Notify(string text){notification.text=text;notificationUntil=Time.unscaledTime+4;}
     public void NotifyMessage(PhoneStoryMessage message)
+    {
+        Notifications().Enqueue(message);
+    }
+    public void SetReceptionAlert(string text)
+    {
+        if(text!=null||incoming!=null)Notifications().SetReception(text);
+    }
+    PhoneMessageNotification Notifications()
     {
         if(incoming==null)
         {
             incoming=gameObject.AddComponent<PhoneMessageNotification>();
             incoming.Initialize(notification.GetComponentInParent<Canvas>(true),this,messageChime);
         }
-        incoming.Enqueue(message);
+        return incoming;
     }
     void Update()
     {
+        if(GameShell.Paused||GameShell.ConsumedEscape)return;
         if(StoryDirector.Active!=null&&StoryDirector.Active.IsApartmentShowcase&&
             StoryDirector.Active.state?.completed==true&&Keyboard.current!=null&&Keyboard.current.escapeKey.wasPressedThisFrame)
             Application.Quit();

@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b480c149a488764587bed481373f71d, type: 3}
+  m_Name: Night 1 Environment
+  m_EditorClassIdentifier: 
+  phases:
+  - afterBeat: 
+    requiredSignal: 
+    previousReportRequest: 
+    board: {fileID: 11400000, guid: 5512a854961cb784bacddb3e73e6ae99, type: 2}
+    props:
+    - propId: supervisor.screwdriver
+      visibility: 1
+      placementId: 
+    - propId: supervisor.cleaning.bucket
+      visibility: 1
+      placementId: 
+    - propId: supervisor.desk.note
+      visibility: 1
+      placementId: 
+    - propId: mail.201.complaint
+      visibility: 1
+      placementId: 
+    - propId: mail.503.delivery
+      visibility: 1
+      placementId: 

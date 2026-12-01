@@ -14,12 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   documentId: guard-jacket
   title: The abandoned jacket
-  body: 'A black leather jacket. The cuffs are creased and worn smooth.
+  body: 'Black leather. The cuffs are worn smooth.
 
 
-    There
-    is an old bus ticket in one pocket and a dry pen in the other. Whoever wore it
-    seems to have expected to come back.'
+    An old bus ticket in one
+    pocket. A pen in the other. It won''t write.'
   previewPart: Leather Jacket Model
   previewEuler: {x: -4, y: 164, z: -2}
   previewFraming: 1.14
+  previewSheetBack: 0
+  previewBackMaterial: {fileID: 0}

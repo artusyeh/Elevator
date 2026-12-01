@@ -9,7 +9,11 @@ public sealed class PhoneMessageNotification : MonoBehaviour
     PhoneStoryMessage current;
     CanvasGroup group;
     RectTransform panel, viewport;
-    TextMeshProUGUI preview;
+    TextMeshProUGUI title, preview;
+    PhoneIcon icon;
+    GameObject phoneHint;
+    string reception;
+    bool showingReception;
     NarrativePresentation presentation;
     AudioSource chimeSource;
     float elapsed, exitElapsed;
@@ -29,6 +33,7 @@ public sealed class PhoneMessageNotification : MonoBehaviour
             chimeSource.playOnAwake=false;
             chimeSource.spatialBlend=0;
             chimeSource.volume=.45f;
+            GameOptions.Route(chimeSource,"Effects");
         }
         phoneWasOpen=InteractionScanner.Active!=null&&InteractionScanner.Active.phoneOpen;
         viewport=(RectTransform)canvas.transform;
@@ -46,11 +51,11 @@ public sealed class PhoneMessageNotification : MonoBehaviour
         card.raycastTarget=false;
 
         var tile=Rect("Message Icon",panel,Vector2.up,Vector2.up,new Vector2(36,-34),new Vector2(34,34));
-        var icon=tile.gameObject.AddComponent<PhoneIcon>();
+        icon=tile.gameObject.AddComponent<PhoneIcon>();
         icon.symbol=PhoneIcon.Symbol.Chat;
         icon.color=new Color(.45f,.73f,.62f);
         icon.raycastTarget=false;
-        var title=Label("Title",new Vector2(60,-12),new Vector2(302,35),24,UiTextRole.Heading);
+        title=Label("Title",new Vector2(60,-12),new Vector2(302,35),24,UiTextRole.Heading);
         title.text="New message";
         title.textWrappingMode=TextWrappingModes.NoWrap;
         preview=Label("Preview",new Vector2(60,-46),new Vector2(302,58),21,UiTextRole.Body);
@@ -58,6 +63,7 @@ public sealed class PhoneMessageNotification : MonoBehaviour
         preview.maxVisibleLines=2;
 
         var hint=Rect("Phone Shortcut",panel,Vector2.zero,Vector2.zero,new Vector2(60,10),new Vector2(164,24));
+        phoneHint=hint.gameObject;
         hint.pivot=Vector2.zero;
         var row=hint.gameObject.AddComponent<HorizontalLayoutGroup>();
         row.childAlignment=TextAnchor.MiddleLeft;
@@ -77,9 +83,23 @@ public sealed class PhoneMessageNotification : MonoBehaviour
 
     public void Clear()
     {
+        reception=null;
+        showingReception=false;
+        ClearMessages();
+    }
+
+    void ClearMessages()
+    {
         pending.Clear();
         current=null;
         panel.gameObject.SetActive(false);
+    }
+
+    public void SetReception(string text)
+    {
+        if(reception==text)return;
+        reception=text;
+        if(showingReception)showingReception=false;
     }
 
     void Update()
@@ -89,7 +109,7 @@ public sealed class PhoneMessageNotification : MonoBehaviour
         bool phoneOpen=scanner!=null&&scanner.phoneOpen;
         if(phoneOpen)
         {
-            if(!phoneWasOpen)Clear();
+            if(!phoneWasOpen)ClearMessages();
             phoneWasOpen=true;
             panel.gameObject.SetActive(false);
             return;
@@ -104,17 +124,20 @@ public sealed class PhoneMessageNotification : MonoBehaviour
             var next=pending.Dequeue();
             if(next.read)continue;
             current=next;
+            showingReception=false;
             string body=(next.body??"").Trim().Replace('\r',' ').Replace('\n',' ');
-            preview.text=body.Length>104?body.Substring(0,101)+"…":body;
-            elapsed=0;
-            exitElapsed=0;
-            if(chimeSource!=null)chimeSource.Play();
+            Show("New message",body,PhoneIcon.Symbol.Chat,true);
         }
-        if(current==null){panel.gameObject.SetActive(false);return;}
+        if(current==null&&reception!=null&&!showingReception)
+        {
+            showingReception=true;
+            Show("Visitor waiting",reception,PhoneIcon.Symbol.Building,false);
+        }
+        if(current==null&&!showingReception){panel.gameObject.SetActive(false);return;}
         panel.gameObject.SetActive(true);
         float delta=Time.unscaledDeltaTime;
         elapsed=Mathf.Min(BurstHold,elapsed+delta);
-        if(pending.Count>0&&elapsed>=BurstHold)exitElapsed+=delta;
+        if(current!=null&&(pending.Count>0||reception!=null)&&elapsed>=BurstHold)exitElapsed+=delta;
         float enter=Mathf.Clamp01(elapsed/EnterTime);
         float exit=Mathf.Clamp01(exitElapsed/ExitTime);
         group.alpha=(1-Mathf.Pow(1-enter,3))*(1-exit);
@@ -124,6 +147,18 @@ public sealed class PhoneMessageNotification : MonoBehaviour
             corner.y=viewport.rect.height*.08f+118;
         panel.anchoredPosition=corner+Vector2.right*(22*Mathf.Pow(1-enter,3))+Vector2.down*(7*exit);
         if(exit>=1){current=null;panel.gameObject.SetActive(false);}
+    }
+
+    void Show(string heading,string body,PhoneIcon.Symbol symbol,bool hasPhoneHint)
+    {
+        title.text=heading;
+        preview.text=body.Length>104?body.Substring(0,101)+"…":body;
+        icon.symbol=symbol;
+        icon.SetVerticesDirty();
+        phoneHint.SetActive(hasPhoneHint);
+        elapsed=0;
+        exitElapsed=0;
+        if(chimeSource!=null)chimeSource.Play();
     }
 
     TextMeshProUGUI Label(string name,Vector2 at,Vector2 size,int points,UiTextRole role)

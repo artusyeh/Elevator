@@ -14,8 +14,8 @@ Shader "Building/Cabin Surface"
   _Smoothness("Finish smoothness",Range(0,1))=.5
   _Metallic("Metalness",Range(0,1))=.08
   _Wear("Localized paint wear",Range(0,1))=.7
-  _Mode("Paint, bare metal, rubber",Float)=0
-  _TouchWear("Control fingerprints",Range(0,1))=0
+  _Mode("0 Cabin paint, 1 Bare metal, 2 Rubber, 3 Landing paint",Float)=0
+  _TouchWear("Contact wear",Range(0,1))=0
   _Cull("Cull",Float)=2
  }
  SubShader
@@ -52,6 +52,15 @@ Shader "Building/Cabin Surface"
    V vert(A a){V o;VertexPositionInputs p=GetVertexPositionInputs(a.p.xyz);o.p=p.positionCS;o.world=p.positionWS;o.local=a.p.xyz;o.n=a.n;o.fog=ComputeFogFactor(o.p.z);return o;}
    float hash(float2 p){return frac(sin(dot(p,float2(127.1,311.7)))*43758.5453);}
    float noise(float2 p){float2 a=floor(p),f=frac(p);f=f*f*(3-2*f);return lerp(lerp(hash(a),hash(a+float2(1,0)),f.x),lerp(hash(a+float2(0,1)),hash(a+1),f.x),f.y);}
+   float ShortScratch(float2 facePosition, float2 lineStart, float2 lineEnd, float width)
+   {
+    float2 direction = lineEnd - lineStart;
+    float along = saturate(dot(facePosition - lineStart, direction) / dot(direction, direction));
+    float distanceToScratch = length(facePosition - (lineStart + direction * along));
+    float taper = smoothstep(0, .14, along) * (1 - smoothstep(.7, 1, along));
+    float brokenWidth = width * lerp(.4, 1, noise(facePosition * 370));
+    return taper * (1 - smoothstep(brokenWidth, brokenWidth + max(.0005, fwidth(distanceToScratch)), distanceToScratch));
+   }
    half4 frag(V i):SV_Target
    {
     float3 n=normalize(i.n),w=pow(abs(n),10);w/=max(.001,w.x+w.y+w.z);
@@ -95,7 +104,7 @@ Shader "Building/Cabin Surface"
      albedo*=1-thumb*(.11+.04*ridges);
      rough*=1-thumb*.25;
     }
-    else
+    else if(_Mode<2.5)
     {
      // 36 mm coin flooring, moulded relief with polished foot traffic and dirty rim recesses.
      float2 q=(frac(i.local.xz/.036)-.5)*.036;
@@ -108,6 +117,51 @@ Shader "Building/Cabin Surface"
      albedo=_BaseColor.rgb*(.83+.3*stud+.22*traffic)*(1-dirtyEdge*.45-scuff*.20)*clamp(gray/.025,.65,1.25);
      rough=.14+traffic*.13+stud*.035+mask.a*.06;
      metal=0;
+    }
+    else
+    {
+     // Use the flat part of the cabin's photographed steel so its seams stay off the landing doors.
+     float2 wearUV = face * _BaseMap_ST.xy + _BaseMap_ST.zw;
+     float3 scan = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, wearUV).rgb;
+     float3 softScan = SAMPLE_TEXTURE2D_BIAS(_BaseMap, sampler_BaseMap, wearUV, 3.2).rgb;
+     float softLuma = dot(softScan, float3(.2126, .7152, .0722));
+     float scanDetail = clamp(dot(scan - softScan, float3(.2126, .7152, .0722)) / max(softLuma, .018), -.45, .85);
+     float scanChips = smoothstep(.18, .80, scanDetail);
+     float scanFade = clamp((softLuma - .045) * 4, -.12, .12);
+
+     float edgeBand = 1 - smoothstep(.002, .019, edge);
+     float heightAboveSill = face.y + _PanelHalfSize.y;
+     float kickZone = step(.4, _PanelHalfSize.y) * (1 - smoothstep(.07, .36, heightAboveSill));
+     float edgeGrime = edgeBand * lerp(.32, .74, noise(p * 19));
+     float lowerGrime = kickZone * lerp(.20, .78, noise(p * float2(18, 11) + 6));
+     float abrasion = noise(p * 118) * .65 + noise(p * 39) * .35;
+     float exposedEdge = edgeBand * smoothstep(.66, .86, abrasion);
+
+     float side = _UVOffset.x < 0 ? -1 : 1;
+     float2 scuff = float2(face.x * side, heightAboveSill);
+     float lowShift = _UVOffset.y * .14;
+     float2 waistScuff = scuff - float2(0, _UVOffset.y * .58);
+     float rubZone = 1 - smoothstep(.2, 1, length((waistScuff - float2(.14, 1.04)) * float2(7, 5)));
+     float rubbedPaint = rubZone * lerp(.14, .75, noise(p * float2(23, 12) + 4)) * _TouchWear;
+     float kickScrapes = ShortScratch(scuff, float2(-.12, .14 + lowShift), float2(.11, .18 + lowShift), .003);
+     kickScrapes = max(kickScrapes, .69 * ShortScratch(scuff, float2(.08, .245 + lowShift), float2(.223, .236 + lowShift), .0022));
+     float leftLeaf = step(0, _UVOffset.x);
+     float2 bagScrapeEnd = lerp(float2(.133, 1.002), float2(.187, 1.025), leftLeaf);
+     float bagScrape = ShortScratch(waistScuff, float2(-.027, .98), bagScrapeEnd, .002);
+     bagScrape = max(bagScrape, leftLeaf * .43 * ShortScratch(waistScuff, float2(.068, 1.056), float2(.209, 1.075), .0014));
+     float scrapes = (kickScrapes * .66 + bagScrape * .55) * _TouchWear;
+     float exposed = saturate(exposedEdge * .82 + scrapes + scanChips * (.44 + .23 * kickZone + .20 * rubbedPaint)) * _Wear;
+     float oxidation = smoothstep(.83, .94, noise(p * 71 + 4)) * .26;
+
+     // Luminance only: the lift keeps the cabin's enamel color. Exposed primer reads ahead of the deepest steel scratches.
+     albedo = _BaseColor.rgb * (1 + _Wear * (scanFade + scanDetail * .17));
+     albedo *= 1 - _Wear * (edgeGrime * .23 + lowerGrime * .28 + rubbedPaint * .18);
+     albedo = lerp(albedo, lerp(half3(.50,.50,.44), half3(.18,.13,.095), oxidation), exposed);
+     rough = saturate(_Smoothness - _Wear * (edgeGrime * .12 + lowerGrime * .16 + rubbedPaint * .20) + exposed * .15);
+     metal = lerp(_Metallic, .53, exposed);
+     float3 paintNormal = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, wearUV), _BumpScale);
+     normal = normalize(n + float3(paintNormal.xy, 0) * w.z);
+     dirtyEdge = edgeGrime;
     }
     InputData data=(InputData)0;data.positionWS=i.world;data.normalWS=TransformObjectToWorldNormal(normal);data.viewDirectionWS=GetWorldSpaceNormalizeViewDir(i.world);data.shadowCoord=TransformWorldToShadowCoord(i.world);data.bakedGI=SampleSH(data.normalWS);data.shadowMask=half4(1,1,1,1);data.normalizedScreenSpaceUV=GetNormalizedScreenSpaceUV(i.p);
     SurfaceData surface=(SurfaceData)0;surface.albedo=albedo;surface.alpha=1;surface.metallic=metal;surface.specular=half3(.04,.04,.04);surface.occlusion=lerp(.60,1,mask.g)*(1-dirtyEdge*.10);surface.smoothness=rough;surface.normalTS=half3(0,0,1);

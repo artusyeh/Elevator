@@ -1,0 +1,258 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 701a00e81cf07374f91c2e339673df6c, type: 3}
+  m_Name: Game Presentation
+  m_EditorClassIdentifier: 
+  logo: {fileID: 12800000, guid: 399a77cbc01c3b6449649e5a2c331648, type: 3}
+  serif: {fileID: 12800000, guid: b2b641ca9d26e3642ab45c88c95730a9, type: 3}
+  smallCaps: {fileID: 12800000, guid: cf43732433c00134ea7c3be84f8cf93d, type: 3}
+  brush: {fileID: 2800000, guid: 4559f730d80be7a4ba12d7434fe87849, type: 3}
+  shade: {fileID: 2800000, guid: 4c4b3cfa544ce0c40be871ba2369118f, type: 3}
+  scratch: {fileID: 2800000, guid: 0ac60a61c24868b4eb571f91614d8a4f, type: 3}
+  track: {fileID: 2800000, guid: daf4051f21f3d4c4abf44bdf49a66380, type: 3}
+  seam: {fileID: 2800000, guid: a0e8d72ec66637944816ac4693707f36, type: 3}
+  mixer: {fileID: 24100000, guid: e3c0ad35e3d07ae4d95cb82e4e00a8f8, type: 2}
+  paper: {r: 0.88, g: 0.845, b: 0.75, a: 1}
+  muted: {r: 0.62, g: 0.62, b: 0.55, a: 1}
+  ink: {r: 0.48, g: 0.16, b: 0.14, a: 1}
+  backgrounds:
+  - id: elevator
+    scene: Menu Apartment
+    anchor: 
+    reachedNight: 0
+    completedNight: 0
+    weight: 3
+    fieldOfView: 51
+    eye: {x: 0, y: 0, z: 0}
+    lookAt: {x: 0, y: 0, z: 0}
+    exposure: 0
+    contrast: 12
+    saturation: -10
+    drift: 0.28
+    ambienceScale: 1
+    lightTint: {r: 1, g: 1, b: 1, a: 1}
+    lightScale: 1
+    revealObject: Elevator presence
+    revealDelay: 5
+    revealSeconds: 4.6
+    glimpse: 0
+    indicatorFault: 0
+  - id: elevator-mid
+    scene: Menu Apartment
+    anchor: elevator
+    reachedNight: 3
+    completedNight: 0
+    weight: 3
+    fieldOfView: 50
+    eye: {x: 0, y: 0, z: 0}
+    lookAt: {x: 0, y: 0, z: 0}
+    exposure: -0.1
+    contrast: 15
+    saturation: -14
+    drift: 0.25
+    ambienceScale: 0.87
+    lightTint: {r: 1, g: 1, b: 1, a: 1}
+    lightScale: 0.85
+    revealObject: Elevator presence
+    revealDelay: 7
+    revealSeconds: 5.8
+    glimpse: 1
+    indicatorFault: 1
+  - id: elevator-late
+    scene: Menu Apartment
+    anchor: elevator
+    reachedNight: 5
+    completedNight: 0
+    weight: 3
+    fieldOfView: 48
+    eye: {x: 0, y: 0, z: 0}
+    lookAt: {x: 0, y: 0, z: 0}
+    exposure: -0.08
+    contrast: 14
+    saturation: -16
+    drift: 0.18
+    ambienceScale: 0.77
+    lightTint: {r: 1, g: 1, b: 1, a: 1}
+    lightScale: 0.77
+    revealObject: Elevator presence
+    revealDelay: 4
+    revealSeconds: 9.6
+    glimpse: 2
+    indicatorFault: 0
+  - id: elevator-after
+    scene: Menu Apartment
+    anchor: elevator
+    reachedNight: 0
+    completedNight: 7
+    weight: 3
+    fieldOfView: 46
+    eye: {x: 0, y: 0, z: 0}
+    lookAt: {x: 0, y: 0, z: 0}
+    exposure: -0.13
+    contrast: 15
+    saturation: -18
+    drift: 0
+    ambienceScale: 0.66
+    lightTint: {r: 1, g: 1, b: 1, a: 1}
+    lightScale: 0.68
+    revealObject: Elevator presence
+    revealDelay: 3
+    revealSeconds: 16
+    glimpse: 3
+    indicatorFault: 0
+  - id: apartment
+    scene: Menu Street
+    anchor: 
+    reachedNight: 0
+    completedNight: 0
+    weight: 1
+    fieldOfView: 61
+    eye: {x: 0, y: 0, z: 0}
+    lookAt: {x: 0, y: 0, z: 0}
+    exposure: 0.22
+    contrast: 7
+    saturation: -7
+    drift: 0.35
+    ambienceScale: 1
+    lightTint: {r: 1, g: 1, b: 1, a: 1}
+    lightScale: 1
+    revealObject: 
+    revealDelay: 12
+    revealSeconds: 3
+    glimpse: 0
+    indicatorFault: 0
+  - id: apartment-mid
+    scene: Menu Street
+    anchor: apartment
+    reachedNight: 3
+    completedNight: 0
+    weight: 1
+    fieldOfView: 61
+    eye: {x: 0, y: 0, z: 0}
+    lookAt: {x: 0, y: 0, z: 0}
+    exposure: 0.14
+    contrast: 10
+    saturation: -12
+    drift: 0.28
+    ambienceScale: 0.67
+    lightTint: {r: 1, g: 1, b: 1, a: 1}
+    lightScale: 1
+    revealObject: 
+    revealDelay: 12
+    revealSeconds: 3
+    glimpse: 0
+    indicatorFault: 0
+  - id: apartment-late
+    scene: Menu Street
+    anchor: apartment
+    reachedNight: 5
+    completedNight: 0
+    weight: 1
+    fieldOfView: 60
+    eye: {x: 0, y: 0, z: 0}
+    lookAt: {x: 0, y: 0, z: 0}
+    exposure: 0.09
+    contrast: 11
+    saturation: -14
+    drift: 0.22
+    ambienceScale: 0.54
+    lightTint: {r: 1, g: 1, b: 1, a: 1}
+    lightScale: 1
+    revealObject: 
+    revealDelay: 12
+    revealSeconds: 3
+    glimpse: 0
+    indicatorFault: 0
+  - id: alley
+    scene: Menu Street
+    anchor: 
+    reachedNight: 0
+    completedNight: 0
+    weight: 1
+    fieldOfView: 54
+    eye: {x: 0, y: 0, z: 0}
+    lookAt: {x: 0, y: 0, z: 0}
+    exposure: 0.3
+    contrast: 7
+    saturation: -5
+    drift: 0.37
+    ambienceScale: 1
+    lightTint: {r: 1, g: 1, b: 1, a: 1}
+    lightScale: 1
+    revealObject: 
+    revealDelay: 12
+    revealSeconds: 3
+    glimpse: 0
+    indicatorFault: 0
+  - id: alley-late
+    scene: Menu Street
+    anchor: alley
+    reachedNight: 5
+    completedNight: 0
+    weight: 1
+    fieldOfView: 53
+    eye: {x: 0, y: 0, z: 0}
+    lookAt: {x: 0, y: 0, z: 0}
+    exposure: 0.09
+    contrast: 13
+    saturation: -15
+    drift: 0.27
+    ambienceScale: 0.49
+    lightTint: {r: 1, g: 1, b: 1, a: 1}
+    lightScale: 0.58
+    revealObject: Figure at the junction
+    revealDelay: 9
+    revealSeconds: 6.5
+    glimpse: 0
+    indicatorFault: 0
+  - id: office
+    scene: Menu Apartment
+    anchor: 
+    reachedNight: 0
+    completedNight: 0
+    weight: 1
+    fieldOfView: 53
+    eye: {x: 0, y: 0, z: 0}
+    lookAt: {x: 0, y: 0, z: 0}
+    exposure: 0.31
+    contrast: 7
+    saturation: -5
+    drift: 0.24
+    ambienceScale: 1
+    lightTint: {r: 1, g: 1, b: 1, a: 1}
+    lightScale: 1
+    revealObject: 
+    revealDelay: 12
+    revealSeconds: 3
+    glimpse: 0
+    indicatorFault: 0
+  - id: office-late
+    scene: Menu Apartment
+    anchor: office
+    reachedNight: 5
+    completedNight: 0
+    weight: 1
+    fieldOfView: 52
+    eye: {x: 0, y: 0, z: 0}
+    lookAt: {x: 0, y: 0, z: 0}
+    exposure: 0.2
+    contrast: 12
+    saturation: -9
+    drift: 0.17
+    ambienceScale: 0.81
+    lightTint: {r: 1, g: 1, b: 1, a: 1}
+    lightScale: 0.85
+    revealObject: 
+    revealDelay: 12
+    revealSeconds: 3
+    glimpse: 0
+    indicatorFault: 0

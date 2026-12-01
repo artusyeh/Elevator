@@ -28,11 +28,35 @@ public sealed class NightDevelopmentWindow : EditorWindow
         battery=EditorGUILayout.Slider("Battery %",battery,0,100);if(GUILayout.Button("Apply battery")){var phone=Object.FindFirstObjectByType<PhoneBattery>();if(phone!=null)phone.SetCharge(battery);}
         if(GUILayout.Button("Save checkpoint"))director.SaveCheckpoint();if(GUILayout.Button("Load checkpoint"))director.LoadCheckpoint();
         EditorGUILayout.Space();EditorGUILayout.LabelField("Night 1 encounters",EditorStyles.boldLabel);
-        string[] labels={"1 · Guard's belongings","2 · CCTV interference","3 · Flickering light","4 · Door slam","5 · Silent call","6 · Empty elevator","7 · Distant voice"};string[] ids={"begin","cctv","patrol4","leave4","charge","sit","alley.trigger"};
+        string[] labels={"Guard's belongings","Open work phase","Silent call","Empty elevator","Distant voice"};string[] ids={"begin","work","charge","sit","alley.trigger"};
         for(int i=0;i<labels.Length;i++)if(GUILayout.Button(labels[i]))director.JumpToBeat(System.Array.FindIndex(director.definition.beats,b=>b.id==ids[i]));
         if(GUILayout.Button("Replay silent call sequence"))director.TestSequence(Resources.Load<NarrativeSequence>("Narrative/Silent Call"));
         if(GUILayout.Button("Replay empty elevator sequence"))director.TestSequence(Resources.Load<NarrativeSequence>("Narrative/Empty Elevator"));
         if(GUILayout.Button("Test NPC waypoint movement"))SpawnTestActor();
+        var reception=Object.FindFirstObjectByType<OfficeDeskDuty>();
+        if(reception==null)return;
+        EditorGUILayout.Space();
+        EditorGUILayout.LabelField("Desk duty tests",EditorStyles.boldLabel);
+        if(!director.Working)
+        {
+            EditorGUILayout.HelpBox("Start the shift and finish Regulations to test reception during ordinary work.",MessageType.Info);
+            return;
+        }
+        var visitors=reception.GetComponent<DeskNpcEncounter>();
+        if(visitors!=null)
+        {
+            if(visitors.Current!=null)EditorGUILayout.LabelField("Visitor",visitors.Current.id+" · "+visitors.Current.phase);
+            if(!string.IsNullOrEmpty(visitors.QueuedId))EditorGUILayout.LabelField("Queued visitor",visitors.QueuedId);
+            using(new EditorGUI.DisabledScope(visitors.Current!=null||!string.IsNullOrEmpty(visitors.QueuedId)||reception.Waiting!=null))
+            {
+                if(GUILayout.Button("Queue Mr. Nakamura"))visitors.Queue("nakamura");
+                if(GUILayout.Button("Queue Ito (Room 404)"))visitors.Queue("ito");
+            }
+        }
+        EditorGUILayout.Space();
+        if(GUILayout.Button("Test bell and register without NPC"))reception.Arrive(reception.demoDelivery);
+        if(GUILayout.Button("Test resident complaint without NPC"))reception.Arrive(reception.demoResident);
+        if(GUILayout.Button("Mark test delivery departed"))reception.Depart(reception.demoDelivery.id);
     }
     public static void CompleteTestStep()
     {

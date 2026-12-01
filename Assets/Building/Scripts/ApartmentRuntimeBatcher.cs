@@ -19,6 +19,11 @@ public sealed class ApartmentRuntimeBatcher : MonoBehaviour
         var moving=new List<Transform>();
         foreach(var item in FindObjectsByType<StairAccessDoor>(FindObjectsSortMode.None))if(item.leaf!=null)moving.Add(item.leaf);
         foreach(var item in FindObjectsByType<RoomGateLatch>(FindObjectsSortMode.None))if(item.leaf!=null)moving.Add(item.leaf);
+        foreach(var item in FindObjectsByType<NpcHomeDoor>(FindObjectsSortMode.None))
+        {
+            if(item.door!=null)moving.Add(item.door);
+            if(item.gate!=null)moving.Add(item.gate);
+        }
         foreach(var item in FindObjectsByType<MaintenanceDoor>(FindObjectsSortMode.None))if(item.leaf!=null)moving.Add(item.leaf);
         foreach(var item in FindObjectsByType<ElevatorButton>(FindObjectsSortMode.None))if(item.cap!=null)moving.Add(item.cap);
         foreach(var item in FindObjectsByType<PowerSwitch>(FindObjectsSortMode.None))if(item.lever!=null)moving.Add(item.lever);
@@ -32,6 +37,8 @@ public sealed class ApartmentRuntimeBatcher : MonoBehaviour
             if(item.document!=null)moving.Add(item.transform);
         foreach(var desk in FindObjectsByType<NarrativeWorkstation>(FindObjectsSortMode.None))
             moving.Add(desk.transform);
+        foreach(var register in FindObjectsByType<VisitorRegisterBook>(FindObjectsSortMode.None))
+            moving.Add(register.transform);
         foreach(var item in FindObjectsByType<ElevatorController>(FindObjectsSortMode.None))
         {
             if(item.cabin!=null)moving.Add(item.cabin);

@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 public sealed class ElevatorController : MonoBehaviour
 {
@@ -23,6 +24,10 @@ public sealed class ElevatorController : MonoBehaviour
     public int DisplayedFloor { get; private set; }=1;
     public float DoorAmount { get; private set; }=1;
     readonly bool[] requests=new bool[7];
+    readonly bool[] passengerRequests=new bool[7];
+    readonly HashSet<CharacterController> passengers=new HashSet<CharacterController>();
+    readonly HashSet<CharacterController> crossing=new HashSet<CharacterController>();
+    int storyRequest=-1;
     bool wantOpen=true;
     float baseHeight,startHeight,travelTime,elapsed,settle,dwell;
     CharacterController rider;
@@ -34,18 +39,51 @@ public sealed class ElevatorController : MonoBehaviour
     AlleyStudy.AlleyWalker cachedPlayer;
     AlleyStudy.AlleyWalker Player=>cachedPlayer!=null?cachedPlayer:(cachedPlayer=Object.FindFirstObjectByType<AlleyStudy.AlleyWalker>());
     void Awake(){baseHeight=cabin.position.y-(currentFloor-1)*2.9f;TargetFloor=currentFloor;RefreshDisplay();}
-    public bool IsRequested(int floor){return floor>=0&&floor<=6&&requests[floor];}
+    public bool StoryInControl=>storyRequest>=0;
+    public bool DoorsReady(int floor)=>!Moving&&currentFloor==floor&&DoorAmount>=.995f;
+    public bool HasPassenger(CharacterController body)=>passengers.Contains(body);
+    public Transform Landing(int floor)
+    {
+        for(int i=0;i<landings.Length;i++)
+            if((landingFloors!=null&&i<landingFloors.Length?landingFloors[i]:i+1)==floor)return landings[i];
+        return null;
+    }
+    public void SetPassenger(CharacterController body,bool aboard)
+    {if(aboard)passengers.Add(body);else passengers.Remove(body);}
+    public void SetCrossing(CharacterController body,bool entering)
+    {
+        if(entering){crossing.Add(body);OpenDoors();}
+        else crossing.Remove(body);
+    }
+    public bool IsRequested(int floor){return floor>=0&&floor<=6&&(requests[floor]||passengerRequests[floor]||storyRequest==floor);}
+    bool CanRequest(int floor)=>floor>=0&&floor<=6&&HasPower&&(floor!=0||basementAccess!=null&&basementAccess.CanEnter);
     public void RequestFloor(int floor)
     {
-        if(floor<0||floor>6||!HasPower||floor==0&&(basementAccess==null||!basementAccess.CanEnter))return;
+        if(!CanRequest(floor)||StoryInControl)return;
         if(!Moving&&floor==currentFloor){wantOpen=true;return;}
         requests[floor]=true;wantOpen=false;
+    }
+    public void RequestPassengerFloor(int floor)
+    {
+        if(!CanRequest(floor)||StoryInControl)return;
+        if(!Moving&&floor==currentFloor){wantOpen=true;return;}
+        passengerRequests[floor]=true;
+    }
+    public void ClearPassengerRequests()=>System.Array.Clear(passengerRequests,0,passengerRequests.Length);
+    public void RequestStoryFloor(int floor)
+    {
+        if(!CanRequest(floor))return;
+        System.Array.Clear(requests,0,requests.Length);
+        ClearPassengerRequests();
+        if(!Moving&&floor==currentFloor){storyRequest=-1;wantOpen=true;return;}
+        storyRequest=floor;
+        wantOpen=false;
     }
     public void OpenDoors(){if(!Moving&&settle<=0){wantOpen=true;dwell=2;}}
     public void CloseDoors(){if(!Moving&&settle<=0&&HasPower){wantOpen=false;dwell=0;}}
     public void RestoreAtFloor(int floor)
     {
-        RemoveShake();rider=null;Moving=false;Direction=0;currentFloor=Mathf.Clamp(floor,0,6);TargetFloor=DisplayedFloor=currentFloor;System.Array.Clear(requests,0,requests.Length);settle=dwell=0;DoorAmount=1;wantOpen=true;
+        RemoveShake();rider=null;passengers.Clear();crossing.Clear();ClearPassengerRequests();storyRequest=-1;Moving=false;Direction=0;currentFloor=Mathf.Clamp(floor,0,6);TargetFloor=DisplayedFloor=currentFloor;System.Array.Clear(requests,0,requests.Length);settle=dwell=0;DoorAmount=1;wantOpen=true;
         var position=cabin.position;position.y=baseHeight+(currentFloor-1)*2.9f;cabin.position=position;ApplyDoors();RefreshDisplay();Physics.SyncTransforms();
     }
     void Update()
@@ -53,10 +91,12 @@ public sealed class ElevatorController : MonoBehaviour
         RemoveShake();
         Tick(Time.deltaTime);
     }
-    bool IsInside(Transform player)
+    public bool IsInside(Transform player)
     {var p=cabin.InverseTransformPoint(player.position);return Mathf.Abs(p.x)<.73f&&p.z>.10f&&p.z<1.60f&&p.y>-.2f&&p.y<2.25f;}
     bool DoorwayOccupied()
     {
+        crossing.RemoveWhere(body=>body==null||!body.enabled);
+        if(crossing.Count>0)return true;
         var player=Player;
         if(player==null)return false;
         var p=cabin.InverseTransformPoint(player.transform.position);
@@ -69,6 +109,8 @@ public sealed class ElevatorController : MonoBehaviour
         if(!power&&previousPower)
         {
             System.Array.Clear(requests,0,requests.Length);
+            ClearPassengerRequests();
+            storyRequest=-1;
             if(Moving)
             {
                 // Ground-floor rescue keeps the maintenance panel reachable while stairs are locked.
@@ -83,15 +125,14 @@ public sealed class ElevatorController : MonoBehaviour
         if(!Moving)
         {
             if(settle>0){settle-=dt;if(settle<=0)wantOpen=true;}
-            bool pending=false;foreach(bool request in requests)pending|=request;
+            int next=NextFloor();
             if(settle<=0)dwell=Mathf.Max(0,dwell-dt);
-            if(pending&&settle<=0&&dwell<=0)wantOpen=false;
+            if(next>=0&&settle<=0&&dwell<=0)wantOpen=false;
             if(!wantOpen&&DoorwayOccupied()){wantOpen=true;dwell=1;}
             DoorAmount=Mathf.MoveTowards(DoorAmount,wantOpen?1:0,dt*.8f);ApplyDoors();
-            if(pending&&DoorAmount<=.0001f&&settle<=0&&dwell<=0)
+            if(next>=0&&DoorAmount<=.0001f&&settle<=0&&dwell<=0)
             {
-                int best=-1;for(int i=0;i<requests.Length;i++)if(requests[i]&&(best<0||Mathf.Abs(i-currentFloor)<Mathf.Abs(best-currentFloor)))best=i;
-                TargetFloor=best;Direction=TargetFloor>currentFloor?1:-1;startHeight=cabin.position.y;
+                TargetFloor=next;Direction=TargetFloor>currentFloor?1:-1;startHeight=cabin.position.y;
                 travelTime=Mathf.Max(2.5f,Mathf.Abs((TargetFloor-1)*2.9f+baseHeight-startHeight)/metresPerSecond);elapsed=0;Moving=true;
                 var player=Player;rider=player!=null&&IsInside(player.transform)?player.GetComponent<CharacterController>():null;
                 if(rider!=null){eyes=player.eyes.transform;eyeRest=eyes.localPosition;}
@@ -101,11 +142,23 @@ public sealed class ElevatorController : MonoBehaviour
         {
             elapsed+=dt;float t=Mathf.Clamp01(elapsed/travelTime);float eased=t*t*(3-2*t);float old=cabin.position.y;
             var p=cabin.position;p.y=Mathf.Lerp(startHeight,baseHeight+(TargetFloor-1)*2.9f,eased);cabin.position=p;
-            Physics.SyncTransforms();if(rider!=null&&rider.enabled)rider.Move(Vector3.up*(p.y-old));
+            Physics.SyncTransforms();
+            var delta=Vector3.up*(p.y-old);
+            if(rider!=null&&rider.enabled)rider.Move(delta);
+            passengers.RemoveWhere(body=>body==null||!body.enabled);
+            foreach(var body in passengers)body.Move(delta);
             DisplayedFloor=Mathf.Clamp(Mathf.RoundToInt((p.y-baseHeight)/2.9f)+1,0,6);
-            if(t>=1){currentFloor=TargetFloor;DisplayedFloor=currentFloor;requests[currentFloor]=false;Moving=false;Direction=0;settle=.35f;dwell=2.3f;RemoveShake();rider=null;Arrived?.Invoke(currentFloor);}
+            if(t>=1){currentFloor=TargetFloor;DisplayedFloor=currentFloor;requests[currentFloor]=passengerRequests[currentFloor]=false;if(storyRequest==currentFloor)storyRequest=-1;Moving=false;Direction=0;settle=.35f;dwell=2.3f;RemoveShake();rider=null;Arrived?.Invoke(currentFloor);}
         }
         RefreshDisplay();
+    }
+    int NextFloor()
+    {
+        if(storyRequest>=0)return storyRequest;
+        int best=-1;
+        for(int i=0;i<requests.Length;i++)
+            if(i!=currentFloor&&(requests[i]||passengerRequests[i])&&(best<0||Mathf.Abs(i-currentFloor)<Mathf.Abs(best-currentFloor)))best=i;
+        return best;
     }
     void ApplyDoors()
     {
@@ -116,10 +169,10 @@ public sealed class ElevatorController : MonoBehaviour
     void RefreshDisplay(){if(displays!=null)foreach(var display in displays)if(display!=null)display.Show(DisplayedFloor,Direction);}
     void LateUpdate()
     {
-        if(!Moving||!vibration||rider==null||eyes==null)return;
+        if(!Moving||!vibration||rider==null||eyes==null||GameShell.Paused)return;
         float envelope=Mathf.Clamp01(elapsed/.5f)*Mathf.Clamp01((travelTime-elapsed)/.5f);
         var offset=new Vector3(Mathf.Sin(shakeClock*39)*.0035f+Mathf.Sin(shakeClock*63)*.0015f,Mathf.Sin(shakeClock*47)*.0025f,0)*envelope;
-        eyes.localPosition=eyeRest+offset;shook=true;
+        eyes.localPosition=eyeRest+offset*GameOptions.Current.shake;shook=true;
     }
     void RemoveShake(){if(shook&&eyes!=null)eyes.localPosition=eyeRest;shook=false;}
     void OnDisable(){RemoveShake();}

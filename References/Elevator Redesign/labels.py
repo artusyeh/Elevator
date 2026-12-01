@@ -1,7 +1,9 @@
 from pathlib import Path
 from PIL import Image,ImageDraw,ImageFont
 import random,math,sys
-root=Path(__file__).resolve().parents[2];out=root/'Assets/Building/Textures/Elevator/Labels';out.mkdir(parents=True,exist_ok=True)
+root=Path(__file__).resolve().parents[2]
+out=Path(sys.argv[sys.argv.index('--output')+1]) if '--output' in sys.argv else root/'Assets/Building/Textures/Elevator/Labels'
+out.mkdir(parents=True,exist_ok=True)
 font=next((p for p in [Path('C:/Windows/Fonts/YuGothM.ttc'),Path('C:/Windows/Fonts/msgothic.ttc'),Path('C:/Windows/Fonts/msyh.ttc'),Path('C:/Windows/Fonts/simsun.ttc')] if p.exists()))
 def f(size):return ImageFont.truetype(str(font),size)
 def plate(name,size,heading,subtitle):
@@ -34,7 +36,9 @@ def paper(name,size,heading,rows,stamp=''):
  if stamp:
   d.rounded_rectangle((w*.63,h*.74,w*.89,h*.87),radius=9,outline=(129,70,55),width=3);d.text((w*.665,h*.77),stamp,font=f(int(w*.051)),fill=(129,70,55))
  im.save(out/(name+'.png'))
-paper('Inspection Certificate',(768,1024),'昇降機 定期検査記録',[('建物名','青葉荘'),('検査実施日','令和八年 九月十八日'),('用途','乗用 昇降機'),('停止階','一階 ～ 六階'),('定員／積載','六名 ／ 四五〇 kg'),('管理窓口','一階 管理室')],'点検済')
+paper('Inspection Certificate',(768,1024),'昇降機 定期検査記録',[('建物名','青葉荘'),('検査実施日','平成29年11月10日'),('用途','乗用 昇降機'),('停止階','一階 ～ 六階'),('定員／積載','六名 ／ 四五〇 kg'),('管理窓口','一階 管理室')],'点検済')
+if '--inspection-only' in sys.argv:
+ sys.exit(0)
 paper('Maintenance Notice',(640,800),'ご利用の皆様へ',[('扉の開閉時','手を触れないこと'),('荷物の搬入','扉を押さえないこと'),('異音・不具合','管理室へご連絡ください'),('非常の場合','呼出ボタンを押すこと')],'管理室')
 if '--notices-only' in sys.argv:
  print('Updated two notices with clearance above their stamps.');sys.exit(0)

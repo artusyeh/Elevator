@@ -17,7 +17,11 @@ public static partial class ApartmentBuilder
         for(int i=0;i<definition.beats.Length;i++){var beat=definition.beats[i];if(string.IsNullOrEmpty(beat.objective)||beat.conditions.Length==0&&beat.waitForSignals.Length==0)throw new System.Exception("Unguided/unconditional step: "+beat.id);if(i+1<definition.beats.Length&&beat.nextStepId!=definition.beats[i+1].id)throw new System.Exception("Non-linear next step: "+beat.id);}
         var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(StoryResources+"Narrative Runtime.prefab");if(prefab==null||prefab.GetComponentInChildren<NarrativePresentation>(true).regulations==null)throw new System.Exception("Missing narrative UI dependency");
         var phone=AssetDatabase.LoadAssetAtPath<GameObject>(PhonePath).GetComponent<PhoneNarrativeBridge>();if(phone==null||phone.taskTemplate==null||phone.messageContent==null||phone.reportInput==null)throw new System.Exception("Missing phone bridge fields");
-        var scenes=EditorBuildSettings.scenes.Where(s=>s.path!="Assets/Scenes/Alley.unity"&&s.path!="Assets/Scenes/Apartment.unity").ToList();scenes.Insert(0,new EditorBuildSettingsScene("Assets/Scenes/Apartment.unity",true));scenes.Insert(0,new EditorBuildSettingsScene("Assets/Scenes/Alley.unity",true));EditorBuildSettings.scenes=scenes.ToArray();AssetDatabase.SaveAssets();
-        return definition.beats.Length+" unique guided linear steps validated; Night 1 only; Alley is the build entry scene.";
+        var scenes=EditorBuildSettings.scenes.Where(s=>s.path!="Assets/Scenes/Alley.unity"&&s.path!="Assets/Scenes/Apartment.unity").ToList();
+        int insert=scenes.FindIndex(scene=>scene.enabled&&scene.path==GamePresentationSetup.MenuPath)+1;
+        scenes.Insert(insert,new EditorBuildSettingsScene("Assets/Scenes/Alley.unity",true));
+        scenes.Insert(insert+1,new EditorBuildSettingsScene("Assets/Scenes/Apartment.unity",true));
+        EditorBuildSettings.scenes=scenes.ToArray();AssetDatabase.SaveAssets();
+        return definition.beats.Length+" unique guided Night 1 steps validated. Chapter entry remains in Alley.";
     }
 }

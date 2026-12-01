@@ -21,6 +21,7 @@ public sealed class LightingMoodController : MonoBehaviour
     static Mood sessionMood;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetSession(){hasSessionMood=false;sessionMood=Mood.Normal;}
+    public static void ResetForChapter()=>ResetSession();
     void OnEnable(){SetMood(Application.isPlaying&&hasSessionMood?sessionMood:startingMood);}
     void Update()
     {

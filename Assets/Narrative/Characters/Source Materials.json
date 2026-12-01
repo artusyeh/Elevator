@@ -1,0 +1,298 @@
+{
+  "materials": [
+    {
+      "roughness": 0.62,
+      "metallic": 0,
+      "normal": "",
+      "factor": [
+        0.7454042095403874,
+        0.39675523072562685,
+        0.22696587351009836,
+        1
+      ],
+      "albedo": "",
+      "character": "Nakamura",
+      "name": "Skin_2"
+    },
+    {
+      "roughness": 0.55,
+      "metallic": 0,
+      "normal": "Assets/Narrative/Characters/Textures/Nakamura/hair_normal.jpg",
+      "factor": [
+        0.06847816984440017,
+        0.033104766570885055,
+        0.019382360956935723,
+        1
+      ],
+      "albedo": "Assets/Narrative/Characters/Textures/Nakamura/hair.jpg",
+      "character": "Nakamura",
+      "name": "Hair_Dark_Brown"
+    },
+    {
+      "roughness": 0.4,
+      "metallic": 0,
+      "normal": "Assets/Narrative/Characters/Textures/Nakamura/leather_normal.jpg",
+      "factor": [
+        0.042311410620809675,
+        0.042311410620809675,
+        0.04518620438567554,
+        1
+      ],
+      "albedo": "Assets/Narrative/Characters/Textures/Nakamura/leather.jpg",
+      "character": "Nakamura",
+      "name": "Leather_Black"
+    },
+    {
+      "roughness": 0.85,
+      "metallic": 0,
+      "normal": "",
+      "factor": [
+        0.012286488356915872,
+        0.012286488356915872,
+        0.013702083047289686,
+        1
+      ],
+      "albedo": "",
+      "character": "Nakamura",
+      "name": "Sole_Black"
+    },
+    {
+      "roughness": 0.25,
+      "metallic": null,
+      "normal": "",
+      "factor": [
+        0.5711248294648731,
+        0.5906188409193369,
+        0.6104955708078648,
+        1
+      ],
+      "albedo": "",
+      "character": "Nakamura",
+      "name": "Steel"
+    },
+    {
+      "roughness": 0.6,
+      "metallic": 0,
+      "normal": "",
+      "factor": [
+        0.014443843596092545,
+        0.01520851442291271,
+        0.017641954488384078,
+        1
+      ],
+      "albedo": "",
+      "character": "Nakamura",
+      "name": "Strap_Black"
+    },
+    {
+      "roughness": 0.8,
+      "metallic": 0,
+      "normal": "Assets/Narrative/Characters/Textures/Nakamura/oxford_normal.jpg",
+      "factor": [
+        0.8879231178819663,
+        0.8879231178819663,
+        0.8631572134541023,
+        1
+      ],
+      "albedo": "Assets/Narrative/Characters/Textures/Nakamura/oxford.jpg",
+      "character": "Nakamura",
+      "name": "Shirt_White"
+    },
+    {
+      "roughness": 0.8,
+      "metallic": 0,
+      "normal": "Assets/Narrative/Characters/Textures/Nakamura/suiting_normal.jpg",
+      "factor": [
+        0.02518685962736163,
+        0.03560131487502034,
+        0.08021982031446832,
+        1
+      ],
+      "albedo": "Assets/Narrative/Characters/Textures/Nakamura/suiting.jpg",
+      "character": "Nakamura",
+      "name": "Suit_Navy"
+    },
+    {
+      "roughness": 0.62,
+      "metallic": 0,
+      "normal": "",
+      "factor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "albedo": "Assets/Narrative/Characters/Textures/Nakamura/face_a.jpg",
+      "character": "Nakamura",
+      "name": "Face_A"
+    },
+    {
+      "roughness": 0.5,
+      "metallic": 0,
+      "normal": "Assets/Narrative/Characters/Textures/Nakamura/suiting_normal.jpg",
+      "factor": [
+        0.021219010376003555,
+        0.06480326669290577,
+        0.25415209433082675,
+        1
+      ],
+      "albedo": "Assets/Narrative/Characters/Textures/Nakamura/suiting.jpg",
+      "character": "Nakamura",
+      "name": "Tie_Blue"
+    },
+    {
+      "roughness": 0.45,
+      "metallic": 0,
+      "normal": "Assets/Narrative/Characters/Textures/Nakamura/leather_normal.jpg",
+      "factor": [
+        0.02518685962736163,
+        0.02518685962736163,
+        0.027320891639074894,
+        1
+      ],
+      "albedo": "Assets/Narrative/Characters/Textures/Nakamura/leather.jpg",
+      "character": "Nakamura",
+      "name": "Bag_Black"
+    },
+    {
+      "roughness": 0.3,
+      "metallic": 0.9,
+      "normal": "",
+      "factor": [
+        0.6583748172794485,
+        0.43415363617474895,
+        0.12743768043564743,
+        1
+      ],
+      "albedo": "",
+      "character": "Nakamura",
+      "name": "Gold"
+    },
+    {
+      "roughness": 0.62,
+      "metallic": 0,
+      "normal": "",
+      "factor": [
+        0.5647115057049292,
+        0.24620132670783548,
+        0.12213877222960187,
+        1
+      ],
+      "albedo": "",
+      "character": "Ito",
+      "name": "Skin_3"
+    },
+    {
+      "roughness": 0.55,
+      "metallic": 0,
+      "normal": "Assets/Narrative/Characters/Textures/Ito/hair_normal.jpg",
+      "factor": [
+        0.02315336617811041,
+        0.018500220128379697,
+        0.01599629336550963,
+        1
+      ],
+      "albedo": "Assets/Narrative/Characters/Textures/Ito/hair.jpg",
+      "character": "Ito",
+      "name": "Hair_Black"
+    },
+    {
+      "roughness": 0.85,
+      "metallic": 0,
+      "normal": "Assets/Narrative/Characters/Textures/Ito/denim_normal.jpg",
+      "factor": [
+        0.20507873639031693,
+        0.24228112246555486,
+        0.3049873140698863,
+        1
+      ],
+      "albedo": "Assets/Narrative/Characters/Textures/Ito/denim.jpg",
+      "character": "Ito",
+      "name": "Denim_Dark"
+    },
+    {
+      "roughness": 0.8,
+      "metallic": 0,
+      "normal": "Assets/Narrative/Characters/Textures/Ito/mesh_normal.jpg",
+      "factor": [
+        0.8549926081242338,
+        0.8549926081242338,
+        0.83879901174074,
+        1
+      ],
+      "albedo": "Assets/Narrative/Characters/Textures/Ito/mesh.jpg",
+      "character": "Ito",
+      "name": "Sneaker_White"
+    },
+    {
+      "roughness": 0.85,
+      "metallic": 0,
+      "normal": "",
+      "factor": [
+        0.012286488356915872,
+        0.012286488356915872,
+        0.013702083047289686,
+        1
+      ],
+      "albedo": "",
+      "character": "Ito",
+      "name": "Sole_Black"
+    },
+    {
+      "roughness": 0.6,
+      "metallic": 0,
+      "normal": "",
+      "factor": [
+        0.014443843596092545,
+        0.01520851442291271,
+        0.017641954488384078,
+        1
+      ],
+      "albedo": "",
+      "character": "Ito",
+      "name": "Strap_Black"
+    },
+    {
+      "roughness": 0.62,
+      "metallic": 0,
+      "normal": "",
+      "factor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "albedo": "Assets/Narrative/Characters/Textures/Ito/face_i.jpg",
+      "character": "Ito",
+      "name": "Face_I"
+    },
+    {
+      "roughness": 0.9,
+      "metallic": 0,
+      "normal": "",
+      "factor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "albedo": "Assets/Narrative/Characters/Textures/Ito/stripes.jpg",
+      "character": "Ito",
+      "name": "Stripe_Navy"
+    },
+    {
+      "roughness": 0.85,
+      "metallic": 0,
+      "normal": "Assets/Narrative/Characters/Textures/Ito/cargo_normal.jpg",
+      "factor": [
+        0.09,
+        0.115,
+        0.097,
+        1
+      ],
+      "albedo": "Assets/Narrative/Characters/Textures/Ito/cargo.jpg",
+      "character": "Ito",
+      "name": "Backpack_Orange"
+    }
+  ]
+}

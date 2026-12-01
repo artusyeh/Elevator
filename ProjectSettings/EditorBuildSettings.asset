@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/Main Menu.unity
+    guid: ea3fe5fe2ce96d24fb245fc14a6a397e
+  - enabled: 1
     path: Assets/Scenes/Alley.unity
     guid: e68dbd8ccc2242548950400cb1618df3
   - enabled: 1
@@ -14,6 +17,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
+  - enabled: 1
+    path: Assets/Presentation/Scenes/Menu Apartment.unity
+    guid: ec84e38786ec19145bdec7266ebcc238
+  - enabled: 1
+    path: Assets/Presentation/Scenes/Menu Street.unity
+    guid: 337135451ecbff843bc2774eae3850a2
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

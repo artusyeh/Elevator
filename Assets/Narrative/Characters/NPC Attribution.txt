@@ -1,0 +1,12 @@
+"Businessman with Briefcase" by vinish.dev
+https://vinish.dev/free-3d-models/business-people
+Used as the prototype for Mr. Nakamura. Converted from GLB to FBX and imported into Unity.
+Includes the source Idle and Walk animations.
+
+"Man with Backpack" by vinish.dev
+https://vinish.dev/free-3d-models/casual-people
+Used as the prototype for Ito. Backpack recoloured. Converted from GLB to FBX and imported into Unity.
+Includes the source Idle and Walk animations.
+
+Both assets are shared under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/

@@ -38,7 +38,10 @@ public sealed class ChairSeat : MonoBehaviour,IInteractionTarget
         if(occupant==null||Time.frameCount==sitFrame||Keyboard.current==null)return;
         var scanner=occupant.GetComponent<InteractionScanner>();
         if(scanner!=null&&(scanner.phoneOpen||scanner.menuOpen||scanner.documentOpen||scanner.cutscenePlaying))return;
-        if(Keyboard.current.eKey.wasPressedThisFrame)Stand();
+        if(Keyboard.current.spaceKey.wasPressedThisFrame){Stand();return;}
+        if(!Keyboard.current.eKey.wasPressedThisFrame)return;
+        scanner?.RefreshFocus();
+        if(scanner==null||scanner.FocusedTarget==null)Stand();
     }
     void OnDisable(){standingLocked=false;if(occupant!=null)Stand();}
 }

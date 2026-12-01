@@ -60,13 +60,17 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
                 for(int i=0;i<taskCount;i++){var task=data.assignments[i];var row=Row(taskTemplate,taskContent,-110-i*230,i);row.name="Assignment · "+task.id;row.time.gameObject.SetActive(false);row.title.text=task.title;row.location.text=task.location;manager.taskStatuses[i]=row.status;}
             }
             for(int i=0;i<taskCount;i++)manager.taskStatuses[i].text=PhoneManagement.StatusLabel(manager.GetTaskStatus(data.assignments[i].id));
-            var requests=data.requests.Where(r=>director.state.requests.Any(s=>s.id==r.reference)).ToArray();
+            var requests=data.requests.Where(r=>r.postedAtHandover||director.state.requests.Any(s=>s.id==r.reference)).ToArray();
             if(requestCount!=requests.Length)
             {
                 Clear(maintenanceContent);requestCount=requests.Length;maintenanceContent.sizeDelta=new Vector2(720,Mathf.Max(940,requestCount*305+25));
                 for(int i=0;i<requestCount;i++){var item=requests[i];var row=Row(requestTemplate,maintenanceContent,-150-i*305,i);row.name=item.reference;row.time.text=item.reference+"  ·  "+item.time;row.title.text=item.title;row.location.text=item.location;row.body.text=item.description;}
             }
-            foreach(var row in maintenanceContent.GetComponentsInChildren<PhoneStoryRow>())row.status.text=StoryDirector.Value(director.state.requests,row.name,"Reported");
+            foreach(var row in maintenanceContent.GetComponentsInChildren<PhoneStoryRow>())
+            {
+                var request=Array.Find(requests,item=>item.reference==row.name);
+                if(request!=null)row.status.text=StoryDirector.Value(director.state.requests,row.name,request.status);
+            }
             if(recordCount!=director.state.records.Count)
             {
                 Clear(recordsContent);recordCount=director.state.records.Count;recordsContent.sizeDelta=new Vector2(720,Mathf.Max(940,recordCount*275+25));

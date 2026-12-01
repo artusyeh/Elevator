@@ -7,7 +7,7 @@ using UnityEngine;
 [Serializable]public class NarrativeActorState{public string binding;public Vector3 position;public int waypoint;public bool walking;}
 [Serializable]public class NightState
 {
-    public int version=2,night=1,index;
+    public int version=3,night=1,index,highestCompletedNight;
     public string stepId;
     public float seconds,beatSeconds,battery=100;
     public float completionPauseElapsed;
@@ -22,6 +22,9 @@ using UnityEngine;
     public List<string> signals=new List<string>(),keys=new List<string>();
     public List<string> stepSignals=new List<string>(),completedSteps=new List<string>();
     public List<string> heardDialogue=new List<string>();
+    public List<string> previousReportRequests=new List<string>();
+    public OfficeDeskState officeDesk=new OfficeDeskState();
+    public List<string> workChecks=new List<string>(),pendingWorkEncounters=new List<string>(),completedWorkEncounters=new List<string>();
     public List<NarrativeValue> tasks=new List<NarrativeValue>(),requests=new List<NarrativeValue>(),circuits=new List<NarrativeValue>(),cctv=new List<NarrativeValue>();
     public List<PhoneStoryMessage> messages=new List<PhoneStoryMessage>();
     public List<PhoneManagementData.Record> records=new List<PhoneManagementData.Record>();

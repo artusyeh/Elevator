@@ -45,6 +45,7 @@ namespace AlleyStudy
         void OnDisable() { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         void Update()
         {
+            if(GameTransitions.Busy||GameShell.Paused)return;
             var narrativeUi=GetComponent<InteractionScanner>();
             if(StoryDirector.Active!=null&&StoryDirector.Active.Opening||narrativeUi!=null&&(narrativeUi.documentOpen||narrativeUi.cutscenePlaying||narrativeUi.menuOpen)){Step(Vector2.zero,Time.deltaTime,false);return;}
             var k = Keyboard.current; var m = Mouse.current;
@@ -57,13 +58,13 @@ namespace AlleyStudy
                 Vector2 phoneMove=new Vector2((k.dKey.isPressed?1:0)-(k.aKey.isPressed?1:0),(k.wKey.isPressed?1:0)-(k.sKey.isPressed?1:0));
                 Step(canMove?phoneMove:Vector2.zero,Time.deltaTime,false);return;
             }
-            if (k.escapeKey.wasPressedThisFrame) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+            if (k.escapeKey.wasPressedThisFrame&&!GameShell.ConsumedEscape) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
             if (m.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
             if (Cursor.lockState != CursorLockMode.Locked) { Step(Vector2.zero, Time.deltaTime, false); return; }
             if((dialogue & DialogueControls.Look)==0)
             {
-                Vector2 delta = m.delta.ReadValue() * sensitivity;
-                transform.Rotate(0, delta.x, 0); pitch = Mathf.Clamp(pitch - delta.y, -80, 80);
+                Vector2 delta = m.delta.ReadValue() * sensitivity * GameOptions.Current.sensitivity;
+                transform.Rotate(0, delta.x, 0); pitch = Mathf.Clamp(pitch + (GameOptions.Current.invertY?delta.y:-delta.y), -80, 80);
                 eyes.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
             }
             Vector2 move = new Vector2((k.dKey.isPressed ? 1 : 0)-(k.aKey.isPressed ? 1 : 0),(k.wKey.isPressed ? 1 : 0)-(k.sKey.isPressed ? 1 : 0));

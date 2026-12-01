@@ -22,6 +22,7 @@ public sealed class DialoguePlayer : MonoBehaviour
 
     public string CurrentId => current?.entry.id;
     public DialogueControls Restrictions => current?.entry.restrict ?? DialogueControls.None;
+    public bool HasMandatory => current?.entry.mandatory==true || pending.Exists(request=>request.entry.mandatory);
     public bool Has(string id) => !string.IsNullOrEmpty(id) &&
         (CurrentId == id || pending.Exists(request => request.entry.id == id));
 
@@ -31,6 +32,7 @@ public sealed class DialoguePlayer : MonoBehaviour
         voice = gameObject.AddComponent<AudioSource>();
         voice.playOnAwake = false;
         voice.spatialBlend = 0;
+        GameOptions.Route(voice,"Dialogue");
         var rect = subtitle.rectTransform;
         rect.anchorMin = new Vector2(.12f, .08f);
         rect.anchorMax = new Vector2(.88f, .08f);
@@ -101,7 +103,10 @@ public sealed class DialoguePlayer : MonoBehaviour
 
     void Update()
     {
-        if (suspended || subtitle == null) return;
+        if(subtitle==null)return;
+        subtitle.fontSize=Mathf.RoundToInt(32*GameOptions.Current.subtitleSize);
+        subtitle.enabled=!suspended&&(GameOptions.Current.subtitles||CurrentId=="opening");
+        if(suspended)return;
         playbackTime += Time.unscaledDeltaTime;
         pending.RemoveAll(request => !request.entry.mandatory && request.expires < playbackTime);
         int next = -1;

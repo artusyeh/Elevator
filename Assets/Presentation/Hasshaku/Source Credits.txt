@@ -1,0 +1,62 @@
+CURRENT CHARACTER ASSET RECORD — 2026-11-28
+
+Primary visual reference:
+Hachishakusama 八尺様, Fenti (@valindra), Sketchfab.
+https://sketchfab.com/3d-models/hachishakusama-a1a30cd75a354439b76370a31fd2c403
+Interactive viewer studied from front, both sides, back and face close-up.
+Visual reference only. No source model or textures downloaded or extracted.
+No reusable license for this reference model was established.
+
+Active body, eyes, eyebrows, eyelashes, teeth:
+MakeHuman Community / MPFB anatomical assets and authored targets, CC0.
+https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.ASSETS.md
+Skin: middle-aged Eurasian female skin by OnlyTheGhosts, CC0; recolored/desaturated.
+
+Active dress geometry:
+Dress_Camisole_Full_Skirt / toigo_camisole_dress_with_full_skirt.
+Author: MRT. License: CC0, as recorded in the original .mhclo header.
+Local original: Source Assets/Dress/clothes/toigo_camisole_dress_with_full_skirt/
+Modified fit, ankle-length cut, independent cloth draping and editable cleanup keys;
+separate locally authored seam/binding details. No simulation or animation retained.
+
+Active fabric textures:
+Fabric077 by ambientCG / Lennart Demes, photometric stereo PBR material.
+https://ambientcg.com/view?id=Fabric077
+https://docs.ambientcg.com/license/
+License: Creative Commons CC0 1.0 Universal.
+Download: https://ambientcg.com/get?file=Fabric077_2K-JPG.zip
+Downloaded 2026-11-28; SHA256:
+EA5114459059ED591AA43AF2D475389F6BE220252156C4ED642B440CEDB5BBD5
+Color, OpenGL normal and roughness images packed into the Blender file.
+Recolored ivory, weave tiled more finely, normal strength reduced.
+Original archive/metadata preserved in G:/Blender Production/Library/.
+
+Active hair and hat:
+Locally authored editable fiber groom, shaped opaque underlayer, scalp fitted to
+the CC0 human head; no external hair textures or model used in active hairstyle.
+Locally authored rounded hat shell and cloth ribbon.
+
+Hidden archives retained for reversibility:
+long01 MakeHuman hair: CC0.
+elvs_lady_hippy_hair by Elvaerwyn: original header CC_by.
+Elv's Goddess Dress 6 by Elvaerwyn: CC-BY.
+Retain attribution when distributing archived assets as well. Previous detailed
+asset sources and attribution remain in Asset Sources.txt.
+
+Intentional differences from reference:
+Much longer limbs, retained neutral modeling pose, level ankle-length skirt
+(as requested during review), simpler hat without feather ornament.
+
+Latest fiber/cloth and editing revision:
+Visible solid hair clumps archived at user request; active hair is 38,160 fine
+editable fibers plus scalp coverage. Rear cloth simulation detail restored without
+its broad dents. Scanned weave retained at normal strength 0.42.
+Major components detached from Body with world transforms preserved. Garment
+trim follows Dress and hat ribbon follows Hat; each remains separately selectable.
+Selection outlines and overlays restored.
+
+Unity presentation import:
+The skin base color was baked from the existing Blender nodes and vertex colors.
+The ivory color map applies the Blender color ramp to Fabric077 at the original UV tiling.
+The hair meshes sample the authored strands and use the existing auxiliary hair bones.
+Dress corrective shape weights are exported as separate Unity animation curves.

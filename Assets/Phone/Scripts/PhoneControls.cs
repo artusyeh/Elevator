@@ -13,6 +13,12 @@ public sealed class PhoneControls : MonoBehaviour
     PhoneBattery battery;
     static bool flashlightState;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]static void ResetSession(){flashlightState=false;}
+    public static void ResetForChapter()
+    {
+        var phone=FindFirstObjectByType<PhoneControls>();
+        if(phone!=null)phone.SetFlashlight(false);
+        flashlightState=false;
+    }
     void Awake(){player=GetComponentInParent<AlleyStudy.AlleyWalker>();scanner=player.GetComponent<InteractionScanner>();battery=GetComponent<PhoneBattery>();SetFlashlight(flashlightState);}
     bool OtherInterface=>scanner!=null&&(scanner.menuOpen||scanner.cutscenePlaying||scanner.documentOpen);
     public void SetOpen(bool value)
@@ -26,6 +32,7 @@ public sealed class PhoneControls : MonoBehaviour
     public void ToggleFlashlight(){SetFlashlight(!flashlight.IsOn);}
     void Update()
     {
+        if(GameShell.Paused||GameTransitions.Busy)return;
         if(battery!=null&&!battery.CanUse){if(IsOpen)SetOpen(false);if(flashlight.IsOn)SetFlashlight(false);}
         if(OtherInterface){if(IsOpen)SetOpen(false);return;}
         var k=Keyboard.current;if(k==null)return;

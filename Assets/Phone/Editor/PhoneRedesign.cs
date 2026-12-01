@@ -66,7 +66,7 @@ public static partial class ApartmentBuilder
             var home=PhoneRect("Home Screen",screen,new Vector2(800,1600),Vector2.zero);pages.Add(new PhoneApplications.ScreenPage{page=PhoneApplications.Page.Home,root=home.gameObject});apps.home=home.gameObject;
             var wallpaper=PhoneRect("Atmospheric Wallpaper",home,new Vector2(800,1600),Vector2.zero).gameObject.AddComponent<PhoneWallpaper>();wallpaper.raycastTarget=false;
             apps.largeTime=Copy("Clock",home,"23:14",new Vector2(700,202),new Vector2(0,440),156,false,null,TextAnchor.MiddleCenter);
-            apps.dateLabel=Copy("Date",home,"Thursday, 26 November",new Vector2(700,76),new Vector2(0,308),49,false,new Color(.75f,.78f,.77f),TextAnchor.MiddleCenter);
+            apps.dateLabel=Copy("Date",home,PhoneApplications.FormatDate(NightDefinition.CampaignStart),new Vector2(700,76),new Vector2(0,308),49,false,new Color(.75f,.78f,.77f),TextAnchor.MiddleCenter);
             var waIcon=Nav("WhatsApp",home,new Vector2(140,140),new Vector2(-260,15),PhoneNavigationButton.Action.Navigate,PhoneApplications.Page.WhatsApp,new Color(.06f,.62f,.36f));Shape("Chat Symbol",waIcon.transform,new Vector2(108,108),Vector2.zero,Color.white,PhoneIcon.Symbol.Chat);apps.whatsAppButton=waIcon.GetComponent<Button>();
             Copy("App Name",home,"WhatsApp",new Vector2(180,80),new Vector2(-260,-105),29,false,null,TextAnchor.MiddleCenter);
             var amIcon=Nav("Apartment Management",home,new Vector2(140,140),new Vector2(-65,15),PhoneNavigationButton.Action.Navigate,PhoneApplications.Page.Management,new Color(.22f,.36f,.49f));Shape("Building Symbol",amIcon.transform,new Vector2(100,100),Vector2.zero,Color.white,PhoneIcon.Symbol.Building);apps.managementButton=amIcon.GetComponent<Button>();

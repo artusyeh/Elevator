@@ -13,9 +13,6 @@ MonoBehaviour:
   m_Name: Employee ID
   m_EditorClassIdentifier: 
   documentId: employee-id
-  previewEuler: {x: 10, y: -13, z: -6}
-  previewFraming: 1.05
-  previewSheetBack: 1
   title: An employee identification card
   body: 'AOBA APARTMENTS
 
@@ -24,6 +21,10 @@ MonoBehaviour:
     Employee No. 017
 
 
-    The name
-    is badly worn. The photograph has faded, but the man looks older than me. The
-    card was left with the jacket.'
+    The name''s
+    rubbed off. He looks older than me in the photo. This was next to the jacket.'
+  previewPart:
+  previewEuler: {x: 10, y: -13, z: -6}
+  previewFraming: 1.05
+  previewSheetBack: 1
+  previewBackMaterial: {fileID: 0}

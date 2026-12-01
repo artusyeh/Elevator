@@ -11,93 +11,215 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4f4d3c9536362f04d9111f257588a5ad, type: 3}
   m_Name: Night 1
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier:
   nightNumber: 1
   title: The New Hire
   protagonist: Aki
-  date: 2026-11-01
+  date: 2017-11-13
   startSeconds: 78600
   startingBattery: 100
   openingLines:
   - Two months behind on rent.
-  - I've lost count of how many jobs I've applied for.
-  - Then, yesterday, someone finally called back.
-  - An overnight security position at an old apartment building.
-  - The pay was surprisingly good.
-  - They didn't even ask for an interview.
-  - I guess I can't afford to be picky.
+  - Then I get a call about a night shift. Twenty-four thousand yen.
+  - He didn't even ask for an interview.
+  - I said yes before he could change his mind.
   openingLineSeconds: 3.1
   fadeSeconds: 1.4
   history:
   - contact: Landlord
-    time: 2026-10-30 18:11
-    body: Your rent is now two months overdue. I need to know when you can pay.
+    time: 2017-11-11 18:11
+    body: You're two months behind on rent, Aki. When can you pay?
     id: rent.1
     outgoing: 0
     read: 1
   - contact: Landlord
-    time: 2026-10-30 18:16
-    body: I'm sorry. I'm still waiting to hear back from a few jobs.
+    time: 2017-11-11 18:16
+    body: Sorry. I'm still waiting to hear back about work.
     id: rent.2
     outgoing: 1
     read: 1
   - contact: Landlord
-    time: 2026-11-01 17:46
-    body: I can't keep putting this off. Please give me a payment date by Friday.
+    time: 2017-11-13 17:46
+    body: I need a date from you by Friday. Even if you can't pay it all.
     id: rent.3
     outgoing: 0
     read: 1
   - contact: Landlord
-    time: 2026-11-01 17:49
-    body: I found a night job. It starts tonight. I'll send something as soon as
-      I get paid.
+    time: 2017-11-13 17:49
+    body: I got a job. First shift tonight. I'll send what I can when I get paid.
     id: rent.4
     outgoing: 1
     read: 1
   approachSignal: approach.apartment
   approachMessages:
   - contact: Supervisor
-    time: 
-    body: The office is just inside, on the left. The key's on the little workbench
-      in the utility room next door.
+    time:
+    body: I left you a list on the board by the mailboxes. One of the cameras cut
+      out this afternoon. A couple of things upstairs need looking at too.
     id: approach.office
     outgoing: 0
     read: 0
   - contact: Supervisor
-    time: 
-    body: Our last guard stopped showing up a few days ago. I tried his number a
-      few times. Nothing. Thought he'd just quit, to be honest.
+    time:
+    body: The last guard hasn't been in for a few days. He won't pick up. I figured
+      he'd quit.
     id: approach.guard
     outgoing: 0
     read: 0
   - contact: Supervisor
-    time: 
-    body: His jacket and things are still in there. Leave those for now. I'll try
-      him again tomorrow.
+    time:
+    body: His jacket's still in the office. Leave it there for now. I'll call him
+      again tomorrow.
     id: approach.belongings
     outgoing: 0
     read: 0
   management: {fileID: 11400000, guid: e15e562723cc9f2479005f5dfcef3ca8, type: 2}
   dialogue: {fileID: 11400000, guid: 11ac2b38fff927540b6ceea56ec7c96c, type: 2}
+  environment: {fileID: 11400000, guid: 43684e2db5ac1234f9878b349989bd45, type: 2}
+  workBeatId: work
+  workEncounters:
+  - id: cctv-interference
+    trigger:
+      kind: 13
+      target: security.monitors
+      value:
+      checkCurrentStateOnEnter: 0
+    prerequisiteTasks: []
+    requiredSignals: []
+    startArea: office.zone
+    poweredCircuits:
+    - {fileID: 11400000, guid: 49420ab00b51a69489f1ab4fb8a6b978, type: 2}
+    - {fileID: 11400000, guid: 6e1f3a3ebe5a4644a99e7f833daf166e, type: 2}
+    priority: 10
+    requiredForCloseout: 1
+    delay: 1.75
+    cues:
+    - delay: 0
+      actions:
+      - kind: 27
+        target: camera.fault
+        completionId:
+        text:
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      - kind: 6
+        target: work.cctv.fault
+        completionId:
+        text:
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      - kind: 4
+        target: N1-CCTV
+        completionId:
+        text: Reproduced
+        number: 0
+        value: 0
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      - kind: 12
+        target: lift.monitor
+        completionId:
+        text:
+        number: 3
+        value: 0
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      - kind: 34
+        target: cctv.fault
+        completionId:
+        text:
+        number: 0
+        value: 0
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      waitForCompletion: 0
+      completion:
+        kind: 0
+        target:
+        value:
+        checkCurrentStateOnEnter: 0
+      timeout: 75
+  - id: fourth-floor-slam
+    trigger:
+      kind: 1
+      target: floor.4.leave
+      value:
+      checkCurrentStateOnEnter: 0
+    prerequisiteTasks:
+    - light.4
+    requiredSignals: []
+    startArea:
+    poweredCircuits: []
+    priority: 20
+    requiredForCloseout: 1
+    delay: 0
+    cues:
+    - delay: 0
+      actions:
+      - kind: 14
+        target: door.slam
+        completionId: door.slam.done
+        text:
+        number: 0.55
+        value: 0
+        circuit: {fileID: 0}
+        audio: {fileID: 8300000, guid: b56641c0fa443474f9d95496def901ff, type: 3}
+        sequence: {fileID: 0}
+      waitForCompletion: 1
+      completion:
+        kind: 17
+        target: door.slam.done
+        value:
+        checkCurrentStateOnEnter: 0
+      timeout: 75
+    - delay: 0
+      actions:
+      - kind: 34
+        target: slam.reaction
+        completionId: work.slam.reaction
+        text:
+        number: 0
+        value: 0
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      waitForCompletion: 1
+      completion:
+        kind: 14
+        target: work.slam.reaction
+        value:
+        checkCurrentStateOnEnter: 0
+      timeout: 75
   shiftLabel: Overnight security
   staffPortalName: Aoba Property Management
   managementNoticeTitle: Shift handover
-  managementNotice: One CCTV feed cut out earlier. Check the monitors at handover.
-    Log any faults and return borrowed keys before signing out.
+  managementNotice: Four checks tonight. Your list is under Tasks. The notes from
+    the day crew are under Maintenance.
   beats:
   - id: arrival
     title: Get to Aoba Apartments
     objective: Get to Aoba Apartments
     guidance: Follow the alley to the apartment entrance. Press Tab to check the
       supervisor's message.
-    supervisorMessage: 
-    protagonistDialogue: 
-    nextStepId: begin
+    supervisorMessage:
+    protagonistDialogue:
+    nextStepId: handover.board
     conditions:
     - kind: 1
       target: Apartment
-      value: 
+      value:
       checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -107,9 +229,9 @@ MonoBehaviour:
     freshSignals: 0
     enter:
     - kind: 8
-      target: 
-      completionId: 
-      text: 
+      target:
+      completionId:
+      text:
       number: 0
       value: 0
       circuit: {fileID: 0}
@@ -118,37 +240,61 @@ MonoBehaviour:
     - kind: 0
       target: Supervisor
       completionId: intro.supervisor
-      text: "Hi, it's the building supervisor. Sorry for the late start. Aoba Apartments
-        is at the end of the lane. \xA524,000 per night, as agreed."
+      text: "Hi Aki, it's the building supervisor. Aoba Apartments is right at the
+        end of the lane. \xA524,000 a night, like we said."
       number: 0
       value: 0
       circuit: {fileID: 0}
       audio: {fileID: 0}
       sequence: {fileID: 0}
     exit: []
+  - id: handover.board
+    title: Read the handover board
+    objective: Read the handover board
+    guidance: Read the whiteboard beside the mailboxes before signing in.
+    supervisorMessage:
+    protagonistDialogue:
+    nextStepId: begin
+    conditions:
+    - kind: 0
+      target: handover.board.read
+      value:
+      checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.board
+    waitForSignals: []
+    freshSignals: 0
+    enter: []
+    exit: []
   - id: begin
     title: Start the night shift
     objective: Start the night shift
-    guidance: Get the Security Office key from the utility room. Unlock the office,
-      then open Apartment Management and tap Start shift.
-    supervisorMessage: Once you're inside the security office, open Apartment
-      Management on your phone and tap Start shift to sign in. Leave the old guard's
-      things where they are.
-    protagonistDialogue: 
+    guidance: The office key is in the utility room. Once you're inside the office,
+      tap Start shift in Apartment Management.
+    supervisorMessage: Once you're in the office, open Apartment Management and tap
+      Start shift. Leave his stuff where it is, okay?
+    protagonistDialogue:
     nextStepId: rules
     conditions:
     - kind: 4
       target: Management
-      value: 
+      value:
       checkCurrentStateOnEnter: 1
     - kind: 6
       target: office.door
-      value: 
-      checkCurrentStateOnEnter: 0
+      value:
+      checkCurrentStateOnEnter: 1
     - kind: 0
       target: shift.begin
-      value: 
+      value:
       checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -158,9 +304,9 @@ MonoBehaviour:
     freshSignals: 0
     enter:
     - kind: 2
-      target: 
-      completionId: 
-      text: 
+      target:
+      completionId:
+      text:
       number: 79200
       value: 0
       circuit: {fileID: 0}
@@ -168,7 +314,7 @@ MonoBehaviour:
       sequence: {fileID: 0}
     - kind: 3
       target: handover
-      completionId: 
+      completionId:
       text: InProgress
       number: 0
       value: 0
@@ -180,15 +326,16 @@ MonoBehaviour:
     title: Read the night regulations
     objective: Read the night regulations
     guidance: "Open Management \u2192 Regulations and read to the bottom."
-    supervisorMessage: 
-    protagonistDialogue: 
-    nextStepId: cctv
+    supervisorMessage:
+    protagonistDialogue:
+    nextStepId: work
     conditions:
     - kind: 0
       target: rules.read
-      value: 
+      value:
       checkCurrentStateOnEnter: 0
     completionPause: 0.65
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -198,20 +345,20 @@ MonoBehaviour:
     freshSignals: 0
     enter: []
     exit: []
-  - id: cctv
-    title: Inspect the CCTV monitors
-    objective: Inspect the CCTV monitors
-    guidance: At the security desk, use a monitor or console control to inspect the
-      camera feeds.
-    supervisorMessage: 
-    protagonistDialogue: 
-    nextStepId: camera.off
+  - id: work
+    title:
+    objective:
+    guidance:
+    supervisorMessage:
+    protagonistDialogue:
+    nextStepId: return
     conditions:
-    - kind: 13
-      target: security.monitors
-      value: 
+    - kind: 0
+      target: work.complete
+      value:
       checkCurrentStateOnEnter: 0
-    completionPause: 1.75
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -221,242 +368,46 @@ MonoBehaviour:
     freshSignals: 0
     enter:
     - kind: 7
-      target: 
-      completionId: 
-      text: 
+      target:
+      completionId:
+      text:
       number: 0
       value: 1
       circuit: {fileID: 11400000, guid: 6e1f3a3ebe5a4644a99e7f833daf166e, type: 2}
       audio: {fileID: 0}
       sequence: {fileID: 0}
     - kind: 7
-      target: 
-      completionId: 
-      text: 
+      target:
+      completionId:
+      text:
       number: 0
       value: 1
       circuit: {fileID: 11400000, guid: 49420ab00b51a69489f1ab4fb8a6b978, type: 2}
       audio: {fileID: 0}
       sequence: {fileID: 0}
-    - kind: 2
-      target:
-      completionId: 
-      text: 
-      number: 79800
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-    exit:
-    - kind: 27
-      target: camera.fault
-      completionId: 
-      text: 
+    - kind: 28
+      target: light.fault
+      completionId:
+      text:
       number: 0
       value: 1
       circuit: {fileID: 0}
       audio: {fileID: 0}
       sequence: {fileID: 0}
-    - kind: 34
-      target: cctv.fault
-      completionId: 
-      text: 
-      number: 0
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-  - id: camera.off
-    title: Restart the malfunctioning camera
-    objective: Restart the malfunctioning camera
-    guidance: In the 1F utility room, switch CCTV CAMERAS off.
-    supervisorMessage: That feed's dropped out again? The camera power switch is
-      in the little utility room. Switch CCTV CAMERAS off, then back on. Usually
-      clears it.
-    protagonistDialogue: 
-    nextStepId: camera.on
-    conditions:
-    - kind: 7
-      target: CCTV Cameras
-      value: off
-      checkCurrentStateOnEnter: 0
-    checkpointOnBegin: 1
-    checkpointOnComplete: 1
-    scriptedSequence: {fileID: 0}
-    scene: Apartment
-    spawnBinding: spawn.utility
-    waitForSignals: []
-    freshSignals: 0
-    enter:
-    - kind: 4
-      target: N1-CCTV
-      completionId: 
-      text: Reported
-      number: 0
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-    - kind: 12
-      target: lift.monitor
-      completionId: 
-      text: 
-      number: 3
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-    exit: []
-  - id: camera.on
-    title: Restore CCTV camera power
-    objective: Restore CCTV camera power
-    guidance: Switch CCTV CAMERAS back on, then return to the security office.
-    supervisorMessage: 
-    protagonistDialogue: 
-    nextStepId: keys
-    conditions:
-    - kind: 7
-      target: CCTV Cameras
-      value: on
-      checkCurrentStateOnEnter: 0
-    checkpointOnBegin: 1
-    checkpointOnComplete: 1
-    scriptedSequence: {fileID: 0}
-    scene: Apartment
-    spawnBinding: spawn.utility
-    waitForSignals: []
-    freshSignals: 0
-    enter: []
-    exit:
-    - kind: 27
-      target: camera.fault
-      completionId: 
-      text: 
-      number: 0
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-    - kind: 4
-      target: N1-CCTV
-      completionId: 
-      text: Resolved
-      number: 0
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-    - kind: 5
-      target: CCTV service
-      completionId: 
-      text: Camera power restarted. Signal returned to normal.
-      number: 0
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-  - id: keys
-    title: Borrow the stairwell key
-    objective: Borrow the stairwell key
-    guidance: Collect the labeled Stairwell key from the security office key board.
-    supervisorMessage: Thanks. Take the stairwell key from the board. Start on the
-      second floor tonight. The lift works too.
-    protagonistDialogue: 
-    nextStepId: patrol2
-    conditions:
-    - kind: 4
-      target: Stairwell
-      value: 
-      checkCurrentStateOnEnter: 1
-    checkpointOnBegin: 1
-    checkpointOnComplete: 1
-    scriptedSequence: {fileID: 0}
-    scene: Apartment
-    spawnBinding: spawn.office
-    waitForSignals: []
-    freshSignals: 0
-    enter: []
-    exit:
     - kind: 3
       target: handover
-      completionId: 
+      completionId:
       text: Completed
       number: 0
       value: 0
       circuit: {fileID: 0}
       audio: {fileID: 0}
       sequence: {fileID: 0}
-  - id: patrol2
-    title: Patrol the second floor
-    objective: Patrol the second floor
-    guidance: Visit 2F, inspect the lock on door 203, and inspect the corridor light
-      near the middle of the hall.
-    supervisorMessage: 
-    protagonistDialogue: 
-    nextStepId: patrol4
-    conditions:
-    - kind: 1
-      target: floor.2
-      value: 
-      checkCurrentStateOnEnter: 0
-    - kind: 0
-      target: inspect.door.203
-      value: 
-      checkCurrentStateOnEnter: 0
-    - kind: 0
-      target: inspect.light.2
-      value: 
-      checkCurrentStateOnEnter: 0
-    checkpointOnBegin: 1
-    checkpointOnComplete: 1
-    scriptedSequence: {fileID: 0}
-    scene: Apartment
-    spawnBinding: spawn.floor2
-    waitForSignals: []
-    freshSignals: 0
-    enter:
-    - kind: 3
-      target: corridors
-      completionId: 
-      text: InProgress
-      number: 0
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
     - kind: 2
-      target: 
-      completionId: 
-      text: 
-      number: 81000
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-    exit:
-    - kind: 5
-      target: 2F patrol
-      completionId: 
-      text: Door 203 secured; shared corridor lighting checked.
-      number: 0
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-    - kind: 2
-      target: 
-      completionId: 
-      text: 
-      number: 83700
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-    - kind: 4
-      target: N1-LIGHT
+      target:
       completionId:
-      text: Reported
-      number: 0
+      text:
+      number: 79800
       value: 0
       circuit: {fileID: 0}
       audio: {fileID: 0}
@@ -464,169 +415,28 @@ MonoBehaviour:
     - kind: 0
       target: Maintenance
       completionId: report.light.4
-      text: A resident on 4F says the light halfway down the hall keeps buzzing and
-        going out. I've logged it.
+      text: That call about the buzzing light came in at 16:55. It's halfway down
+        the hall on 4F. I put the report under Maintenance.
       number: 0
       value: 0
       circuit: {fileID: 0}
       audio: {fileID: 0}
-      sequence: {fileID: 0}
-  - id: patrol4
-    title: Inspect the fourth-floor light
-    objective: Inspect the fourth-floor light
-    guidance: Walk up to the buzzing light halfway down the 4F corridor and press E to inspect it.
-    supervisorMessage:
-    protagonistDialogue:
-    nextStepId: leave4
-    conditions:
-    - kind: 1
-      target: floor.4
-      value: 
-      checkCurrentStateOnEnter: 0
-    - kind: 0
-      target: light.fault.approached
-      value: 
-      checkCurrentStateOnEnter: 0
-    - kind: 0
-      target: inspect.light.4
-      value:
-      checkCurrentStateOnEnter: 0
-    checkpointOnBegin: 1
-    checkpointOnComplete: 1
-    scriptedSequence: {fileID: 0}
-    scene: Apartment
-    spawnBinding: spawn.floor4
-    waitForSignals: []
-    freshSignals: 0
-    enter:
-    - kind: 28
-      target: light.fault
-      completionId: 
-      text: 
-      number: 0
-      value: 1
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-    - kind: 2
-      target: 
-      completionId: 
-      text: 
-      number: 90600
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-    - kind: 3
-      target: services
-      completionId:
-      text: InProgress
-      number: 0
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-    exit:
-    - kind: 3
-      target: corridors
-      completionId: 
-      text: Completed
-      number: 0
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-    - kind: 4
-      target: N1-LIGHT
-      completionId: 
-      text: Inspected
-      number: 0
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-    - kind: 3
-      target: services
-      completionId: 
-      text: Completed
-      number: 0
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-    - kind: 5
-      target: 4F lighting inspection
-      completionId: 
-      text: Confirmed intermittent flickering and buzzing. Logged for maintenance.
-      number: 0
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-  - id: leave4
-    title: Return to the security office
-    objective: Return to the security office
-    guidance: Go back to the ground-floor security office.
-    supervisorMessage:
-    protagonistDialogue:
-    nextStepId: slam
-    conditions:
-    - kind: 1
-      target: floor.4.leave
-      value: 
-      checkCurrentStateOnEnter: 0
-    checkpointOnBegin: 1
-    checkpointOnComplete: 1
-    scriptedSequence: {fileID: 0}
-    scene: Apartment
-    spawnBinding: spawn.floor4
-    waitForSignals: []
-    freshSignals: 0
-    enter: []
-    exit: []
-  - id: slam
-    title: Return to the security office
-    objective: Return to the security office
-    guidance: Go back to the ground-floor security office.
-    supervisorMessage: 
-    protagonistDialogue: 
-    nextStepId: return
-    conditions:
-    - kind: 17
-      target: door.slam.done
-      value: 
-      checkCurrentStateOnEnter: 0
-    completionPause: 1.1
-    checkpointOnBegin: 1
-    checkpointOnComplete: 1
-    scriptedSequence: {fileID: 0}
-    scene: Apartment
-    spawnBinding: spawn.floor4
-    waitForSignals: []
-    freshSignals: 0
-    enter:
-    - kind: 14
-      target: door.slam
-      completionId: door.slam.done
-      text: 
-      number: 0.55
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 8300000, guid: b56641c0fa443474f9d95496def901ff, type: 3}
       sequence: {fileID: 0}
     exit: []
   - id: return
     title: Return to the security office
     objective: Return to the security office
-    guidance: Go back to the ground-floor security office.
-    supervisorMessage: 
-    protagonistDialogue: 
+    guidance: The office is on the first floor.
+    supervisorMessage:
+    protagonistDialogue:
     nextStepId: returnkey
     conditions:
     - kind: 1
       target: office.zone
-      value: 
-      checkCurrentStateOnEnter: 0
+      value:
+      checkCurrentStateOnEnter: 1
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -636,9 +446,9 @@ MonoBehaviour:
     freshSignals: 0
     enter:
     - kind: 2
-      target: 
-      completionId: 
-      text: 
+      target:
+      completionId:
+      text:
       number: 93600
       value: 0
       circuit: {fileID: 0}
@@ -646,7 +456,7 @@ MonoBehaviour:
       sequence: {fileID: 0}
     - kind: 3
       target: entrance
-      completionId: 
+      completionId:
       text: InProgress
       number: 0
       value: 0
@@ -657,15 +467,17 @@ MonoBehaviour:
   - id: returnkey
     title: Return the borrowed key
     objective: Return the borrowed key
-    guidance: Return the Stairwell key to its labeled hook on the office key board.
-    supervisorMessage: 
-    protagonistDialogue: 
+    guidance: Hang the stairwell key back on its hook in the office.
+    supervisorMessage:
+    protagonistDialogue:
     nextStepId: charge
     conditions:
     - kind: 5
       target: Stairwell
-      value: 
+      value:
       checkCurrentStateOnEnter: 1
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -678,15 +490,17 @@ MonoBehaviour:
   - id: charge
     title: Put your phone on the charger
     objective: Put your phone on the charger
-    guidance: At the desk charger, press E to place your phone down.
-    supervisorMessage: 
-    protagonistDialogue: 
+    guidance: Press E at the desk charger to put your phone down.
+    supervisorMessage:
+    protagonistDialogue:
     nextStepId: telephone
     conditions:
     - kind: 0
       target: phone.docked
-      value: 
+      value:
       checkCurrentStateOnEnter: 1
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -696,9 +510,9 @@ MonoBehaviour:
     freshSignals: 0
     enter:
     - kind: 2
-      target: 
-      completionId: 
-      text: 
+      target:
+      completionId:
+      text:
       number: 94380
       value: 0
       circuit: {fileID: 0}
@@ -708,15 +522,17 @@ MonoBehaviour:
   - id: telephone
     title: Answer the desk telephone
     objective: Answer the desk telephone
-    guidance: The desk telephone is ringing. Walk up to it and press E to answer.
-    supervisorMessage: 
-    protagonistDialogue: 
+    guidance: Press E at the desk phone to pick up.
+    supervisorMessage:
+    protagonistDialogue:
     nextStepId: sit
     conditions:
     - kind: 16
       target: silent-call
-      value: 
+      value:
       checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -727,8 +543,8 @@ MonoBehaviour:
     enter:
     - kind: 29
       target: desk.telephone
-      completionId: 
-      text: 
+      completionId:
+      text:
       number: 0
       value: 0
       circuit: {fileID: 0}
@@ -736,8 +552,8 @@ MonoBehaviour:
       sequence: {fileID: 0}
     - kind: 11
       target: lift
-      completionId: 
-      text: 
+      completionId:
+      text:
       number: 1
       value: 0
       circuit: {fileID: 0}
@@ -746,8 +562,8 @@ MonoBehaviour:
     exit:
     - kind: 5
       target: Telephone call
-      completionId: 
-      text: Caller disconnected without identifying themselves.
+      completionId:
+      text: No answer. Caller hung up.
       number: 0
       value: 0
       circuit: {fileID: 0}
@@ -757,14 +573,16 @@ MonoBehaviour:
     title: Sit at the security desk
     objective: Sit at the security desk
     guidance: Look at the security chair and press E to sit down.
-    supervisorMessage: 
-    protagonistDialogue: 
+    supervisorMessage:
+    protagonistDialogue:
     nextStepId: empty
     conditions:
     - kind: 10
       target: security.chair
-      value: 
+      value:
       checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -778,14 +596,16 @@ MonoBehaviour:
     title:
     objective:
     guidance:
-    supervisorMessage: 
-    protagonistDialogue: 
+    supervisorMessage:
+    protagonistDialogue:
     nextStepId: collect
     conditions:
     - kind: 16
       target: empty-elevator
-      value: 
+      value:
       checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 11400000, guid: 4f40178ad077045479e4fb3b12d12d71, type: 2}
@@ -795,9 +615,9 @@ MonoBehaviour:
     freshSignals: 0
     enter:
     - kind: 2
-      target: 
-      completionId: 
-      text: 
+      target:
+      completionId:
+      text:
       number: 94560
       value: 0
       circuit: {fileID: 0}
@@ -807,15 +627,17 @@ MonoBehaviour:
   - id: collect
     title: Collect your phone
     objective: Collect your phone
-    guidance: Retrieve your phone from the charger before closing the shift.
-    supervisorMessage: 
-    protagonistDialogue: 
+    guidance: Pick up your phone from the desk charger.
+    supervisorMessage:
+    protagonistDialogue:
     nextStepId: report
     conditions:
     - kind: 0
       target: phone.collected
-      value: 
+      value:
       checkCurrentStateOnEnter: 1
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -825,9 +647,9 @@ MonoBehaviour:
     freshSignals: 0
     enter:
     - kind: 2
-      target: 
-      completionId: 
-      text: 
+      target:
+      completionId:
+      text:
       number: 107100
       value: 0
       circuit: {fileID: 0}
@@ -837,15 +659,18 @@ MonoBehaviour:
   - id: report
     title: Submit the nightly report
     objective: Submit the nightly report
-    guidance: "In the security office, open Management \u2192 Records \u2192 Submit report."
-    supervisorMessage: 
-    protagonistDialogue: 
+    guidance: "In the security office, open Management \u2192 Records \u2192 Submit
+      report."
+    supervisorMessage:
+    protagonistDialogue:
     nextStepId: leave
     conditions:
     - kind: 0
       target: report.submitted
-      value: 
+      value:
       checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -859,15 +684,16 @@ MonoBehaviour:
     title:
     objective:
     guidance:
-    supervisorMessage: Report received, thanks. You're done for tonight. Lock up
-      behind you and get some rest. I'll check in before your next shift.
-    protagonistDialogue: 
+    supervisorMessage: Got it, thanks. Head home. I'll read through it in the morning.
+    protagonistDialogue:
     nextStepId: alley.trigger
     conditions:
     - kind: 1
       target: Alley
-      value: 
+      value:
       checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -878,8 +704,8 @@ MonoBehaviour:
     enter:
     - kind: 6
       target: leave.allowed
-      completionId: 
-      text: 
+      completionId:
+      text:
       number: 0
       value: 1
       circuit: {fileID: 0}
@@ -887,7 +713,7 @@ MonoBehaviour:
       sequence: {fileID: 0}
     - kind: 3
       target: entrance
-      completionId: 
+      completionId:
       text: Completed
       number: 0
       value: 0
@@ -895,9 +721,9 @@ MonoBehaviour:
       audio: {fileID: 0}
       sequence: {fileID: 0}
     - kind: 2
-      target: 
-      completionId: 
-      text: 
+      target:
+      completionId:
+      text:
       number: 108000
       value: 0
       circuit: {fileID: 0}
@@ -908,14 +734,16 @@ MonoBehaviour:
     title:
     objective:
     guidance:
-    supervisorMessage: 
-    protagonistDialogue: 
+    supervisorMessage:
+    protagonistDialogue:
     nextStepId: alley.voice
     conditions:
     - kind: 1
       target: alley.voice.zone
-      value: 
+      value:
       checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -929,14 +757,16 @@ MonoBehaviour:
     title:
     objective:
     guidance:
-    supervisorMessage: 
-    protagonistDialogue: 
+    supervisorMessage:
+    protagonistDialogue:
     nextStepId: home
     conditions:
     - kind: 17
       target: alley.voice.done
-      value: 
+      value:
       checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -948,7 +778,7 @@ MonoBehaviour:
     - kind: 14
       target: alley.voice
       completionId: alley.voice.done
-      text: 
+      text:
       number: 0.35
       value: 0
       circuit: {fileID: 0}
@@ -959,14 +789,16 @@ MonoBehaviour:
     title:
     objective:
     guidance:
-    supervisorMessage: 
-    protagonistDialogue: 
+    supervisorMessage:
+    protagonistDialogue:
     nextStepId: fade
     conditions:
     - kind: 1
       target: alley.exit
-      value: 
+      value:
       checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -979,15 +811,17 @@ MonoBehaviour:
   - id: fade
     title:
     objective:
-    guidance: 
-    supervisorMessage: 
-    protagonistDialogue: 
-    nextStepId: 
+    guidance:
+    supervisorMessage:
+    protagonistDialogue:
+    nextStepId:
     conditions:
     - kind: 0
       target: night.fade.done
-      value: 
+      value:
       checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -997,9 +831,9 @@ MonoBehaviour:
     freshSignals: 0
     enter:
     - kind: 25
-      target: 
+      target:
       completionId: night.fade.done
-      text: 
+      text:
       number: 1.6
       value: 1
       circuit: {fileID: 0}

@@ -27,7 +27,7 @@ public sealed class NarrativeBinding : MonoBehaviour
         {
             case NarrativeActionKind.DoorLock:if(door!=null)door.SetLocked(value);break;
             case NarrativeActionKind.DoorOpen:if(door!=null){door.open=value;}break;
-            case NarrativeActionKind.Elevator:if(elevator!=null)elevator.RequestFloor(Mathf.RoundToInt(number));break;
+            case NarrativeActionKind.Elevator:if(elevator!=null)elevator.RequestStoryFloor(Mathf.RoundToInt(number));break;
             case NarrativeActionKind.CctvChannel:if(monitor!=null){int channel=Mathf.RoundToInt(number);if(channel<0&&monitor.system!=null)for(int i=0;i<monitor.system.channels.Length;i++)if(monitor.system.channels[i].location=="1F Lift Landing")channel=i;monitor.Select(Mathf.Max(0,channel));}break;
             case NarrativeActionKind.MoveActor:if(actor!=null)actor.Begin();break;
             case NarrativeActionKind.SetActive:if(target!=null)target.SetActive(value);break;
@@ -44,6 +44,6 @@ public sealed class NarrativeBinding : MonoBehaviour
             case NarrativeActionKind.CloseFloorDoors:foreach(var door in Object.FindObjectsByType<StairAccessDoor>(FindObjectsSortMode.None))if(Mathf.Abs(door.transform.position.y-number)<.3f)door.open=false;foreach(var gate in Object.FindObjectsByType<RoomGateLatch>(FindObjectsSortMode.None))if(Mathf.Abs(gate.transform.position.y-number)<.3f)gate.open=false;break;
         }
     }
-    System.Collections.IEnumerator AudioDone(float seconds,string completion){yield return new WaitForSecondsRealtime(seconds);if(StoryDirector.Active!=null)StoryDirector.Active.Publish(StoryEventKind.AudioCompleted,completion);}
+    System.Collections.IEnumerator AudioDone(float seconds,string completion){yield return new WaitForSeconds(seconds);if(StoryDirector.Active!=null)StoryDirector.Active.Publish(StoryEventKind.AudioCompleted,completion);}
     void Update(){if(animator!=null&&!string.IsNullOrEmpty(animationState)){var state=animator.GetCurrentAnimatorStateInfo(0);if(state.IsName(animationState)&&state.normalizedTime>=1&&!animator.IsInTransition(0)){animationState=null;if(StoryDirector.Active!=null)StoryDirector.Active.Publish(StoryEventKind.AnimationCompleted,completionSignal);}}}
 }

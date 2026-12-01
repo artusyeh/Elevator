@@ -1,0 +1,40 @@
+{
+  "materials": [
+    {
+      "name": "Innerscene Telephone 1",
+      "albedo": "Telephone Surface 1.png",
+      "roughness": 0.4000000059604645,
+      "metallic": 0.0
+    },
+    {
+      "name": "Innerscene Telephone 2",
+      "albedo": "Telephone Surface 2.png",
+      "roughness": 0.44999998807907104,
+      "metallic": 0.0
+    },
+    {
+      "name": "Innerscene Telephone 3",
+      "albedo": "Telephone Surface 3.png",
+      "roughness": 0.4000000059604645,
+      "metallic": 0.0
+    },
+    {
+      "name": "Innerscene Telephone 4",
+      "albedo": "Telephone Surface 4.png",
+      "roughness": 0.30000001192092896,
+      "metallic": 0.0
+    },
+    {
+      "name": "Innerscene Telephone 5",
+      "albedo": "Telephone Surface 5.png",
+      "roughness": 0.4000000059604645,
+      "metallic": 0.0
+    },
+    {
+      "name": "Innerscene Telephone 6",
+      "albedo": "Telephone Surface 6.png",
+      "roughness": 0.5,
+      "metallic": 0.0
+    }
+  ]
+}

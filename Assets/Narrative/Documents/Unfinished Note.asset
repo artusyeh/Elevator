@@ -14,8 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   documentId: unfinished-note
   title: An unfinished note
-  body: "Check the fifth-floor complaints against the call log.\n\nAsk the resident
-    in 201 what she meant about the voice. She started to tell me something, then\u2014"
+  body: "Check 5F complaints against the call log.\n\nAsk Mrs. Sato in 201 about
+    the voice. She started telling me, then\u2014"
+  previewPart:
   previewEuler: {x: 12, y: -15, z: -7}
   previewFraming: 1.1
   previewSheetBack: 1
+  previewBackMaterial: {fileID: 0}

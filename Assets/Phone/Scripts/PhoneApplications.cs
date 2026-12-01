@@ -3,6 +3,9 @@ using UnityEngine;
 using UnityEngine.UI;
 public sealed class PhoneApplications : MonoBehaviour
 {
+    public static string FormatDate(DateTime date) =>
+        date.ToString("dddd, d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+
     public enum Page { Home,WhatsApp,Management,Conversation,Tasks,Shift,Directory,Maintenance,Regulations,Records,Dialer }
     [Serializable]public struct ScreenPage {public Page page;public GameObject root;}
     public ScreenPage[] pages;
@@ -65,7 +68,7 @@ public sealed class PhoneApplications : MonoBehaviour
     {
         var manager=GetComponent<PhoneManagement>();if(manager!=null)manager.Refresh();
     }
-    void UpdateStatus(){var now=StoryDirector.Active!=null&&StoryDirector.Active.state!=null?StoryDirector.Active.Clock:DateTime.Now;if(timeLabel!=null)timeLabel.text=now.ToString("HH:mm");if(largeTime!=null)largeTime.text=now.ToString("HH:mm");if(dateLabel!=null)dateLabel.text=now.ToString("dddd, d MMMM",System.Globalization.CultureInfo.InvariantCulture);string level=battery.Percentage+"%";if(batteryLabel!=null)batteryLabel.text=level;if(glanceBattery!=null)glanceBattery.text=level+"\nBATTERY";if(batteryIcons!=null)foreach(var icon in batteryIcons)if(icon!=null&&icon.symbol==PhoneIcon.Symbol.Battery){icon.SetBattery(battery.Charge/100);icon.color=battery.Charge<=10?new Color(.83f,.43f,.35f):battery.Charge<=20?new Color(.8f,.67f,.4f):new Color(.91f,.94f,.95f);}}
+    void UpdateStatus(){var now=StoryDirector.CurrentClock;if(timeLabel!=null)timeLabel.text=now.ToString("HH:mm");if(largeTime!=null)largeTime.text=now.ToString("HH:mm");if(dateLabel!=null)dateLabel.text=FormatDate(now);string level=battery.Percentage+"%";if(batteryLabel!=null)batteryLabel.text=level;if(glanceBattery!=null)glanceBattery.text=level+"\nBATTERY";if(batteryIcons!=null)foreach(var icon in batteryIcons)if(icon!=null&&icon.symbol==PhoneIcon.Symbol.Battery){icon.SetBattery(battery.Charge/100);icon.color=battery.Charge<=10?new Color(.83f,.43f,.35f):battery.Charge<=20?new Color(.8f,.67f,.4f):new Color(.91f,.94f,.95f);}}
     void Update(){if(Time.unscaledTime<nextStatus)return;nextStatus=Time.unscaledTime+1;UpdateStatus();shownBattery=battery.Percentage;}
     void LateUpdate(){if(glance!=null){var show=GetComponent<PhonePresentation>();glance.SetActive(show.FlashlightActive&&!show.Raised&&show.Amount<.1f);}}
 }

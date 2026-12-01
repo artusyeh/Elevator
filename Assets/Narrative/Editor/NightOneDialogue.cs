@@ -28,42 +28,44 @@ public static partial class ApartmentBuilder
             library.entries = new[]{
                 Entry("opening",Narrative, true,false,
                     Line("Two months behind on rent.",2.3f,.5f),
-                    Line("Then this guy calls. Overnight security. Starts tonight.",3.3f,.4f),
+                    Line("Then I get a call about a night shift. Twenty-four thousand yen.",3.3f,.4f),
                     Line("He didn't even ask for an interview.",2.6f,.7f),
-                    Line("Whatever. I need the money.",2.4f,.3f)),
+                    Line("I said yes before he could change his mind.",2.4f,.3f)),
                 Entry("alley.arrive",Context,Line("This should be the right street.",2.3f)),
-                Entry("apartment.approach",Context,Line("Oh God... This is the place?",2.6f)),
-                Entry("office.enter",Context,Line("Okay. At least there's a chair.",2.5f)),
-                Entry("guard.jacket",Context,Line("Wait, is this his jacket?",2.1f,.55f),
-                    Line("Why wouldn't he take it with him?",2.5f)),
-                Entry("guard.log",Context,Line("He didn't finish the report.",2.1f,.45f),Line("Maybe he thought he'd be right back.",2.8f)),
-                Entry("guard.note",Context,Line("He wrote down 201. What was he going to ask her?",3.2f)),
-                Entry("rules.read",Context,Line("What the hell are these rules?",2.2f,.5f),Line("Is this some kind of joke?",2.3f)),
-                Entry("cctv.fault",Reaction,Line("Seriously? First night and it's already broken.",3.4f)),
-                Entry("cctv.fixed",Context,Line("There we go. Just a bad feed.",2.4f)),
-                Entry("reminder.keys",Reminder,false,false,Line("Right. Stairwell key before I go upstairs.",3.0f)),
-                Entry("reminder.rules",Reminder,false,false,Line("I still need to finish reading the rules.",2.8f)),
+                Entry("apartment.approach",Context,Line("Oh. This is it?",2.6f)),
+                Entry("office.enter",Context,Line("Well. At least I get to sit down.",2.5f)),
+                Entry("guard.jacket",Context,Line("Is this the last guard's jacket?",2.1f,.55f),
+                    Line("I'd come back for a jacket like this.",2.5f)),
+                Entry("guard.log",Context,Line("He stopped halfway through.",2.1f,.45f),Line("Maybe he thought he'd be right back.",2.8f)),
+                Entry("guard.note",Context,Line("What did she hear up there?",3.2f)),
+                Entry("rules.read",Context,Line("Keep the exits clear. Fine.",2.2f,.5f),Line("Who goes down to B1 at night anyway?",2.3f)),
+                Entry("cctv.fault",Reaction,Line("Shit. That must be the one.",3.2f),
+                    Line("CCTV Cameras, off and back on. Utility room.",2.8f)),
+                Entry("cctv.fixed",Context,Line("Okay. Picture's back.",2.4f)),
+                Entry("reminder.keys",Reminder,false,false,Line("I can take the stairs if I grab that key.",3.0f)),
+                Entry("reminder.rules",Reminder,false,false,Line("I didn't get to the end of the rules.",2.8f)),
                 Entry("reminder.report",Reminder,false,false,Line("Report first. Then I can go home.",2.7f)),
-                Entry("key.stairs",Context,Line("Stairwell. Got it.",1.9f)),
-                Entry("stairs.locked",Context,Line("They lock the stairs? Isn't that a fire hazard?",3.1f)),
-                Entry("inspect.door.203",Context,Line("Locked. Good.",1.8f)),
-                Entry("inspect.light.2",Context,Line("These are working, at least.",2.2f)),
-                Entry("inspect.light.4",Context,Line("Yeah, that's the light they meant.",2.4f)),
-                Entry("light.fault",Context,Line("Is it supposed to make that noise?",2.7f)),
-                Entry("late.exit",Reminder,Line("I can't leave before I send the report.",2.8f)),
+                Entry("key.stairs",Context,Line("This one's for the stairs.",1.9f)),
+                Entry("stairs.locked",Context,Line("Who locks a stairwell?",3.1f)),
+                Entry("inspect.door.203",Context,Line("Huh... Seems fine to me.",2.1f,.35f),
+                    Line("Maybe the latch just didn't catch.",2.5f)),
+                Entry("inspect.light.2",Context,Line("Figures. Now they're both working.",3.1f)),
+                Entry("inspect.light.4",Context,Line("Yep. That one's going in the report.",2.4f)),
+                Entry("light.fault",Context,Line("God, that buzz.",2.7f)),
+                Entry("late.exit",Reminder,Line("I still owe them a report.",2.8f)),
                 Entry("phone.quiet",Context,Line("Nothing.",1.5f)),
                 Entry("slam.reaction",Reaction,Line("Oh shit!",1.3f,.35f),
-                    Line("What was that?",1.7f,.6f),Line("Hello? Is someone there?",2.2f,1.7f),
-                    Line("...Okay. I'm going back downstairs.",3.0f)),
+                    Line("Was that a door?",1.7f,.6f),Line("Is someone there?",2.2f,1.7f),
+                    Line("Okay. I'm going back downstairs.",3.0f)),
                 Entry("call.greeting",Narrative,true,false,Line("Hello? Security office.",2.2f,0,"Aki")),
                 Entry("call.question",Narrative,true,false,Line("Hello?",1.45f,.95f,"Aki"),
                     Line("Can you hear me?",1.9f,0,"Aki")),
-                Entry("call.after",Narrative,true,false,Line("What the fuck? Who does that at this hour?",3.25f)),
-                Entry("elevator.empty",Reaction,Line("Huh? Someone's still up?",2.1f,.6f),
-                    Line("Wait... Nobody's inside?",2.4f,.75f),Line("Probably just another thing that needs fixing.",3.2f)),
+                Entry("call.after",Narrative,true,false,Line("What the fuck was that?",3.25f)),
+                Entry("elevator.empty",Reaction,Line("Someone coming down?",2.1f,.6f),
+                    Line("...There's nobody in there.",2.4f)),
                 Entry("shift.done",Context,Line("Finally... I need some sleep.",2.55f)),
-                Entry("alley.home",Context,Line("Six more nights. I can do this.",2.8f)),
-                Entry("alley.po",Reaction,Line("...What the hell was that?",2.8f))
+                Entry("alley.home",Context,Line("Six more. Just six.",2.8f)),
+                Entry("alley.po",Reaction,Line("...Hello?",2.8f))
             };
             library.routes = new[]{
                 Route(StoryEventKind.AreaEntered,"Alley","alley.arrive","arrival"),
@@ -73,20 +75,27 @@ public static partial class ApartmentBuilder
                 Route(StoryEventKind.Interaction,"inspect.guard-logbook","guard.log"),
                 Route(StoryEventKind.Interaction,"inspect.unfinished-note","guard.note"),
                 Route(StoryEventKind.Signal,"rules.read","rules.read","rules"),
-                Route(StoryEventKind.CircuitChanged,"CCTV Cameras","cctv.fixed","camera.on","on"),
-                Route(StoryEventKind.ItemCollected,"Stairwell","key.stairs","keys"),
-                Route(StoryEventKind.IncorrectInteraction,"","stairs.locked","keys","Stairwell"),
-                Route(StoryEventKind.IncorrectInteraction,"","stairs.locked","patrol2","Stairwell"),
-                Route(StoryEventKind.Signal,"light.fault.approached","light.fault","patrol4"),
                 Route(StoryEventKind.IncorrectInteraction,"shift.exit","late.exit"),
                 Route(StoryEventKind.IncorrectInteraction,"desk.telephone","phone.quiet",value:"quiet"),
-                Route(StoryEventKind.AudioCompleted,"door.slam.done","slam.reaction","slam"),
                 Route(StoryEventKind.Signal,"report.submitted","shift.done","report"),
                 Route(StoryEventKind.AreaEntered,"Alley","alley.home","leave"),
                 Route(StoryEventKind.AudioCompleted,"alley.voice.done","alley.po","alley.voice")
             };
             EditorUtility.SetDirty(library);
         }
+        var keyRouteIds=new[]{"key.stairs","stairs.locked","light.fault"};
+        library.routes=library.routes.Where(route=>!keyRouteIds.Contains(route.dialogueId)&&
+            route.dialogueId!="cctv.fixed"&&route.dialogueId!="slam.reaction").Concat(new[]{
+                Route(StoryEventKind.ItemCollected,"Stairwell","key.stairs"),
+                Route(StoryEventKind.IncorrectInteraction,"","stairs.locked",value:"Stairwell"),
+                Route(StoryEventKind.Signal,"light.fault.approached","light.fault","work")
+            }).ToArray();
+        foreach(var id in new[]{"cctv.fault","slam.reaction"})
+        {
+            var entry=library.Find(id);
+            if(entry!=null)entry.mandatory=true;
+        }
+        EditorUtility.SetDirty(library);
         night.dialogue=library;
         call.cues = new[]{
             WaitForDialogue("call.greeting"),

@@ -30,6 +30,7 @@ public sealed class SceneEntrance : MonoBehaviour, IInteractionTarget
     }
     public void Travel()
     {
+        if(GameTransitions.Busy||GameShell.Paused)return;
         if(StoryDirector.Active!=null&&!StoryDirector.Active.CanTravel(destination))return;
         if(StoryDirector.Active!=null)StoryDirector.Active.SaveCheckpoint();
         usedFrame=Time.frameCount;
@@ -45,6 +46,6 @@ public sealed class SceneEntrance : MonoBehaviour, IInteractionTarget
             player.transform.SetPositionAndRotation(position,Quaternion.Euler(rotation));controller.enabled=true;
             if(preservePose){player.eyes.transform.localRotation=eyeRotation;player.SyncLookPitch();}
         }
-        SceneManager.LoadScene(destination);
+        GameTransitions.Load(destination,LoadingStyle.Indicator);
     }
 }

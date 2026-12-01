@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using UnityEngine;
 
 public enum NarrativeActionKind { Message,Subtitle,SetTime,TaskStatus,MaintenanceStatus,Record,SetFlag,SetCircuit,LightingMood,DoorLock,DoorOpen,Elevator,CctvChannel,MoveActor,Sound,SetActive,LightIntensity,Weather,InvokeBinding,Sequence,Battery,AdvanceTime,Animation,RestrictPlayer,Scene,Fade,PhoneCall,CameraFault,LightFault,RingTelephone,SeatLock,ElevatorDoors,CloseFloorDoors,ManagementNotice,Dialogue }
@@ -40,10 +41,16 @@ public enum NarrativeActionKind { Message,Subtitle,SetTime,TaskStatus,Maintenanc
 [CreateAssetMenu(menuName="Narrative/Night Definition")]
 public sealed class NightDefinition : ScriptableObject
 {
+    public const string WorkCompleteSignal="work.complete";
+    public static readonly DateTime CampaignStart = new DateTime(2017, 11, 13);
     [Range(1,7)]public int nightNumber=1;
     public string title="The New Hire";
     public string protagonist="Aki Mori";
-    public string date="2026-11-01";
+    [Tooltip("Optional start date (yyyy-MM-dd). Blank dates use consecutive campaign nights.")]
+    public string date;
+    public DateTime CalendarDate => string.IsNullOrWhiteSpace(date)
+        ? CampaignStart.AddDays(nightNumber - 1)
+        : DateTime.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
     public float startSeconds=21*3600+50*60;
     [Range(0,100)]public float startingBattery=100;
     [TextArea]public string[] openingLines;
@@ -53,6 +60,9 @@ public sealed class NightDefinition : ScriptableObject
     public PhoneStoryMessage[] approachMessages=new PhoneStoryMessage[0];
     public PhoneManagementData management;
     public DialogueLibrary dialogue;
+    public DailyEnvironmentProfile environment;
+    public string workBeatId;
+    public WorkEncounter[] workEncounters=Array.Empty<WorkEncounter>();
     [Header("Building Services dashboard")]
     public string shiftLabel="Overnight security";
     public string staffPortalName="Aoba Property Management";

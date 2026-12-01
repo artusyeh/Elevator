@@ -12,7 +12,7 @@ public static class ApartmentShowcase
         if (fullNight == null) throw new InvalidOperationException("Night 1 is missing.");
         var preview = UnityEngine.Object.Instantiate(fullNight);
         preview.hideFlags = HideFlags.DontSave;
-        int first = Array.FindIndex(preview.beats, beat => beat.id == "begin");
+        int first = Array.FindIndex(preview.beats, beat => beat.scene == "Apartment");
         int last = Array.FindIndex(preview.beats, beat => beat.id == "leave");
         if (first < 0 || last <= first) throw new InvalidOperationException("Night 1 apartment beats are missing.");
         var selected = preview.beats.Skip(first).Take(last - first + 1).ToList();

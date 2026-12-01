@@ -21,7 +21,7 @@ public sealed class InteractionScanner : MonoBehaviour
     public IInteractionTarget FocusedTarget { get; private set; }
     bool GameplayInputAvailable=>isActiveAndEnabled&&eyes!=null&&eyes.isActiveAndEnabled&&eyes==Camera.main&&
         (walker==null||walker.isActiveAndEnabled)&&Time.timeScale>0&&
-        !menuOpen&&!cutscenePlaying&&!documentOpen&&!phoneOpen&&
+        !menuOpen&&!cutscenePlaying&&!documentOpen&&!phoneOpen&&!GameTransitions.Busy&&
         (StoryDirector.DialogueRestrictions & DialogueControls.Interaction)==0;
     public bool UiVisible=>GameplayInputAvailable&&Cursor.lockState==CursorLockMode.Locked;
     readonly RaycastHit[] buffer=new RaycastHit[32];
@@ -43,6 +43,7 @@ public sealed class InteractionScanner : MonoBehaviour
         for(int i=0;i<count;i++)
         {
             var hit=hits[i];if(hit.collider==null||hit.collider.transform.IsChildOf(transform))continue;
+            if(walker!=null&&walker.seated&&hit.collider.GetComponentInParent<ChairSeat>()?.IsOccupied==true)continue;
             if(hit.distance<distance){distance=hit.distance;closest=hit;}
         }
         if(closest.collider==null)return null;
