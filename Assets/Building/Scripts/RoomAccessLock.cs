@@ -11,11 +11,14 @@ public sealed class RoomAccessLock : MonoBehaviour,IInteractionTarget
     public Transform foldingGate;
     public RoomGateLatch gate;
     float gateAmount;
-    public string InteractionPrompt=>gate!=null&&!gate.open&&(entrance==null||!entrance.open)?"Open Gate First":locked?(BuildingKeys.Has(requiredKeyId)?"Unlock Door ":"Locked Door ")+roomNumber:entrance!=null?entrance.InteractionPrompt+" Door":"Unlocked "+roomNumber;
+    string ResidentDialogue=>"resident.knock."+roomNumber;
+    bool CanKnock=>locked&&(entrance==null||!entrance.open)&&StoryDirector.Active?.CanStartDialogue(ResidentDialogue)==true;
+    public string InteractionPrompt=>CanKnock?"Knock":gate!=null&&!gate.open&&(entrance==null||!entrance.open)?"Open Gate First":locked?(BuildingKeys.Has(requiredKeyId)?"Unlock Door ":"Locked Door ")+roomNumber:entrance!=null?entrance.InteractionPrompt+" Door":"Unlocked "+roomNumber;
     public float InteractionRange=>2.2f;
     public bool CanInteract(InteractionScanner source)=>isActiveAndEnabled&&(locked||entrance!=null);
     public void Interact(InteractionScanner source)
     {
+        if(CanKnock&&StoryDirector.Active.PlayConversation(ResidentDialogue,transform))return;
         if(gate!=null&&!gate.open&&(entrance==null||!entrance.open)){StoryDirector.DoorInteraction(this,null,"gate",roomNumber);return;}
         if(locked){if(!BuildingKeys.Has(requiredKeyId)){StoryDirector.DoorInteraction(this,null,"key",roomNumber);return;}locked=false;if(entrance!=null)entrance.SetLocked(false);}
         if(entrance!=null)entrance.Interact(source);

@@ -24,6 +24,8 @@ public sealed class ChairSeat : MonoBehaviour,IInteractionTarget
         if(occupant!=null){Stand();return;}
         var player=source!=null?source.GetComponent<AlleyStudy.AlleyWalker>():null;if(player==null||player.seated||eyePosition==null)return;
         occupant=player;body=player.GetComponent<CharacterController>();bodyWasEnabled=body.enabled;fallbackStand=player.transform.position;previousEyePosition=player.eyes.transform.localPosition;
+        var floor=standPosition!=null?standPosition.position:fallbackStand;
+        player.GetComponent<AlleyStudy.AkiPlayerVisual>()?.SetSeatFloor(floor);
         body.enabled=false;player.seated=true;player.transform.position=eyePosition.position-Vector3.up*previousEyePosition.y;player.transform.rotation=Quaternion.Euler(0,eyePosition.eulerAngles.y,0);player.eyes.transform.localRotation=Quaternion.identity;player.SyncLookPitch();sitFrame=Time.frameCount;OccupancyChanged?.Invoke(this,true);
     }
     public void Stand()

@@ -13,42 +13,32 @@ MonoBehaviour:
   m_Name: Night Regulations
   m_EditorClassIdentifier: 
   documentId: night-regulations
+  title: Night-shift regulations
+  body: '1. All outside visitors must be registered before entering the residential
+    floors.
+
+
+    2. Return all borrowed keys before leaving the building.
+
+
+    3.
+    If the office telephone rings and nobody responds, hang up immediately. Do not
+    call the number back.
+
+
+    4. If the elevator suddenly stops between floors,
+    face the mirror. Do not turn around, even if you feel someone standing behind
+    you.
+
+
+    5. If the elevator arrives without being called and nobody exits,
+    allow the doors to close before approaching it.
+
+
+    6. If you find personal
+    belongings left by the previous guard, leave them where they are.'
+  previewPart: 
   previewEuler: {x: 74, y: -8, z: -7}
   previewFraming: 1.12
-  title: Night-shift regulations
-  body: 'Keep common areas clear
-
-
-    Do not leave deliveries or personal items
-    in escape routes. Keep stair doors and access panels unobstructed.
-
-
-    Respect
-    quiet hours
-
-
-    Avoid unnecessary noise between 22:00 and 07:00. Record repeated
-    complaints in the shift log.
-
-
-    Handle keys responsibly
-
-
-    Building keys
-    remain on the security office board when not in use. Return keys after maintenance
-    work.
-
-
-    Electrical and mechanical access
-
-
-    Only authorized staff may
-    enter B1 service rooms. Isolate equipment before carrying out repairs.
-
-
-    Report
-    safety concerns
-
-
-    Record faults, leaks and damaged fixtures. Use emergency
-    services when there is immediate danger.'
+  previewSheetBack: 0
+  previewBackMaterial: {fileID: 0}

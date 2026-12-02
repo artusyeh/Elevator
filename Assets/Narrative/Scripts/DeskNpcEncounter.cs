@@ -45,7 +45,12 @@ public sealed class DeskNpcEncounter : MonoBehaviour
     float attentionTime, nextSpawnCheck, phaseTime;
     bool liftJourneyActive;
 
-    void OnEnable(){desk.BeginConversation=Talk;}
+    void OnEnable()
+    {
+        desk.BeginConversation=Talk;
+        foreach(var scenario in scenarios)
+            if(scenario?.home!=null)scenario.home.RoomNumber=scenario.visit?.destination;
+    }
     void OnDisable(){desk.BeginConversation=null;if(elevator!=null&&Actor!=null)elevator.Cancel(Actor);}
 
     public bool Queue(string id)
@@ -245,7 +250,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
     void PlayRideDialogue()
     {
         var entry=active.rideConversation;
-        if(entry!=null)Story.PlayOfficeDialogue(entry,null);
+        if(entry!=null)Story.PlayOfficeDialogue(entry,null,Actor.transform);
     }
 
     void RestoreLiftTrip(bool returning)
@@ -332,7 +337,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
     {
         attentionTime+=Time.deltaTime;
         float first=.57f;
-        int expected=active.knocks;
+        int expected=active.visit.kind==OfficeVisitorKind.Resident&&active.knocks>0?3:active.knocks;
         if(KnocksPlayed<expected&&attentionTime>=first+KnocksPlayed*.22f)
         {
             glassSound.PlayOneShot(glassSound.clip);

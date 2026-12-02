@@ -1,0 +1,15 @@
+Night II third-party art and audio
+
+Vinish - CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+- Tuxedo Cat model and animations: https://vinish.dev/free-3d-models/cats
+- Grandmother With Glasses model and animations: https://vinish.dev/free-3d-models/older-people
+- Woman in Puffer Jacket model and animations: https://vinish.dev/free-3d-models/casual-people
+- School Backpack: https://vinish.dev/free-3d-models/bags-and-backpacks
+Changes: converted from GLB to FBX, set Unity URP materials, scaled scene instances,
+attached and positioned the backpack, and adjusted Yuri's beanie color.
+
+Zabuhailo - Cat hissing - CC0 1.0
+https://commons.wikimedia.org/wiki/File:Cat_hissing_-_Zabuhailo.wav
+
+BigSoundBank - Meow cat 5 - CC0 1.0
+https://bigsoundbank.com/meow-cat-5-s1893.html

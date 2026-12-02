@@ -130,7 +130,7 @@ GameObject:
   - component: {fileID: 1836933973}
   - component: {fileID: 1836933972}
   m_Layer: 0
-  m_Name: Real-time Menu Environment
+  m_Name: Menu Environment
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

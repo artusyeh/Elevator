@@ -39,7 +39,7 @@ namespace Elevator.Editor
                 if (message != null && message.StartsWith(InfoPrefix, StringComparison.Ordinal))
                 {
                     string body = message.Substring(InfoPrefix.Length);
-                    if (body == "Session connected" || StartupSummary.IsMatch(body))
+                    if (IsStartupNotice(body))
                         return;
                 }
             }
@@ -48,6 +48,13 @@ namespace Elevator.Editor
         }
 
         public void LogException(Exception exception, Object context) => downstream.LogException(exception, context);
+
+        private static bool IsStartupNotice(string body) =>
+            body == "Session connected" ||
+            body == "Starting local HTTP server… (first run may take a minute while dependencies install)" ||
+            body.StartsWith("Server ready on ", StringComparison.Ordinal) ||
+            body.StartsWith("Cleaned stale build artifacts from: ", StringComparison.Ordinal) ||
+            StartupSummary.IsMatch(body);
 
         private void RestoreHandler()
         {

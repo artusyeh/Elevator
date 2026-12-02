@@ -1,0 +1,12 @@
+Man in Hoodie model and animations by Vinish. CC BY 4.0.
+https://vinish.dev/free-3d-models/casual-people
+https://creativecommons.org/licenses/by/4.0/
+Converted GLB to FBX and imported as a skinned Unity character.
+
+Crying newborn baby by the_yura. CC0 1.0.
+https://commons.wikimedia.org/wiki/File:Crying_newborn_baby.ogg
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Original downloads verified with SHA-256:
+Passenger GLB 74931B00F1E4B8D2CA254F80BC031059C39EB6F69015C3B87859D10616576833
+Infant OGG F32DDAD349ED2A94621ED5DAE8863A97F94F8F55CC75E9F18C58DE0BFBC1D036

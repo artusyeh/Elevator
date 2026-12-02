@@ -12,6 +12,8 @@ public sealed class PhoneManagementData : ScriptableObject
         public string reportReference;
         public string reportSource;
         public bool requiredForCloseout;
+        public bool checksInAnyOrder;
+        public string revealSignal;
         public string[] prerequisiteTasks=Array.Empty<string>();
         public string[] requiredItems=Array.Empty<string>();
         public WorkRequirement[] requirements=Array.Empty<WorkRequirement>();

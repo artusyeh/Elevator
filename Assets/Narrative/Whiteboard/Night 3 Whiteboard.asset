@@ -1,0 +1,120 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d803eb8440827d84c836472f80adecf4, type: 3}
+  m_Name: Night 3 Whiteboard
+  m_EditorClassIdentifier: 
+  entries:
+  - text: 15 NOV   /   NIGHT HANDOVER
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 22
+      width: 1100
+      height: 64
+    letteringSize: 49
+    tilt: 0
+    ink: 1
+    paper: 0
+    crossedOut: 0
+  - text: 1. Room 502 is vacant. Do not accept deliveries on behalf of its residents.
+      If you hear conversation or movement inside, do not investigate.
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 105
+      width: 1100
+      height: 91
+    letteringSize: 30
+    tilt: -0.19
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 2. If you see a tall woman in white on CCTV, immediately switch to another
+      channel. Do not zoom in or return to that feed until the abnormal activity
+      has ended.
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 199
+      width: 1100
+      height: 91
+    letteringSize: 30
+    tilt: 0.22
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 3. If an arriving elevator produces banging sounds from inside, do not
+      enter, even if someone is asking for help.
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 293
+      width: 1100
+      height: 91
+    letteringSize: 30
+    tilt: -0.19
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 4. There are no cameras inside the security office. If a monitor displays
+      the room you are currently in, switch off that feed.
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 387
+      width: 1100
+      height: 91
+    letteringSize: 30
+    tilt: 0.22
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 5. There are no infants living in this building. If you hear one crying,
+      leave the area immediately.
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 481
+      width: 1100
+      height: 91
+    letteringSize: 30
+    tilt: -0.19
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 6. If you find your own name in the visitor register, do not fill in a
+      departure time.
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 575
+      width: 1100
+      height: 91
+    letteringSize: 30
+    tilt: 0.22
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 7. If a maintenance request has already been marked as completed before
+      you perform it, report the discrepancy. Do not enter the room until you receive
+      confirmation.
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 669
+      width: 1100
+      height: 91
+    letteringSize: 30
+    tilt: -0.19
+    ink: 0
+    paper: 0
+    crossedOut: 0

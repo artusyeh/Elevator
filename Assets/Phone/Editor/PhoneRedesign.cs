@@ -39,6 +39,77 @@ public static partial class ApartmentBuilder
         var text=Copy("Editable Text",bg.transform,"",size-new Vector2(40,22),Vector2.zero,32,false,null,multiline?TextAnchor.UpperLeft:TextAnchor.MiddleLeft);text.supportRichText=false;
         var placeholder=Copy("Placeholder",bg.transform,hint,size-new Vector2(40,22),Vector2.zero,32,false,phoneTheme.muted,multiline?TextAnchor.UpperLeft:TextAnchor.MiddleLeft);field.textComponent=text;field.placeholder=placeholder;return field;
     }
+
+    static void RaisePhoneSystemLayers(Transform screen)
+    {
+        foreach (string name in new[] { "Flashlight Glance Screen", "System Chrome", "System Dialog" })
+            screen.Find(name)?.SetAsLastSibling();
+    }
+
+    static void StylePhoneStatus(PhoneApplications apps, Transform chrome, Transform glance)
+    {
+        const float statusY = 729;
+        var white = new Color(.91f, .94f, .95f);
+        apps.timeLabel.rectTransform.sizeDelta = new Vector2(128, 60);
+        apps.timeLabel.rectTransform.anchoredPosition = new Vector2(-298, statusY);
+        apps.timeLabel.fontSize = 35;
+        apps.timeLabel.fontStyle = FontStyle.Normal;
+        apps.timeLabel.color = white;
+
+        var signal = (RectTransform)chrome.Find("Signal");
+        signal.sizeDelta = new Vector2(40, 38);
+        signal.anchoredPosition = new Vector2(25, statusY);
+        signal.GetComponent<PhoneIcon>().color = white;
+        var carrier = chrome.Find("Mobile Network")?.GetComponent<Text>();
+        if (carrier == null)
+            carrier = Copy("Mobile Network", chrome, "docomo 4G", new Vector2(172, 60),
+                new Vector2(139, statusY), 35, false, white);
+        carrier.font = apps.timeLabel.font;
+        var wifi = chrome.Find("Wi-Fi");
+        if (wifi != null) UnityEngine.Object.DestroyImmediate(wifi.gameObject);
+
+        var percent = apps.batteryLabel;
+        percent.rectTransform.sizeDelta = new Vector2(86, 60);
+        percent.rectTransform.anchoredPosition = new Vector2(257, statusY);
+        percent.alignment = TextAnchor.MiddleRight;
+        percent.fontSize = 35;
+        percent.fontStyle = FontStyle.Normal;
+        percent.color = white;
+        var battery = chrome.Find("Battery Icon").GetComponent<PhoneIcon>();
+        battery.rectTransform.sizeDelta = new Vector2(60, 60);
+        battery.rectTransform.anchoredPosition = new Vector2(334, statusY);
+        battery.symbol = PhoneIcon.Symbol.StatusBattery;
+        battery.color = white;
+        battery.SetAllDirty();
+
+        // The glance screen is presented on the same physical screen and shares its status bar.
+        foreach (Transform child in glance.Cast<Transform>().ToArray())
+            UnityEngine.Object.DestroyImmediate(child.gameObject);
+        PhoneImage("Glance Background", glance, new Vector2(800, 1600), Vector2.zero, new Color(.026f, .035f, .042f));
+        Shape("Flashlight Active", glance, new Vector2(166, 166), new Vector2(0, 414),
+            new Color(.15f, .24f, .25f), PhoneIcon.Symbol.RoundedRect, .5f);
+        Shape("Flashlight", glance, new Vector2(100, 100), new Vector2(0, 414), white, PhoneIcon.Symbol.Flashlight);
+        var caption = Copy("Flashlight State", glance, "Flashlight on", new Vector2(510, 62),
+            new Vector2(0, 283), 46, false, white, TextAnchor.MiddleCenter);
+        caption.font = apps.timeLabel.font;
+    }
+
+    public static void RefreshPhoneStatusUi()
+    {
+        phoneTheme = AssetDatabase.LoadAssetAtPath<PhoneUiTheme>("Assets/Phone/Modern UI Theme.asset");
+        var root = PrefabUtility.LoadPrefabContents(PhonePath);
+        try
+        {
+            var apps = root.GetComponent<PhoneApplications>();
+            var screen = root.GetComponent<PhonePresentation>().screen.transform;
+            StylePhoneStatus(apps, screen.Find("System Chrome"), apps.glance.transform);
+            RaisePhoneSystemLayers(screen);
+            if (PrefabUtility.SaveAsPrefabAsset(root, PhonePath) == null)
+                throw new InvalidOperationException("Could not save the phone UI prefab.");
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+    }
+
     public static string RedesignPhoneUi()
     {
         const string themePath="Assets/Phone/Modern UI Theme.asset",contentPath="Assets/Phone/Prototype Content.asset";
@@ -52,7 +123,7 @@ public static partial class ApartmentBuilder
                 new PhoneContent.Contact{name="Resident · 503",preview="Thank you for your help.",time="Yesterday",incoming="Thank you for your help earlier.",outgoing="You're welcome. Have a good evening."}};
             content.tasks=new[]{"Review the shift log","Check shared corridor lights","Inspect the entrance gate","Record equipment condition"};
             content.maintenance=new[]{"Common-area lighting|Routine inspection|Open","Water pump service|Scheduled check|Pending","Entrance intercom|Sound quality check|Reviewed"};
-            content.regulations=new[]{"Keep common areas clear","Do not leave deliveries or personal items in escape routes. Keep stair doors and access panels unobstructed.","Respect quiet hours","Avoid unnecessary noise between 22:00 and 07:00. Record repeated complaints in the shift log.","Handle keys responsibly","Building keys remain on the security office board when not in use. Return keys after maintenance work.","Electrical and mechanical access","Only authorized staff may enter B1 service rooms. Isolate equipment before carrying out repairs.","Report safety concerns","Record faults, leaks and damaged fixtures. Use emergency services when there is immediate danger."};
+            content.regulations=FinalizedNightOneRegulations();
             AssetDatabase.CreateAsset(content,contentPath);
         }
         var root=PrefabUtility.LoadPrefabContents(PhonePath);
@@ -101,13 +172,16 @@ public static partial class ApartmentBuilder
             var dial=Nav("Call Number",dialer,new Vector2(140,110),new Vector2(0,-510),PhoneNavigationButton.Action.Call,PhoneApplications.Page.Home,new Color(.08f,.45f,.28f));Shape("Call",dial.transform,new Vector2(62,62),Vector2.zero,phoneTheme.text,PhoneIcon.Symbol.Phone);var erase=Nav("Delete Digit",dialer,new Vector2(140,100),new Vector2(210,-510),PhoneNavigationButton.Action.ClearDial);Shape("Backspace",erase.transform,new Vector2(48,48),Vector2.zero,phoneTheme.muted,PhoneIcon.Symbol.Backspace);
             // Shared chrome remains above app pages. Nothing is a static screenshot.
             var chrome=PhoneRect("System Chrome",screen,new Vector2(800,1600),Vector2.zero);apps.timeLabel=Copy("Status Time",chrome,"23:14",new Vector2(190,60),new Vector2(-265,729),30,true);
-            Shape("Signal",chrome,new Vector2(43,37),new Vector2(165,729),phoneTheme.text,PhoneIcon.Symbol.Signal);Shape("Wi-Fi",chrome,new Vector2(42,39),new Vector2(224,729),phoneTheme.text,PhoneIcon.Symbol.Wifi);apps.batteryLabel=Copy("Battery Percentage",chrome,"100%",new Vector2(90,50),new Vector2(288,729),26,true,null,TextAnchor.MiddleCenter);Shape("Battery Icon",chrome,new Vector2(46,37),new Vector2(355,729),phoneTheme.text,PhoneIcon.Symbol.Battery);
+            Shape("Signal",chrome,new Vector2(43,37),new Vector2(165,729),phoneTheme.text,PhoneIcon.Symbol.Signal);apps.batteryLabel=Copy("Battery Percentage",chrome,"100%",new Vector2(90,50),new Vector2(288,729),26,true,null,TextAnchor.MiddleCenter);Shape("Battery Icon",chrome,new Vector2(46,37),new Vector2(355,729),phoneTheme.text,PhoneIcon.Symbol.StatusBattery);
             var homeAction=Nav("Home Indicator",chrome,new Vector2(310,100),new Vector2(0,-727),PhoneNavigationButton.Action.Navigate);Shape("Home Bar",homeAction.transform,new Vector2(235,9),Vector2.zero,new Color(.8f,.85f,.86f),PhoneIcon.Symbol.RoundedRect,.5f);apps.homeButton=homeAction.GetComponent<Button>();
-            var glance=PhoneRect("Flashlight Glance Screen",screen,new Vector2(800,1600),Vector2.zero);apps.glance=glance.gameObject;PhoneImage("Glance Background",glance,new Vector2(800,1600),Vector2.zero,new Color(.016f,.035f,.045f));
-            Shape("Flashlight",glance,new Vector2(100,100),new Vector2(-235,625),phoneTheme.accent,PhoneIcon.Symbol.Flashlight);apps.glanceBattery=Copy("Glance Battery",glance,"100%\nBATTERY",new Vector2(420,155),new Vector2(55,625),53,true,null,TextAnchor.MiddleCenter);Shape("Battery Outline",glance,new Vector2(68,50),new Vector2(300,690),phoneTheme.text,PhoneIcon.Symbol.Battery);glance.gameObject.SetActive(false);
+            var glance=PhoneRect("Flashlight Glance Screen",screen,new Vector2(800,1600),Vector2.zero);apps.glance=glance.gameObject;
+            StylePhoneStatus(apps,chrome,glance);glance.gameObject.SetActive(false);
             var modal=PhoneRect("System Dialog",screen,new Vector2(800,1600),Vector2.zero);apps.modal=modal.gameObject;var shade=PhoneImage("Scrim",modal,new Vector2(800,1600),Vector2.zero,new Color(0,0,0,.78f));shade.raycastTarget=true;Shape("Dialog Card",modal,new Vector2(680,400),Vector2.zero,phoneTheme.surface);apps.modalText=Copy("Dialog Text",modal,"",new Vector2(590,230),new Vector2(0,40),34,false,null,TextAnchor.MiddleCenter);var dismiss=Nav("Dismiss Dialog",modal,new Vector2(590,80),new Vector2(0,-135),PhoneNavigationButton.Action.Back);Copy("Dismiss Text",dismiss.transform,"OK",new Vector2(550,70),Vector2.zero,34,true,phoneTheme.accent,TextAnchor.MiddleCenter);modal.gameObject.SetActive(false);
+            RaisePhoneSystemLayers(screen);
             foreach(var scroll in root.GetComponentsInChildren<ScrollRect>(true))
                 foreach(RectTransform item in scroll.content){var at=item.anchoredPosition;item.anchorMin=item.anchorMax=new Vector2(.5f,1);item.anchoredPosition=at;}
+            AddPhoneCameraPages(root,apps,screen,pages);
+            RaisePhoneSystemLayers(screen);
             apps.pages=pages.ToArray();foreach(var entry in pages)entry.root.SetActive(entry.page==PhoneApplications.Page.Home);
             show.flashlightPosition=new Vector3(.16f,-.145f,.24f);show.screen.alpha=0;show.screen.blocksRaycasts=false;show.screen.interactable=false;
             PrefabUtility.SaveAsPrefabAsset(root,PhonePath);AssetDatabase.SaveAssets();return "Phone UI saved with four management sections, conversations, dock shortcuts and battery glance.";

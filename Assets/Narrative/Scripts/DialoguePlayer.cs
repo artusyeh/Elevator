@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 public sealed class DialoguePlayer : MonoBehaviour
@@ -10,6 +12,8 @@ public sealed class DialoguePlayer : MonoBehaviour
         public DialogueEntry entry;
         public Action finished;
         public float expires;
+        public Transform speaker;
+        public bool trackSpeaker;
     }
 
     readonly List<Request> pending = new List<Request>();
@@ -18,9 +22,17 @@ public sealed class DialoguePlayer : MonoBehaviour
     float remaining, playbackTime;
     bool inPause, suspended, voiceWasPlaying;
     Text subtitle;
+    Text responses;
     AudioSource voice;
+    DialogueLine[] lines;
+    DialogueResponse[] visibleResponses;
+    bool responseOpened, waitingForResponse, inEnding;
+    string lastLine;
+    int responseInputFrame=-1;
 
     public string CurrentId => current?.entry.id;
+    public bool HasChoices => waitingForResponse;
+    internal bool ConsumesNumberKeys => waitingForResponse||responseInputFrame==Time.frameCount;
     public DialogueControls Restrictions => current?.entry.restrict ?? DialogueControls.None;
     public bool HasMandatory => current?.entry.mandatory==true || pending.Exists(request=>request.entry.mandatory);
     public bool Has(string id) => !string.IsNullOrEmpty(id) &&
@@ -48,21 +60,43 @@ public sealed class DialoguePlayer : MonoBehaviour
         var outline = subtitle.GetComponent<Outline>() ?? subtitle.gameObject.AddComponent<Outline>();
         outline.effectColor = new Color(0, 0, 0, .86f);
         outline.effectDistance = new Vector2(1.3f, -1.3f);
+
+        var prompt = new GameObject("Dialogue responses",typeof(RectTransform),typeof(Text),typeof(Outline));
+        responses=prompt.GetComponent<Text>();
+        var position=responses.rectTransform;
+        position.SetParent(rect.parent,false);
+        position.anchorMin=new Vector2(.29f,.08f);
+        position.anchorMax=new Vector2(.77f,.08f);
+        position.pivot=new Vector2(.5f,0);
+        position.sizeDelta=new Vector2(0,156);
+        position.anchoredPosition=Vector2.zero;
+        responses.font=subtitle.font;
+        responses.color=subtitle.color;
+        responses.alignment=TextAnchor.LowerLeft;
+        responses.lineSpacing=1.16f;
+        responses.supportRichText=false;
+        responses.raycastTarget=false;
+        var promptOutline=prompt.GetComponent<Outline>();
+        promptOutline.effectColor=outline.effectColor;
+        promptOutline.effectDistance=outline.effectDistance;
+        responses.enabled=false;
     }
 
-    public bool Enqueue(DialogueEntry entry, Action finished)
+    public bool Enqueue(DialogueEntry entry, Action finished, Transform speaker=null)
     {
         if (entry == null || string.IsNullOrWhiteSpace(entry.id) || entry.lines == null ||
             !Array.Exists(entry.lines, line => line != null && !string.IsNullOrWhiteSpace(line.text)))
             return false;
         // Two sources may ask for the same line. One playback satisfies both callbacks.
-        var duplicate = CurrentId == entry.id ? current : pending.Find(request => request.entry.id == entry.id);
+        var duplicate = CurrentId == entry.id && current.speaker==speaker ? current :
+            pending.Find(request => request.entry.id == entry.id && request.speaker==speaker);
         if (duplicate != null)
         {
             duplicate.finished += finished;
             return true;
         }
-        pending.Add(new Request { entry = entry, finished = finished, expires = playbackTime + 6 });
+        pending.Add(new Request { entry = entry, finished = finished, expires = playbackTime + 6,
+            speaker=speaker,trackSpeaker=speaker!=null });
         return true;
     }
 
@@ -84,6 +118,7 @@ public sealed class DialoguePlayer : MonoBehaviour
         if (suspended == value) return;
         suspended = value;
         if (subtitle != null) subtitle.enabled = !value;
+        if (responses != null) responses.enabled = !value && waitingForResponse;
         if (voice == null) return;
         if (value)
         {
@@ -96,7 +131,15 @@ public sealed class DialoguePlayer : MonoBehaviour
     void StopCurrent()
     {
         current = null;
-        if (subtitle != null) subtitle.text = "";
+        if (subtitle != null)
+        {
+            subtitle.text = "";
+            subtitle.rectTransform.anchoredPosition=Vector2.zero;
+        }
+        if(responses!=null){responses.enabled=false;responses.text="";}
+        visibleResponses=null;
+        waitingForResponse=false;
+        lastLine=null;
         if (voice != null) voice.Stop();
         voiceWasPlaying = false;
     }
@@ -105,10 +148,18 @@ public sealed class DialoguePlayer : MonoBehaviour
     {
         if(subtitle==null)return;
         subtitle.fontSize=Mathf.RoundToInt(32*GameOptions.Current.subtitleSize);
+        responses.fontSize=Mathf.RoundToInt(29*GameOptions.Current.subtitleSize);
         subtitle.enabled=!suspended&&(GameOptions.Current.subtitles||CurrentId=="opening");
         if(suspended)return;
-        playbackTime += Time.unscaledDeltaTime;
-        pending.RemoveAll(request => !request.entry.mandatory && request.expires < playbackTime);
+        float dt=Mathf.Min(Time.unscaledDeltaTime,.10f);
+        playbackTime += dt;
+        pending.RemoveAll(request => (!request.entry.mandatory && request.expires < playbackTime) || OutOfRange(request));
+        if(current!=null&&OutOfRange(current))
+        {
+            string id=CurrentId;
+            StopCurrent();
+            StoryDirector.Active?.Publish(StoryEventKind.DialogueLeft,id);
+        }
         int next = -1;
         for (int i = 0; i < pending.Count; i++)
             if (next < 0 || pending[i].entry.priority > pending[next].entry.priority) next = i;
@@ -118,14 +169,25 @@ public sealed class DialoguePlayer : MonoBehaviour
             StopCurrent();
             current = pending[next];
             pending.RemoveAt(next);
-            lineIndex = -1;
-            NextLine();
+            var begun=current;
+            StoryDirector.Active?.Publish(StoryEventKind.DialogueStarted,begun.entry.id);
+            if(current==begun)
+            {
+                responseOpened=false;
+                inEnding=false;
+                StartLines(begun.entry.lines);
+            }
             return;
         }
         if (current == null) return;
-        remaining -= Time.unscaledDeltaTime;
+        if(waitingForResponse)
+        {
+            ReadResponses(dt);
+            return;
+        }
+        remaining -= dt;
         if (remaining > 0) return;
-        var line = current.entry.lines[lineIndex];
+        var line = lines[lineIndex];
         if (!inPause && line.pauseAfter > 0)
         {
             subtitle.text = "";
@@ -135,15 +197,32 @@ public sealed class DialoguePlayer : MonoBehaviour
         else NextLine();
     }
 
+    static bool OutOfRange(Request request)
+    {
+        if(!request.trackSpeaker)return false;
+        if(request.speaker==null||!request.speaker.gameObject.activeInHierarchy)return true;
+        var player=InteractionScanner.Active;
+        float range=request.entry.leaveDistance;
+        return range>0 && player!=null &&
+            (player.transform.position-request.speaker.position).sqrMagnitude>range*range;
+    }
+
+    void StartLines(DialogueLine[] sequence)
+    {
+        lines=sequence??Array.Empty<DialogueLine>();
+        lineIndex=-1;
+        NextLine();
+    }
+
     void NextLine()
     {
-        var lines = current.entry.lines;
         while (++lineIndex < lines.Length)
         {
             var line = lines[lineIndex];
             if (line == null || string.IsNullOrWhiteSpace(line.text)) continue;
             inPause = false;
             subtitle.text = string.IsNullOrWhiteSpace(line.speaker) ? line.text : line.speaker + ": " + line.text;
+            lastLine=subtitle.text;
             remaining = line.seconds > 0 ? line.seconds : Mathf.Clamp(1 + line.text.Length / 19f, 1.6f, 8);
             if (line.voice != null)
             {
@@ -152,8 +231,84 @@ public sealed class DialoguePlayer : MonoBehaviour
             }
             return;
         }
-        var finished = current.finished;
+        var prompt=current.entry.response;
+        if(!responseOpened && prompt?.choices!=null)
+        {
+            responseOpened=true;
+            var choices=new List<DialogueResponse>(3);
+            foreach(var choice in prompt.choices)
+                if(choice!=null&&!string.IsNullOrWhiteSpace(choice.id)&&!string.IsNullOrWhiteSpace(choice.label))
+                {
+                    choices.Add(choice);
+                    if(choices.Count==3)break;
+                }
+            if(choices.Count>0)
+            {
+                visibleResponses=choices.ToArray();
+                waitingForResponse=true;
+                remaining=prompt.seconds;
+                subtitle.text=lastLine;
+                subtitle.rectTransform.anchoredPosition=Vector2.up*(42*choices.Count+8);
+                var display=new string[choices.Count];
+                for(int i=0;i<choices.Count;i++)display[i]=(i+1)+"   "+choices[i].label;
+                responses.text=string.Join("\n",display);
+                responses.enabled=true;
+                return;
+            }
+        }
+        if(responseOpened&&!inEnding&&prompt?.ending?.Length>0)
+        {
+            inEnding=true;
+            StartLines(prompt.ending);
+            return;
+        }
+        var finished=current.finished;
         StopCurrent();
         finished?.Invoke();
+    }
+
+    void ReadResponses(float dt)
+    {
+        var keyboard=Keyboard.current;
+        var selected=EventSystem.current?.currentSelectedGameObject;
+        bool editing=selected!=null&&(selected.GetComponent<InputField>()!=null||
+            selected.GetComponent<TMPro.TMP_InputField>()!=null);
+        if(keyboard!=null&&!editing)
+        {
+            for(int i=0;i<visibleResponses.Length;i++)
+                if(keyboard[Key.Digit1+i].wasPressedThisFrame||keyboard[Key.Numpad1+i].wasPressedThisFrame)
+                {
+                    responseInputFrame=Time.frameCount;
+                    ResolveResponse(visibleResponses[i]);
+                    return;
+                }
+        }
+        if(current.entry.response.seconds>0&&(remaining-=dt)<=0)ResolveResponse(null);
+    }
+
+    internal void ResolvePhysicalResponse(string response)
+    {
+        if(!waitingForResponse)return;
+        ResolveResponse(new DialogueResponse{id=response});
+    }
+
+    void ResolveResponse(DialogueResponse response)
+    {
+        var request=current;
+        waitingForResponse=false;
+        responses.enabled=false;
+        responses.text="";
+        subtitle.rectTransform.anchoredPosition=Vector2.zero;
+        subtitle.text="";
+        var story=StoryDirector.Active;
+        if(response==null)story?.Publish(StoryEventKind.DialogueSilence,request.entry.id);
+        else
+        {
+            story?.Publish(StoryEventKind.DialogueResponse,request.entry.id,response.id);
+            if(response.continues&&current==request)
+                story?.Publish(StoryEventKind.DialogueContinued,request.entry.id,response.id);
+        }
+        // A fatal response clears the queue synchronously.
+        if(current==request)StartLines(response==null ? request.entry.response.onSilence : response.lines);
     }
 }

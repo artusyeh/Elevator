@@ -26,7 +26,12 @@ public sealed class InteractionReticle : MonoBehaviour
         bool focused=scanner.FocusedTarget!=null;
         string next=focused?scanner.FocusedTarget.InteractionPrompt:"";
         // Drop stale wording immediately when targets change; fade the new prompt in.
-        if(next!=previousPrompt){promptAlpha=0;previousPrompt=next;prompt.text=string.IsNullOrEmpty(next)?"":"[E] "+next;}
+        if(next!=previousPrompt)
+        {
+            promptAlpha=0;
+            previousPrompt=next;
+            prompt.text=string.IsNullOrEmpty(next)?"":"[E] "+next;
+        }
         float blend=1-Mathf.Exp(-Mathf.Max(0,unscaledDeltaTime)*4/transitionSeconds);
         state=Mathf.Lerp(state,focused?1:0,blend);
         promptAlpha=Mathf.Lerp(promptAlpha,focused&&!string.IsNullOrEmpty(next)?interactionOpacity:0,blend);

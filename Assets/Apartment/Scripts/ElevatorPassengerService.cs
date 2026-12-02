@@ -17,6 +17,7 @@ public sealed class ElevatorPassengerService : MonoBehaviour
         public Vector3 lastPosition;
         public Action boarded, moving;
         public Action<int> finished;
+        public Func<bool> readyToDepart;
     }
 
     public Vector3[] standingPositions={new Vector3(.45f,.04f,1.27f),new Vector3(-.44f,.04f,.88f)};
@@ -25,6 +26,7 @@ public sealed class ElevatorPassengerService : MonoBehaviour
     readonly List<Trip> trips=new List<Trip>();
     ElevatorController lift;
     void Awake()=>lift=GetComponent<ElevatorController>();
+    internal bool HasTrips=>trips.Count>0;
     public int AboardCount
     {
         get
@@ -37,11 +39,12 @@ public sealed class ElevatorPassengerService : MonoBehaviour
     public Vector3 HallPoint(int floor,float lane=0,float distance=1.34f)=>
         lift.Landing(floor).TransformPoint(new Vector3(lane,.04f,-distance));
 
-    public bool Travel(NarrativeActor actor,int from,int to,bool escorted,Action boarded,Action moving,Action<int> finished)
+    public bool Travel(NarrativeActor actor,int from,int to,bool escorted,Action boarded,Action moving,Action<int> finished,
+        Func<bool> readyToDepart=null)
     {
         if(actor==null||from==to||lift.Landing(from)==null||lift.Landing(to)==null||
             trips.Exists(t=>t.actor==actor))return false;
-        trips.Add(new Trip{actor=actor,from=from,to=to,escorted=escorted,boarded=boarded,moving=moving,finished=finished});
+        trips.Add(new Trip{actor=actor,from=from,to=to,escorted=escorted,boarded=boarded,moving=moving,finished=finished,readyToDepart=readyToDepart});
         return true;
     }
 
@@ -246,7 +249,7 @@ public sealed class ElevatorPassengerService : MonoBehaviour
                 HallPoint(trip.exit,lane,.46f),HallPoint(trip.exit,lane)},tolerance:.073f);
             return;
         }
-        if(available&&(!trip.escorted||trip.elapsed>=escortGraceSeconds))
+        if(available&&(trip.readyToDepart?.Invoke()??true)&&(!trip.escorted||trip.elapsed>=escortGraceSeconds))
             lift.RequestPassengerFloor(trip.to);
     }
 }

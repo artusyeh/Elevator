@@ -15,12 +15,15 @@ public sealed class GameShell : MonoBehaviour
     public static GameShell Active {get;private set;}
     public static bool Paused=>Active!=null&&Active.paused;
     public static bool ConsumedEscape=>Active!=null&&Active.escapeFrame==Time.frameCount;
-    enum Page { Home, Settings, Controls, Credits, Confirm }
+    enum Page { Home, Settings, Controls, Credits, Confirm, Death }
     PresentationTheme theme;
     Canvas canvas;
     RectTransform panel;
     Page page;
     bool title,paused;
+    int deathNight;
+    Action retryDeath;
+    Material deathBrush;
     int escapeFrame=-1, tab;
     float saveAt=-1, timeBeforePause;
     bool audioWasPaused, priorMenu, priorCursor;
@@ -51,13 +54,16 @@ public sealed class GameShell : MonoBehaviour
         SceneManager.sceneLoaded+=SceneChanged;
         SceneChanged(SceneManager.GetActiveScene(),LoadSceneMode.Single);
     }
-    void OnDestroy(){SceneManager.sceneLoaded-=SceneChanged;if(Active==this)Active=null;}
+    void OnDestroy(){SceneManager.sceneLoaded-=SceneChanged;if(deathBrush!=null)Destroy(deathBrush);if(Active==this)Active=null;}
     void Start()=>GameOptions.Apply();
     void OnApplicationQuit(){if(saveAt>=0)GameOptions.Save();}
     void SceneChanged(Scene scene,LoadSceneMode mode)
     {
         if(mode==LoadSceneMode.Additive)return;
         title=scene.name==TitleScene;
+        retryDeath=null;
+        if(deathBrush!=null){Destroy(deathBrush);deathBrush=null;}
+        if(page==Page.Death)page=Page.Home;
         if(paused)ReleasePause();
         if(title){Cursor.lockState=CursorLockMode.None;Cursor.visible=true;Show(Page.Home);}
         else canvas.gameObject.SetActive(false);
@@ -65,7 +71,7 @@ public sealed class GameShell : MonoBehaviour
     void Update()
     {
         if(saveAt>=0&&Time.unscaledTime>=saveAt){GameOptions.Save();saveAt=-1;}
-        if(GameTransitions.Busy)return;
+        if(GameTransitions.Busy||page==Page.Death||StoryDirector.Active?.FatalSequenceActive==true)return;
         var keys=Keyboard.current;
         if(keys==null||!keys.escapeKey.wasPressedThisFrame)return;
         var scanner=InteractionScanner.Active;
@@ -82,7 +88,7 @@ public sealed class GameShell : MonoBehaviour
     }
     public void OpenPause()
     {
-        if(title||paused||GameTransitions.Busy||StoryDirector.Active==null)return;
+        if(title||paused||GameTransitions.Busy||StoryDirector.Active==null||StoryDirector.Active.FatalSequenceActive)return;
         var scanner=InteractionScanner.Active;
         priorMenu=scanner!=null&&scanner.menuOpen;
         priorLock=Cursor.lockState;priorCursor=Cursor.visible;
@@ -130,8 +136,10 @@ public sealed class GameShell : MonoBehaviour
         panel=PresentationUI.Fill(next.ToString(),canvas.transform);
         bool home=page==Page.Home;
         var dim=PresentationUI.Ink(PresentationUI.Fill("Green-black falloff",panel),home?theme.shade:null,
-            home?new Color(1,1,1,title?.95f:.83f):new Color(.034f,.048f,.043f,.96f));
+            page==Page.Death?new Color(.034f,.020f,.019f,1):
+                home?new Color(1,1,1,title?.95f:.83f):new Color(.034f,.048f,.043f,.96f));
         if(home)Home();
+        else if(page==Page.Death)Death();
         else
         {
             string heading=page==Page.Confirm?"THE ELEVATOR":page.ToString().ToUpperInvariant();
@@ -154,6 +162,36 @@ public sealed class GameShell : MonoBehaviour
     System.Collections.IEnumerator Appear(CanvasGroup group)
     {
         while(group!=null&&group.alpha<1){group.alpha=Mathf.MoveTowards(group.alpha,1,Time.unscaledDeltaTime*8);yield return null;}
+    }
+    internal void ShowDeath(int night,Action retry)
+    {
+        deathNight=night;
+        retryDeath=retry;
+        Cursor.lockState=CursorLockMode.None;
+        Cursor.visible=true;
+        Show(Page.Death);
+    }
+    void Death()
+    {
+        var field=PresentationUI.Ink(PresentationUI.Fill("Dry ink field",panel),theme.shade,new Color(.71f,.55f,.51f,.28f));
+        field.raycastTarget=false;
+        Label("Current night","NIGHT "+GameTransitions.Roman(deathNight),.09f,.746f,.7f,31,theme.smallCaps,theme.muted);
+        Label("End of shift","YOUR SHIFT HAS ENDED.",.087f,.627f,.82f,79,theme.serif,theme.paper);
+        var brush=PresentationUI.Ink(Row("Ending brush",.092f,.54f,.52f,12),theme.brush,theme.ink);
+        deathBrush=PresentationUI.RevealMaterial(brush);
+        if(deathBrush!=null)StartCoroutine(RevealDeathBrush(deathBrush));
+        Button("Try Again","Try Again",.099f,.416f,.42f,()=>retryDeath?.Invoke(),retryDeath!=null,theme.paper,37);
+        Button("Return to Main Menu","Return to Main Menu",.099f,.336f,.53f,ReturnToTitle,true,theme.muted,37);
+    }
+    System.Collections.IEnumerator RevealDeathBrush(Material brush)
+    {
+        float time=0;
+        while(brush!=null&&time<.86f)
+        {
+            time+=Time.unscaledDeltaTime;
+            brush.SetFloat("_Sweep",Mathf.Clamp01(time/.86f));
+            yield return null;
+        }
     }
     void Home()
     {
@@ -199,13 +237,13 @@ public sealed class GameShell : MonoBehaviour
         canvas.gameObject.SetActive(false);
         StoryDirector.EnsureRuntime()?.StartNight(night);
     }
-    void ReturnToTitle()
+    internal void ReturnToTitle()
     {
         if(paused)Resume();
         var story=StoryDirector.Active;
         if(story!=null){story.DiscardTemporaryCheckpoint();Destroy(story.gameObject);}
         canvas.gameObject.SetActive(false);
-        GameTransitions.Load(TitleScene,LoadingStyle.Indicator);
+        GameTransitions.Load(TitleScene,page==Page.Death?LoadingStyle.Brush:LoadingStyle.Indicator);
     }
     void Leave(Action action)=>Confirm("Progress made during this night will be lost.",action);
     void Confirm(string question,Action action){confirmation=question;confirmed=action;Show(Page.Confirm);}
@@ -350,7 +388,8 @@ public sealed class GameShell : MonoBehaviour
         Label("Game","The Elevator",.11f,.686f,.7f,55,theme.serif,theme.paper);
         Label("Title font","Road Rage  /  The Road Rage Project Authors",.11f,.576f,.76f,37,theme.serif,theme.paper);
         Label("Menu fonts","IM Fell English  /  Igino Marini",.11f,.498f,.76f,37,theme.serif,theme.paper);
-        Label("Character art","Prototype visitor models  /  vinish.dev · CC BY 4.0",.11f,.420f,.76f,37,theme.serif,theme.paper);
+        Label("Character art","Visitor, resident and cat models  /  vinish.dev · CC BY 4.0",.11f,.420f,.76f,37,theme.serif,theme.paper);
+        Label("Cat recordings","Zabuhailo and BigSoundBank.com  /  CC0",.11f,.342f,.76f,37,theme.serif,theme.paper);
         Button("Back","Back",.11f,.16f,.25f,Back);
     }
     Text Label(string name,string value,float x,float y,float width,int size,Font font,Color color)

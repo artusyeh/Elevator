@@ -103,7 +103,7 @@ public static partial class ApartmentBuilder
         var system=UnityEngine.Object.FindFirstObjectByType<CctvSystem>();StoryBind(system.channels[3].gameObject,"camera.fault").cameraFault=system.channels[3];
         var lift=UnityEngine.Object.FindFirstObjectByType<ElevatorController>();StoryBind(lift.gameObject,"lift").elevator=lift;
         var feedRoot=G("Lift Landing CCTV",root);feedRoot.position=new Vector3(.8f,2.35f,9.2f);feedRoot.LookAt(new Vector3(3.12f,1.25f,10.8f));var camera=feedRoot.gameObject.AddComponent<Camera>();camera.enabled=false;camera.fieldOfView=75;camera.nearClipPlane=.05f;camera.farClipPlane=12;camera.cullingMask=~(1<<5);var channel=feedRoot.gameObject.AddComponent<CctvChannel>();channel.cameraSource=camera;channel.cameraNumber=system.channels.Length+1;channel.location="1F Lift Landing";channel.circuit=system.channels[1].circuit;channel.label=system.channels[1].label;system.channels=system.channels.Concat(new[]{channel}).ToArray();
-        var monitor=system.monitors[0];StoryBind(monitor.gameObject,"lift.monitor").monitor=monitor;var empty=AssetDatabase.LoadAssetAtPath<NarrativeSequence>(StoryResources+"Empty Elevator.asset");empty.cues[0].actions.First(a=>a.kind==NarrativeActionKind.CctvChannel).number=system.channels.Length-1;EditorUtility.SetDirty(empty);
+        var monitor=system.monitors[0];StoryBind(monitor.gameObject,"lift.monitor").monitor=monitor;
         var audio=lift.gameObject.AddComponent<ElevatorNarrativeAudio>();
         audio.elevator=lift;
         audio.motor=StorySound(lift.cabin,"Elevator Motor",StoryAudio("Elevator Motor"),true,.75f);

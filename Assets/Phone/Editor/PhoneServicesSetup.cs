@@ -41,7 +41,7 @@ public static partial class ApartmentBuilder
     public static string PolishManagementDashboard()
     {
         if(Application.isPlaying)throw new InvalidOperationException("Save phone layout changes in Edit Mode.");phoneTheme=AssetDatabase.LoadAssetAtPath<PhoneUiTheme>("Assets/Phone/Modern UI Theme.asset");var root=PrefabUtility.LoadPrefabContents(PhonePath);
-        try{var apps=root.GetComponent<PhoneApplications>();var pages=apps.pages.ToList();var screen=root.GetComponent<PhonePresentation>().screen.transform;InstallManagementDashboard(apps,screen,pages);apps.pages=pages.ToArray();foreach(string name in new[]{"System Chrome","Flashlight Glance Screen","System Dialog"})screen.Find(name).SetAsLastSibling();foreach(var page in pages)page.root.SetActive(page.page==PhoneApplications.Page.Home);PrefabUtility.SaveAsPrefabAsset(root,PhonePath);AssetDatabase.SaveAssets();return "Dashboard hierarchy, four distinct icons, shift status, story-controlled notice and portal footer updated; section pages preserved.";}finally{PrefabUtility.UnloadPrefabContents(root);}
+        try{var apps=root.GetComponent<PhoneApplications>();var pages=apps.pages.ToList();var screen=root.GetComponent<PhonePresentation>().screen.transform;InstallManagementDashboard(apps,screen,pages);apps.pages=pages.ToArray();RaisePhoneSystemLayers(screen);foreach(var page in pages)page.root.SetActive(page.page==PhoneApplications.Page.Home);PrefabUtility.SaveAsPrefabAsset(root,PhonePath);AssetDatabase.SaveAssets();return "Dashboard hierarchy, four distinct icons, shift status, story-controlled notice and portal footer updated; section pages preserved.";}finally{PrefabUtility.UnloadPrefabContents(root);}
     }
     public static string RestoreManagementDashboard()
     {
@@ -55,7 +55,7 @@ public static partial class ApartmentBuilder
             var bridge=root.GetComponent<PhoneNarrativeBridge>();if(bridge!=null)bridge.taskTemplate.time.gameObject.SetActive(false);
             foreach(var image in root.GetComponentsInChildren<Image>(true).Where(i=>i.name=="Row Divider"||i.name=="Divider")){var size=image.rectTransform.sizeDelta;size.y=image.name=="Row Divider"?4:3;image.rectTransform.sizeDelta=size;image.raycastTarget=false;}
             foreach(var button in root.GetComponentsInChildren<PhoneNavigationButton>(true).Where(b=>b.action==PhoneNavigationButton.Action.Conversation))button.GetComponent<Button>().transition=Selectable.Transition.None;
-            foreach(string name in new[]{"System Chrome","Flashlight Glance Screen","System Dialog"})screen.Find(name).SetAsLastSibling();foreach(var page in pages)page.root.SetActive(page.page==PhoneApplications.Page.Home);
+            RaisePhoneSystemLayers(screen);foreach(var page in pages)page.root.SetActive(page.page==PhoneApplications.Page.Home);
             PrefabUtility.SaveAsPrefabAsset(root,PhonePath);AssetDatabase.SaveAssets();return "Four existing-style dashboard tiles restored; section pages retained, bottom tabs removed, task times hidden and chat dividers stabilized.";
         }
         finally{PrefabUtility.UnloadPrefabContents(root);}
@@ -127,10 +127,11 @@ public static partial class ApartmentBuilder
         {
             var apps=root.GetComponent<PhoneApplications>();var pages=new List<PhoneApplications.ScreenPage>();
             foreach(var page in apps.pages){if(page.page==PhoneApplications.Page.Home||page.page==PhoneApplications.Page.WhatsApp||page.page==PhoneApplications.Page.Conversation||page.page==PhoneApplications.Page.Dialer)pages.Add(page);else if(page.root!=null)UnityEngine.Object.DestroyImmediate(page.root);}
-            var screen=apps.GetComponent<PhonePresentation>().screen.transform;InstallManagementUi(root,apps,screen,pages);apps.pages=pages.ToArray();
+            var screen=apps.GetComponent<PhonePresentation>().screen.transform;InstallManagementUi(root,apps,screen,pages);
+            AddPhoneCameraPages(root,apps,screen,pages);apps.pages=pages.ToArray();
             foreach(var page in pages)page.root.SetActive(page.page==PhoneApplications.Page.Home);
             // Keep system chrome, glance display and dialogs above the new app pages.
-            foreach(string name in new[]{"System Chrome","Flashlight Glance Screen","System Dialog"}){var child=screen.Find(name);if(child!=null)child.SetAsLastSibling();}
+            RaisePhoneSystemLayers(screen);
             InstallBatteryAlerts(root);PrefabUtility.SaveAsPrefabAsset(root,PhonePath);AssetDatabase.SaveAssets();
         }
         finally{PrefabUtility.UnloadPrefabContents(root);}

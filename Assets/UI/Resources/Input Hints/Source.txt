@@ -1,4 +1,4 @@
-Mouse_Left_Key_Dark.png, Esc_Key_Dark.png and Tab_Key_Dark.png are unmodified transparent PNGs
+Mouse_Left_Key_Dark.png, Esc_Key_Dark.png, Tab_Key_Dark.png and E_Key_Dark.png are unmodified transparent PNGs
 from Xelu's Free Controller & Keyboard Prompts.
 
 Artwork by Nicolae (Xelu) Berbece, updated by Paul Paun (2021).

@@ -13,21 +13,36 @@ public sealed class PhonePresentation : MonoBehaviour
     public Vector3 loweredRotation=new Vector3(4,-4,-8);
     public Vector3 modelScale=Vector3.one;
     [Min(.05f)]public float animationSeconds=.32f;
-    [Range(0,.003f)]public float idleMotion=.00045f;
     public bool Raised {get;set;}
     public bool FlashlightActive {get;set;}
     Renderer[] modelRenderers;
     Canvas canvas;
     Camera owner;
     PhoneBattery battery;
+    AlleyStudy.AkiPlayerVisual playerBody;
     readonly System.Collections.Generic.Dictionary<Camera,int> hiddenUiMasks=new System.Collections.Generic.Dictionary<Camera,int>();
     public float Amount {get;private set;}
-    void Awake(){modelRenderers=visual.GetComponentsInChildren<Renderer>(true);canvas=screen.GetComponent<Canvas>();owner=GetComponentInParent<Camera>();battery=GetComponent<PhoneBattery>();Amount=0;Apply(0);}
+    void Awake()
+    {
+        modelRenderers=visual.GetComponentsInChildren<Renderer>(true);
+        canvas=screen.GetComponent<Canvas>();
+        owner=GetComponentInParent<Camera>();
+        battery=GetComponent<PhoneBattery>();
+        playerBody=GetComponentInParent<AlleyStudy.AkiPlayerVisual>();
+        // The casing belongs to the world when Aki is holding it. The interactive screen stays on UI.
+        var casing=visual.Find("Replaceable Phone Model");
+        if(playerBody!=null&&casing!=null)
+            foreach(var renderer in casing.GetComponentsInChildren<MeshRenderer>(true))renderer.gameObject.layer=playerBody.gameObject.layer;
+        Amount=0;
+        Apply(0);
+    }
     void OnEnable(){RenderPipelineManager.beginCameraRendering+=BeginView;RenderPipelineManager.endCameraRendering+=EndView;}
     void OnDisable(){RenderPipelineManager.beginCameraRendering-=BeginView;RenderPipelineManager.endCameraRendering-=EndView;foreach(var entry in hiddenUiMasks)if(entry.Key!=null)entry.Key.cullingMask=entry.Value;hiddenUiMasks.Clear();}
     void BeginView(ScriptableRenderContext context,Camera camera)
     {
-        if(modelRenderers==null)return;foreach(var r in modelRenderers)if(r!=null)r.forceRenderingOff=camera!=owner;
+        if(modelRenderers==null)return;
+        bool showHeldModel=playerBody!=null&&HandsetVisible&&!PhoneCameraSubject.IsHandsetPass(camera);
+        foreach(var r in modelRenderers)if(r!=null)r.forceRenderingOff=camera!=owner&&(!showHeldModel||r.gameObject.layer==canvas.gameObject.layer);
         // Disabling the Canvas during camera rendering invalidates GraphicRaycaster depths.
         // Exclude screen UI from secondary views while keeping the interactive Canvas alive.
         if(camera!=owner&&canvas!=null&&!hiddenUiMasks.ContainsKey(camera)){hiddenUiMasks.Add(camera,camera.cullingMask);camera.cullingMask&=~(1<<canvas.gameObject.layer);}
@@ -38,13 +53,16 @@ public sealed class PhonePresentation : MonoBehaviour
     {
         Amount=Mathf.MoveTowards(Amount,Raised?1:0,Mathf.Max(0,dt)/animationSeconds);Apply(Amount);
     }
+    internal bool HandsetVisible=>!PhoneBattery.IsDocked&&(Raised||Amount>.001f||FlashlightActive);
+
     void Apply(float value)
     {
         float t=value*value*(3-2*value);
-        visual.localPosition=Vector3.Lerp(FlashlightActive?flashlightPosition:loweredPosition,raisedPosition,t)+new Vector3(Mathf.Sin(Time.unscaledTime*.73f),Mathf.Sin(Time.unscaledTime*1.13f),0)*idleMotion*t;
-        visual.localRotation=Quaternion.Slerp(Quaternion.Euler(loweredRotation),Quaternion.Euler(raisedRotation),t);
+        visual.SetLocalPositionAndRotation(
+            Vector3.Lerp(FlashlightActive?flashlightPosition:loweredPosition,raisedPosition,t),
+            Quaternion.Slerp(Quaternion.Euler(loweredRotation),Quaternion.Euler(raisedRotation),t));
         visual.localScale=modelScale;
-        if(modelRenderers!=null)foreach(var renderer in modelRenderers)if(renderer!=null)renderer.enabled=!PhoneBattery.IsDocked&&(Raised||value>.001f||FlashlightActive);
+        if(modelRenderers!=null)foreach(var renderer in modelRenderers)if(renderer!=null)renderer.enabled=HandsetVisible;
         if(screen!=null){screen.alpha=(FlashlightActive?1:t)*(battery!=null?battery.ScreenBrightness:1);screen.interactable=Raised&&value>.95f&&(battery==null||battery.CanUse);screen.blocksRaycasts=screen.interactable;}
     }
     void LateUpdate(){Tick(Time.unscaledDeltaTime);}

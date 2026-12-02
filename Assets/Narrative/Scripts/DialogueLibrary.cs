@@ -18,6 +18,26 @@ public sealed class DialogueLine
 }
 
 [Serializable]
+public sealed class DialogueResponse
+{
+    public string id;
+    public string label;
+    [Tooltip("Publish a continuation event after the player chooses to press the conversation further.")]
+    public bool continues;
+    public DialogueLine[] lines = Array.Empty<DialogueLine>();
+}
+
+[Serializable]
+public sealed class DialogueResponsePrompt
+{
+    [Tooltip("Time before silence is resolved. Zero lets the player wait or walk away.")]
+    [Min(0)] public float seconds;
+    public DialogueResponse[] choices = Array.Empty<DialogueResponse>();
+    public DialogueLine[] onSilence = Array.Empty<DialogueLine>();
+    public DialogueLine[] ending = Array.Empty<DialogueLine>();
+}
+
+[Serializable]
 public sealed class DialogueEntry
 {
     public string id;
@@ -29,6 +49,9 @@ public sealed class DialogueEntry
     public bool oneTime;
     public DialogueControls restrict;
     public DialogueLine[] lines = Array.Empty<DialogueLine>();
+    public DialogueResponsePrompt response;
+    [Tooltip("Optional distance from the speaker at which the conversation ends. Zero disables it.")]
+    [Min(0)] public float leaveDistance;
 }
 
 [Serializable]

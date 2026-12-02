@@ -1,0 +1,326 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7b77c3a8ce00bf40b613b127286bd67, type: 3}
+  m_Name: Night 3 Work
+  m_EditorClassIdentifier: 
+  assignments:
+  - id: n3.noise
+    time: 
+    title: Follow up the noise complaint
+    location: "4F \xB7 Room 404"
+    description: Speak with the family in 404 about the television complaint. Check
+      in again when the corridor is quiet.
+    status: 3
+    reportReference: 
+    reportSource: Day staff
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n3.404.first
+      interaction:
+        kind: 0
+        target: n3.404.first
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n3.404.done
+      interaction:
+        kind: 0
+        target: n3.404.done
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n3.yuri
+    time: 
+    title: Speak with Yuri
+    location: "5F \xB7 Room 503"
+    description: Yuri reported more noise from the direction of the vacant flat.
+      Speak with her; leave 502 alone.
+    status: 3
+    reportReference: 
+    reportSource: Resident follow-up
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n3.yuri.done
+      interaction:
+        kind: 0
+        target: n3.yuri.done
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n3.protection
+    time: 
+    title: Check in with Mrs. Sato
+    location: "2F \xB7 201 / 5F \xB7 503"
+    description: Speak with Mrs. Sato and check the protection she left at both doors.
+    status: 3
+    reportReference: 
+    reportSource: Mrs. Sato
+    requiredForCloseout: 1
+    checksInAnyOrder: 1
+    revealSignal: 
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n3.sato.done
+      interaction:
+        kind: 0
+        target: n3.sato.done
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n3.protection.201
+      interaction:
+        kind: 0
+        target: n3.protection.201
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n3.protection.503
+      interaction:
+        kind: 0
+        target: n3.protection.503
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n3.cctv
+    time: 
+    title: Inspect the CCTV faults
+    location: Security office
+    description: Cycle the security monitors while you check the reported signal
+      interruptions.
+    status: 3
+    reportReference: 
+    reportSource: Day staff
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n3.cctv.burst
+      interaction:
+        kind: 0
+        target: n3.cctv.burst
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n3.cctv.white.done
+      interaction:
+        kind: 0
+        target: n3.cctv.white.done
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n3.cctv.office.done
+      interaction:
+        kind: 0
+        target: n3.cctv.office.done
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n3.storage
+    time: 
+    title: Move the former guard's belongings
+    location: "Security office \u2192 6F \xB7 604"
+    description: Sort the jacket, mug and notebook. Take them up to the storage room
+      and leave them on the shelf.
+    status: 3
+    reportReference: 
+    reportSource: Supervisor
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n3.storage.packed
+      interaction:
+        kind: 0
+        target: n3.storage.packed
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n3.storage.done
+      interaction:
+        kind: 0
+        target: n3.storage.done
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n3.records
+    time: 
+    title: Review the register and maintenance records
+    location: Security office
+    description: Check the physical visitor register late in the shift. Report any
+      entry that has already been marked complete.
+    status: 3
+    reportReference: 
+    reportSource: Night handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: n3.register.open
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n3.register.seen
+      interaction:
+        kind: 0
+        target: n3.register.seen
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n3.records.reported
+      interaction:
+        kind: 0
+        target: n3.records.reported
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n3.patrol
+    time: 
+    title: Patrol the residential floors
+    location: "2F\u20136F \xB7 Corridors"
+    description: Walk the residential corridors and handle any outstanding visitors
+      at reception.
+    status: 3
+    reportReference: 
+    reportSource: Night rounds
+    requiredForCloseout: 1
+    checksInAnyOrder: 1
+    revealSignal: 
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n3.patrol.2
+      interaction:
+        kind: 0
+        target: n3.patrol.2
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n3.patrol.3
+      interaction:
+        kind: 0
+        target: n3.patrol.3
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n3.patrol.4
+      interaction:
+        kind: 0
+        target: n3.patrol.4
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n3.patrol.5
+      interaction:
+        kind: 0
+        target: n3.patrol.5
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n3.patrol.6
+      interaction:
+        kind: 0
+        target: n3.patrol.6
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n3.report
+    time: 
+    title: End-of-shift report
+    location: Security office
+    description: Return borrowed keys, record any departures and submit the shift
+      report.
+    status: 0
+    reportReference: 
+    reportSource: 
+    requiredForCloseout: 0
+    checksInAnyOrder: 0
+    revealSignal: n3.report.ready
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements: []
+    completionStatus: 2
+    onCompletion: []
+  requests:
+  - reference: N3-404
+    time: 18:40
+    location: "4F \xB7 Room 404"
+    title: Noise near 404
+    status: Reported
+    postedAtHandover: 1
+    description: A resident heard a television or voices down the hall. Ask the family
+      in 404 whether it was their set.
+  - reference: N3-502
+    time: 19:05
+    location: "5F \xB7 Room 502"
+    title: Noise beside 503
+    status: Reported
+    postedAtHandover: 1
+    description: Yuri called again. The occupancy list still shows that 502 is vacant.
+  - reference: N3-CCTV
+    time: 17:20
+    location: Security office
+    title: Intermittent camera feeds
+    status: Reported
+    postedAtHandover: 1
+    description: Several displays briefly lost signal during the day shift.
+  - reference: N3-ERR
+    time: 02:13
+    location: "5F \xB7 Room 502"
+    title: "Door latch check \xB7 already completed"
+    status: Completed
+    postedAtHandover: 0
+    description: Result entered under Aki's account before inspection. Report the
+      discrepancy to Management. Leave the room alone.
+  records: []

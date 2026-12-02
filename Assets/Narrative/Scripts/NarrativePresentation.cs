@@ -80,6 +80,10 @@ public sealed class NarrativePresentation : MonoBehaviour
     {
         Notifications().Enqueue(message);
     }
+    public void NotifyTransientPhone(string heading,string body,PhoneIcon.Symbol icon,bool vibration=false)
+    {
+        Notifications().EnqueueTransient(heading,body,icon,vibration);
+    }
     public void SetReceptionAlert(string text)
     {
         if(text!=null||incoming!=null)Notifications().SetReception(text);

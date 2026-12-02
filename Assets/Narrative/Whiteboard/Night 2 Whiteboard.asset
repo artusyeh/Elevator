@@ -1,0 +1,117 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d803eb8440827d84c836472f80adecf4, type: 3}
+  m_Name: Night 2 Whiteboard
+  m_EditorClassIdentifier: 
+  entries:
+  - text: 14 NOV   /   NIGHT HANDOVER
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 19
+      width: 1090
+      height: 58
+    letteringSize: 52
+    tilt: 0
+    ink: 1
+    paper: 0
+    crossedOut: 0
+  - text: "201 latch \xB7 2F lights \xB7 Washer in 305. See Maintenance for the calls."
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 83
+      width: 1100
+      height: 70
+    letteringSize: 35
+    tilt: 0
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 1. If you hear footsteps behind you during patrol, maintain your walking
+      pace. Do not turn around, even if the footsteps begin matching your own.
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 171
+      width: 1105
+      height: 92
+    letteringSize: 32
+    tilt: 0
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 2. When inspecting designated rooms, check that the protective salt and
+      paper charms are still in place. Replace them if necessary.
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 267
+      width: 1105
+      height: 92
+    letteringSize: 32
+    tilt: 0
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 3. Residents normally knock on the security office window three times.
+      If you hear four knocks, do not acknowledge them.
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 363
+      width: 1105
+      height: 92
+    letteringSize: 32
+    tilt: 0
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 4. If someone inside the elevator asks you for the time, do not check your
+      phone. Tell them you do not know.
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 459
+      width: 1105
+      height: 92
+    letteringSize: 32
+    tilt: 0
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 5. If a woman dressed in white passes the security office window, remain
+      inside. Do not stand up to see her face.
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 555
+      width: 1105
+      height: 92
+    letteringSize: 32
+    tilt: 0
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 6. If a washing machine continues operating after being disconnected, do
+      not open its lid.
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 651
+      width: 1105
+      height: 92
+    letteringSize: 32
+    tilt: 0
+    ink: 1
+    paper: 0
+    crossedOut: 0

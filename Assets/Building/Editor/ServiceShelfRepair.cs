@@ -19,7 +19,14 @@ public static partial class ApartmentBuilder
             {
                 var model=(GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(folder+name+".fbx"),root.transform);model.name=name;
                 foreach(var r in model.GetComponentsInChildren<Renderer>()){r.sharedMaterials=Enumerable.Repeat(material,r.sharedMaterials.Length).ToArray();r.lightmapIndex=-1;PrefabUtility.RecordPrefabInstancePropertyModifications(r);}
-                var bounds=BoundsOf(root.transform);var collider=root.AddComponent<BoxCollider>();collider.center=bounds.center;collider.size=bounds.size;PrefabUtility.SaveAsPrefabAsset(root,BuildingBase+"Prefabs/"+name+".prefab");
+                var bounds=BoundsOf(root.transform);var collider=root.AddComponent<BoxCollider>();collider.center=bounds.center;collider.size=bounds.size;
+                if(name=="Screwdriver")
+                {
+                    var pickup=root.AddComponent<KeyPickup>();
+                    pickup.keyId="Screwdriver";
+                    pickup.label="screwdriver";
+                }
+                PrefabUtility.SaveAsPrefabAsset(root,BuildingBase+"Prefabs/"+name+".prefab");
             }
             finally{UnityEngine.Object.DestroyImmediate(root);}
         }

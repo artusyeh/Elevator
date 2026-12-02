@@ -15,13 +15,21 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
     public Text[] contactNames,contactPreviews,contactTimes,unreadCounts;
     public Text dashboardNight,dashboardStatus,dashboardNoticeTitle,dashboardNoticeBody,dashboardFooter;
     PhoneApplications apps;
+    PhoneControls controls;
     PhoneManagement manager;
-    int taskCount=-1,requestCount=-1,recordCount=-1,messageCount=-1;
+    int taskCount=-1,requestCount=-1,recordCount=-1;
+    PhoneStoryMessage[] renderedMessages;
+    PhoneStoryMessage firstUnreadMessage;
+    PhoneManagementData lastTaskData;
+    int rulesChapter;
+    float baseRulesHeight;
+    readonly System.Collections.Generic.List<GameObject> nightRuleRows=new();
+    PhoneManagementData.Request transientRequest;
     string currentContact="Supervisor";
     float readingTime;
     bool refreshing;
     public bool StoryActive=>StoryDirector.Active!=null&&StoryDirector.Active.state!=null;
-    void Awake(){apps=GetComponent<PhoneApplications>();manager=GetComponent<PhoneManagement>();}
+    void Awake(){apps=GetComponent<PhoneApplications>();controls=GetComponent<PhoneControls>();manager=GetComponent<PhoneManagement>();}
     void OnEnable(){StoryDirector.Changed+=Refresh;}
     void OnDisable(){StoryDirector.Changed-=Refresh;}
     void Start(){Refresh();}
@@ -30,18 +38,65 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
     {
         if(!StoryActive||apps==null)return;
         RefreshManagement();var director=StoryDirector.Active;
+        RefreshRegulations(director.state.night);
         if(dashboardNight!=null)dashboardNight.text="Night "+director.state.night.ToString("00")+" · "+director.definition.shiftLabel;
         if(dashboardStatus!=null)dashboardStatus.text=director.ShiftStatus;
         if(dashboardNoticeTitle!=null)dashboardNoticeTitle.text=director.ManagementNoticeTitle;
         if(dashboardNoticeBody!=null)dashboardNoticeBody.text=director.ManagementNotice;
         if(dashboardFooter!=null)dashboardFooter.text=director.definition.staffPortalName+" · Staff portal";
+        if(controls!=null&&controls.IsOpen&&apps.CurrentPage==PhoneApplications.Page.Conversation)RenderMessages(director);
         for(int i=0;i<contactNames.Length;i++)
         {
             string contact=Contact(i);var messages=director.state.messages.Where(m=>m.contact==contact).ToArray();var last=messages.LastOrDefault();int unread=messages.Count(m=>!m.outgoing&&!m.read);
             contactNames[i].text=contact;contactPreviews[i].text=last==null?"No messages":last.body.Length>50?last.body.Substring(0,47)+"…":last.body;
             contactTimes[i].text=last==null?"":last.time.Substring(Math.Max(0,last.time.Length-5));unreadBadges[i].SetActive(unread>0);unreadCounts[i].text=unread.ToString();
         }
-        if(apps.CurrentPage==PhoneApplications.Page.Conversation)RenderMessages();
+    }
+    void RefreshRegulations(int night)
+    {
+        if(rulesChapter==night)return;
+        rulesChapter=night;
+        var page=Array.Find(apps.pages,p=>p.page==PhoneApplications.Page.Regulations);
+        var scroll=page.root!=null?page.root.GetComponentInChildren<ScrollRect>(true):null;
+        if(scroll==null||scroll.content==null)return;
+        var content=scroll.content;
+        if(baseRulesHeight<=0)baseRulesHeight=content.sizeDelta.y;
+        foreach(var old in nightRuleRows){old.SetActive(false);Destroy(old);}
+        nightRuleRows.Clear();
+        var children=content.Cast<RectTransform>().ToArray();
+        var lastTitle=children.Where(row=>row.name=="Rule Title").OrderBy(row=>row.anchoredPosition.y).FirstOrDefault();
+        var lastBody=children.Where(row=>row.name=="Rule Text").OrderBy(row=>row.anchoredPosition.y).FirstOrDefault();
+        var lastDivider=children.Where(row=>row.name=="Divider").OrderBy(row=>row.anchoredPosition.y).FirstOrDefault();
+        if(lastTitle==null||lastBody==null)return;
+        int offset=0;
+        string[][] titles={
+            new[]{"Following footsteps","Protective materials","Reception knocks","Time checks","Woman at the office window","Disconnected washer"},
+            new[]{"Vacant Room 502","Woman in white on CCTV","Banging elevator","Office camera","Infant crying","Register entry","Unfamiliar maintenance record"}};
+        for(int i=2;i<=Mathf.Min(night,3);i++)
+        {
+            var data=Resources.Load<NightDefinition>("Narrative/Night "+i);
+            var entries=data?.environment?.phases.FirstOrDefault()?.board?.entries;
+            if(entries==null)continue;
+            foreach(var item in entries.Where(e=>e.text.Length>2&&char.IsDigit(e.text[0])&&e.text[1]=='.'))
+            {
+                int index=item.text[0]-'1';
+                if(index<0||index>=titles[i-2].Length)continue;
+                offset++;
+                AddRow(lastTitle,"Night "+i+" · "+titles[i-2][index]);
+                AddRow(lastBody,item.text.Substring(2).TrimStart());
+                if(lastDivider!=null)AddRow(lastDivider,null);
+            }
+        }
+        content.sizeDelta=new Vector2(content.sizeDelta.x,baseRulesHeight+offset*300);
+
+        void AddRow(RectTransform template,string value)
+        {
+            var row=Instantiate(template,content,false);
+            row.name="Night-specific rule";
+            row.anchoredPosition=template.anchoredPosition-Vector2.up*(offset*300);
+            if(value!=null)row.GetComponent<Text>().text=value;
+            nightRuleRows.Add(row.gameObject);
+        }
     }
     static void Clear(Transform content){foreach(Transform child in content){child.gameObject.SetActive(false);Destroy(child.gameObject);}}
     PhoneStoryRow Row(PhoneStoryRow template,RectTransform parent,float at,int index)
@@ -54,17 +109,28 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
         try
         {
             var director=StoryDirector.Active;var data=director.definition.management;manager.data=data;
-            if(taskCount!=data.assignments.Length)
+            var tasks=data.assignments.Select((task,index)=>(task,index))
+                .Where(entry=>string.IsNullOrEmpty(entry.task.revealSignal)||director.Has(entry.task.revealSignal)).ToArray();
+            if(lastTaskData!=data||taskCount!=tasks.Length)
             {
-                Clear(taskContent);taskCount=data.assignments.Length;manager.taskStatuses=new Text[taskCount];taskContent.sizeDelta=new Vector2(720,taskCount*230+25);
-                for(int i=0;i<taskCount;i++){var task=data.assignments[i];var row=Row(taskTemplate,taskContent,-110-i*230,i);row.name="Assignment · "+task.id;row.time.gameObject.SetActive(false);row.title.text=task.title;row.location.text=task.location;manager.taskStatuses[i]=row.status;}
+                lastTaskData=data;Clear(taskContent);taskCount=tasks.Length;manager.taskStatuses=new Text[data.assignments.Length];taskContent.sizeDelta=new Vector2(720,taskCount*230+25);
+                for(int i=0;i<taskCount;i++){var (task,index)=tasks[i];var row=Row(taskTemplate,taskContent,-110-i*230,index);row.name="Assignment · "+task.id;row.time.gameObject.SetActive(false);row.title.text=task.title;row.location.text=task.location;manager.taskStatuses[index]=row.status;}
             }
-            for(int i=0;i<taskCount;i++)manager.taskStatuses[i].text=PhoneManagement.StatusLabel(manager.GetTaskStatus(data.assignments[i].id));
-            var requests=data.requests.Where(r=>r.postedAtHandover||director.state.requests.Any(s=>s.id==r.reference)).ToArray();
+            foreach(var (task,index) in tasks)manager.taskStatuses[index].text=PhoneManagement.StatusLabel(manager.GetTaskStatus(task.id));
+            var ordinaryRequests=data.requests.Where(r=>r.postedAtHandover||director.state.requests.Any(s=>s.id==r.reference));
+            var requests=transientRequest!=null?ordinaryRequests.Prepend(transientRequest).ToArray():ordinaryRequests.ToArray();
             if(requestCount!=requests.Length)
             {
                 Clear(maintenanceContent);requestCount=requests.Length;maintenanceContent.sizeDelta=new Vector2(720,Mathf.Max(940,requestCount*305+25));
-                for(int i=0;i<requestCount;i++){var item=requests[i];var row=Row(requestTemplate,maintenanceContent,-150-i*305,i);row.name=item.reference;row.time.text=item.reference+"  ·  "+item.time;row.title.text=item.title;row.location.text=item.location;row.body.text=item.description;}
+                for(int i=0;i<requestCount;i++)
+                {
+                    var item=requests[i];
+                    var row=Row(requestTemplate,maintenanceContent,-150-i*305,i);
+                    row.name=item.reference;row.time.text=item.reference+"  ·  "+item.time;row.title.text=item.title;row.location.text=item.location;row.body.text=item.description;
+                    if(item!=transientRequest)continue;
+                    row.GetComponent<PhoneNavigationButton>().action=PhoneNavigationButton.Action.OpenTransientRequest;
+                    row.GetComponent<PhoneIcon>().raycastTarget=true;
+                }
             }
             foreach(var row in maintenanceContent.GetComponentsInChildren<PhoneStoryRow>())
             {
@@ -80,25 +146,113 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
         }
         finally{refreshing=false;}
     }
+
+    internal void ShowTransientMaintenance(PhoneManagementData.Request request)
+    {
+        transientRequest=request;
+        requestCount=-1;
+        RefreshManagement();
+        var scroll=maintenanceContent.GetComponentInParent<ScrollRect>(true);
+        if(scroll!=null)scroll.verticalNormalizedPosition=1;
+    }
+
+    internal bool HasTransientMaintenance=>transientRequest!=null;
+
+    internal void DismissTransientMaintenance()
+    {
+        if(transientRequest==null)return;
+        transientRequest=null;
+        requestCount=-1;
+        if(UnityEngine.EventSystems.EventSystem.current!=null)
+            UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
+        StoryDirector.Signal("n3.phone.502.vanished");
+        RefreshManagement();
+    }
     public bool OpenConversation(int index)
     {
-        if(!StoryActive)return false;currentContact=Contact(index);messageCount=-1;apps.conversationTitle.text=currentContact;
-        foreach(var item in legacyMessages)if(item!=null)item.SetActive(false);messageScroll.SetActive(true);apps.Open(PhoneApplications.Page.Conversation);RenderMessages();StoryDirector.Active.ReadMessages(currentContact);Refresh();return true;
+        if(!StoryActive)return false;
+        currentContact=Contact(index);
+        ResetConversationView();
+        apps.conversationTitle.text=currentContact;
+        foreach(var item in legacyMessages)if(item!=null)item.SetActive(false);
+        messageScroll.SetActive(true);
+        apps.Open(PhoneApplications.Page.Conversation);
+        Refresh();
+        return true;
     }
-    public void SendMessage(string body){if(string.IsNullOrWhiteSpace(body))return;StoryDirector.Active.Send(currentContact,body.Trim(),true);apps.messageInput.text="";RenderMessages();}
-    void RenderMessages()
+
+    internal void OnPhoneOpened()
     {
-        var director=StoryDirector.Active;var messages=director.state.messages.Where(m=>m.contact==currentContact).ToArray();if(messageCount==messages.Length)return;messageCount=messages.Length;
-        Clear(messageContent);float y=0;string date=null;
+        if(apps.CurrentPage!=PhoneApplications.Page.Conversation)return;
+        ResetConversationView();
+        Refresh();
+    }
+
+    void ResetConversationView()
+    {
+        renderedMessages=null;
+        firstUnreadMessage=null;
+    }
+
+    public void SendMessage(string body){if(string.IsNullOrWhiteSpace(body))return;StoryDirector.Active.Send(currentContact,body.Trim(),true);apps.messageInput.text="";}
+
+    void RenderMessages(StoryDirector director)
+    {
+        var messages=director.state.messages.Where(m=>m.contact==currentContact).ToArray();
+        bool opening=renderedMessages==null;
+        if(!opening&&renderedMessages.SequenceEqual(messages))return;
+        renderedMessages=messages;
+        if(Array.IndexOf(messages,firstUnreadMessage)<0)firstUnreadMessage=null;
+        // Preserve the boundary while this view is open, after the messages are marked read.
+        bool hadDivider=firstUnreadMessage!=null;
+        if(!hadDivider)firstUnreadMessage=Array.Find(messages,m=>!m.outgoing&&!m.read);
+        bool showUnreadStart=!hadDivider&&firstUnreadMessage!=null;
+
+        var scroll=messageContent.GetComponentInParent<ScrollRect>();
+        bool followLatest=opening||scroll.verticalNormalizedPosition<=.02f;
+        float previousOffset=messageContent.anchoredPosition.y;
+        float y=0,unreadStart=0;
+        string date=null;
+        Clear(messageContent);
         foreach(var message in messages)
         {
             string day=message.time.Length>=10?message.time.Substring(0,10):"Tonight";
-            if(day!=date){var separator=Instantiate(dateTemplate,messageContent,false);separator.SetActive(true);var rt=(RectTransform)separator.transform;rt.anchorMin=rt.anchorMax=new Vector2(.5f,1);rt.anchoredPosition=new Vector2(0,-y-30);separator.GetComponentInChildren<Text>().text=day;date=day;y+=75;}
+            if(day!=date)
+            {
+                AddMessageSeparator(day,y);
+                date=day;
+                y+=75;
+            }
+            if(message==firstUnreadMessage)
+            {
+                unreadStart=y;
+                AddMessageSeparator("New messages",y,true);
+                y+=64;
+            }
             var bubble=Instantiate(message.outgoing?outgoingTemplate:incomingTemplate,messageContent,false);bubble.SetActive(true);var body=bubble.transform.Find("Body").GetComponent<Text>();body.text=message.body;
             float height=Mathf.Max(95,body.preferredHeight+63);var rect=(RectTransform)bubble.transform;rect.anchorMin=rect.anchorMax=new Vector2(.5f,1);rect.sizeDelta=new Vector2(570,height);rect.anchoredPosition=new Vector2(message.outgoing?65:-65,-y-height*.5f);
             body.rectTransform.sizeDelta=new Vector2(510,height-55);body.rectTransform.anchoredPosition=new Vector2(0,12);var time=bubble.transform.Find("Time").GetComponent<Text>();time.text=message.time.Substring(Math.Max(0,message.time.Length-5));time.rectTransform.anchoredPosition=new Vector2(0,-height*.5f+22);y+=height+24;
         }
-        messageContent.sizeDelta=new Vector2(720,Mathf.Max(920,y+20));Canvas.ForceUpdateCanvases();messageContent.GetComponentInParent<ScrollRect>().verticalNormalizedPosition=0;director.ReadMessages(currentContact);
+        messageContent.sizeDelta=new Vector2(720,Mathf.Max(920,y+20));
+        Canvas.ForceUpdateCanvases();
+        scroll.StopMovement();
+        float scrollableHeight=Mathf.Max(0,messageContent.rect.height-scroll.viewport.rect.height);
+        float offset=showUnreadStart?unreadStart-60:followLatest?scrollableHeight:previousOffset;
+        scroll.verticalNormalizedPosition=scrollableHeight>0?1-Mathf.Clamp01(offset/scrollableHeight):1;
+        director.ReadMessages(currentContact);
+    }
+
+    void AddMessageSeparator(string label,float y,bool unread=false)
+    {
+        var separator=Instantiate(dateTemplate,messageContent,false);
+        separator.name=unread?"New Messages Divider":"Message Date";
+        var rect=(RectTransform)separator.transform;
+        rect.anchorMin=rect.anchorMax=new Vector2(.5f,1);
+        rect.anchoredPosition=new Vector2(0,-y-30);
+        var text=separator.GetComponentInChildren<Text>(true);
+        text.text=label;
+        if(unread)text.color=new Color(.53f,.75f,.68f);
+        separator.SetActive(true);
     }
     public void ShowRecord(int index)
     {

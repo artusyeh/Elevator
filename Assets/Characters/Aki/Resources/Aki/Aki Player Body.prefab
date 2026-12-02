@@ -1,0 +1,188 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &2442412849546813894
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1482184479821216161}
+  m_Layer: 0
+  m_Name: Aki Player Body
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1482184479821216161
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2442412849546813894}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 3056514413136504376}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &3305733211394507219
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1482184479821216161}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8493934555881435448, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_AABB.m_Extent.x
+      value: 0.84732336
+      objectReference: {fileID: 0}
+    - target: {fileID: -8493934555881435448, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_AABB.m_Extent.y
+      value: 0.88506126
+      objectReference: {fileID: 0}
+    - target: {fileID: -8493934555881435448, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_AABB.m_Extent.z
+      value: 0.86524945
+      objectReference: {fileID: 0}
+    - target: {fileID: -8493934555881435448, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_SkinnedMotionVectors
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -2494872798208195141, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_AABB.m_Extent.x
+      value: 0.89083165
+      objectReference: {fileID: 0}
+    - target: {fileID: -2494872798208195141, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_AABB.m_Extent.y
+      value: 0.86238015
+      objectReference: {fileID: 0}
+    - target: {fileID: -2494872798208195141, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_AABB.m_Extent.z
+      value: 0.8615676
+      objectReference: {fileID: 0}
+    - target: {fileID: -2494872798208195141, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_SkinnedMotionVectors
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_Name
+      value: Aki
+      objectReference: {fileID: 0}
+    - target: {fileID: 1825909824646347465, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_AABB.m_Extent.x
+      value: 1.0319895
+      objectReference: {fileID: 0}
+    - target: {fileID: 1825909824646347465, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_AABB.m_Extent.y
+      value: 1.4897673
+      objectReference: {fileID: 0}
+    - target: {fileID: 1825909824646347465, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_AABB.m_Extent.z
+      value: 1.05512
+      objectReference: {fileID: 0}
+    - target: {fileID: 1825909824646347465, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_SkinnedMotionVectors
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1957368707647396836, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1957368707647396836, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_AABB.m_Extent.x
+      value: 1.1375172
+      objectReference: {fileID: 0}
+    - target: {fileID: 1957368707647396836, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_AABB.m_Extent.y
+      value: 1.046103
+      objectReference: {fileID: 0}
+    - target: {fileID: 1957368707647396836, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_AABB.m_Extent.z
+      value: 0.96417356
+      objectReference: {fileID: 0}
+    - target: {fileID: 1957368707647396836, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_SkinnedMotionVectors
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4888763015190651004, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_AABB.m_Extent.x
+      value: 1.1375172
+      objectReference: {fileID: 0}
+    - target: {fileID: 4888763015190651004, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_AABB.m_Extent.y
+      value: 1.0714167
+      objectReference: {fileID: 0}
+    - target: {fileID: 4888763015190651004, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_AABB.m_Extent.z
+      value: 0.96417356
+      objectReference: {fileID: 0}
+    - target: {fileID: 4888763015190651004, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_SkinnedMotionVectors
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_CullingMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+--- !u!4 &3056514413136504376 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: e75efee4fee3acd4e9162d03387b2c05, type: 3}
+  m_PrefabInstance: {fileID: 3305733211394507219}
+  m_PrefabAsset: {fileID: 0}

@@ -1,0 +1,723 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace AlleyStudy
+{
+    [DefaultExecutionOrder(400)]
+    [DisallowMultipleComponent]
+    public sealed class AkiPlayerVisual : MonoBehaviour
+    {
+        [System.Serializable]
+        struct Limb
+        {
+            public Transform upper, lower, tip;
+            public Vector3 restTip;
+            public Quaternion restTipRotation;
+            public Quaternion upperInKneeFrame, lowerInKneeFrame;
+        }
+
+        const float FootSupport = .58f;
+        AlleyWalker walker;
+        CharacterController controller;
+        Transform rig, hips, spine, chest, head, leftEye, rightEye;
+        Transform[] bones;
+        Quaternion[] restRotations;
+        Vector3 hipsRest, movement, cameraRest;
+        Limb leftArm, rightArm, leftLeg, rightLeg;
+        Transform rightClavicle;
+        Vector3 clavicleRestPosition;
+        Quaternion relaxedRightWrist, upperArmInElbowPlane;
+        Transform[] rightFingers;
+        SkinnedMeshRenderer headMesh, worldSkin, firstPersonSkin, firstPersonTorso;
+        struct GripContours
+        {
+            readonly int reach, bend, fold;
+
+            public GripContours(Mesh mesh)
+            {
+                reach = mesh.GetBlendShapeIndex("GripReach");
+                bend = mesh.GetBlendShapeIndex("GripBend");
+                fold = mesh.GetBlendShapeIndex("GripFold");
+            }
+
+            public void Apply(SkinnedMeshRenderer skin, Vector3 weights)
+            {
+                if (reach >= 0) skin.SetBlendShapeWeight(reach, weights.x);
+                if (bend >= 0) skin.SetBlendShapeWeight(bend, weights.y);
+                if (fold >= 0) skin.SetBlendShapeWeight(fold, weights.z);
+            }
+        }
+        GripContours worldGrip, firstPersonGrip;
+        Vector3 contourWeights;
+        PhonePresentation phone;
+        AkiPhoneGripPose phoneGrip;
+        AkiFootsteps footsteps;
+        readonly Collider[] armObstacles = new Collider[16];
+        float elbowClearanceAngle;
+        Quaternion leftPalmInWrist, rightPalmInWrist, leftFootFacing, rightFootFacing;
+        float capsuleBottom, phase, crouch, sit, seatedDrop, seatedFloorHeight, deathFloorHeight, death, gaitReachDrop;
+        bool cinematicCamera;
+        internal float GaitPhase => phase;
+        internal float DeathLeanSide { get; private set; } = 1;
+        float deathSideTravel;
+        Vector3 deathEyeOffset;
+
+        internal static float GaitCadence(float speed, float walkSpeed)
+        {
+            float walk = Mathf.InverseLerp(0, walkSpeed, speed);
+            float run = Mathf.InverseLerp(walkSpeed, walkSpeed * 1.55f, speed);
+            return Mathf.Lerp(.48f, 1.00f, walk) + .36f * run;
+        }
+
+        internal static void Install(AlleyWalker walker)
+        {
+            var prefab = Resources.Load<GameObject>("Aki/Aki Player Body");
+            if (prefab == null || walker.eyes == null) return;
+            var instance = Instantiate(prefab, walker.transform, false);
+            var component = walker.gameObject.AddComponent<AkiPlayerVisual>();
+            if (component.Bind(walker, instance)) return;
+            Debug.LogError("Aki's player body could not bind to its Humanoid Avatar.", walker);
+            Destroy(component);
+            Destroy(instance);
+        }
+
+        bool Bind(AlleyWalker player, GameObject instance)
+        {
+            walker = player;
+            controller = player.GetComponent<CharacterController>();
+            var animator = instance.GetComponentInChildren<Animator>();
+            if (animator == null || !animator.isHuman) return false;
+            rig = instance.transform;
+            capsuleBottom = controller.center.y - controller.height * .5f;
+            rig.localPosition = Vector3.up * capsuleBottom;
+            hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            spine = animator.GetBoneTransform(HumanBodyBones.Spine);
+            chest = animator.GetBoneTransform(HumanBodyBones.Chest);
+            head = animator.GetBoneTransform(HumanBodyBones.Head);
+            leftEye = animator.GetBoneTransform(HumanBodyBones.LeftEye);
+            rightEye = animator.GetBoneTransform(HumanBodyBones.RightEye);
+            if (leftEye == null || rightEye == null) return false;
+            cameraRest = walker.eyes.transform.localPosition;
+            float rigEyeHeight = rig.InverseTransformPoint((leftEye.position + rightEye.position) * .5f).y;
+            float cameraHeight = cameraRest.y - capsuleBottom + controller.skinWidth;
+            rig.localScale = Vector3.one * (cameraHeight / rigEyeHeight);
+            leftArm = ReadLimb(animator, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
+            rightArm = ReadLimb(animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
+            upperArmInElbowPlane = Quaternion.Inverse(Quaternion.LookRotation(
+                rightArm.lower.position - rightArm.upper.position, rightArm.tip.position - rightArm.lower.position)) *
+                rightArm.upper.rotation;
+            leftPalmInWrist = PalmBasis(leftArm.tip, animator.GetBoneTransform(HumanBodyBones.LeftMiddleProximal),
+                animator.GetBoneTransform(HumanBodyBones.LeftIndexProximal), animator.GetBoneTransform(HumanBodyBones.LeftLittleProximal));
+            rightPalmInWrist = PalmBasis(rightArm.tip, animator.GetBoneTransform(HumanBodyBones.RightMiddleProximal),
+                animator.GetBoneTransform(HumanBodyBones.RightIndexProximal), animator.GetBoneTransform(HumanBodyBones.RightLittleProximal));
+            leftLeg = ReadLeg(animator, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot);
+            rightLeg = ReadLeg(animator, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot);
+            leftFootFacing = StraightenFoot(leftLeg, animator.GetBoneTransform(HumanBodyBones.LeftToes));
+            rightFootFacing = StraightenFoot(rightLeg, animator.GetBoneTransform(HumanBodyBones.RightToes));
+            rightFingers = new Transform[AkiPhoneGripPose.JointCount];
+            for (int joint = 0; joint < rightFingers.Length; joint++)
+                rightFingers[joint] = animator.GetBoneTransform(HumanBodyBones.RightThumbProximal + joint);
+            hipsRest = hips.localPosition;
+            bones = hips.GetComponentsInChildren<Transform>();
+            restRotations = new Quaternion[bones.Length];
+            for (int i = 0; i < bones.Length; i++) restRotations[i] = bones[i].localRotation;
+            rightClavicle = animator.GetBoneTransform(HumanBodyBones.RightShoulder);
+            if (rightClavicle != null) clavicleRestPosition = rightClavicle.localPosition;
+            PoseRestingArm(rightArm, rightLeg, rightPalmInWrist, 0);
+            relaxedRightWrist = rightArm.tip.localRotation;
+            for (int i = 0; i < bones.Length; i++) bones[i].localRotation = restRotations[i];
+            foreach (var renderer in instance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                switch (renderer.name)
+                {
+                    case "Aki_Head": headMesh = renderer; break;
+                    case "Aki_VisibleSkin": worldSkin = renderer; break;
+                    case "Aki_FirstPersonSkin": firstPersonSkin = renderer; break;
+                    case "Aki_FirstPersonTorso": firstPersonTorso = renderer; break;
+                }
+            }
+            if (headMesh == null || worldSkin == null || firstPersonSkin == null)
+                return false;
+            BindGripContours();
+            firstPersonSkin.shadowCastingMode = ShadowCastingMode.Off;
+            firstPersonSkin.forceRenderingOff = true;
+            firstPersonSkin.updateWhenOffscreen = true;
+            if (firstPersonTorso != null)
+            {
+                firstPersonTorso.forceRenderingOff = true;
+                firstPersonTorso.updateWhenOffscreen = true;
+                firstPersonTorso.enabled = true;
+            }
+            phoneGrip = Resources.Load<AkiPhoneGripPose>("Aki/Aki Phone Grip");
+            if (phoneGrip != null && (phoneGrip.fingerRotations == null || phoneGrip.fingerRotations.Length != rightFingers.Length))
+                phoneGrip = null;
+            footsteps = walker.gameObject.AddComponent<AkiFootsteps>();
+            return true;
+        }
+
+        Quaternion StraightenFoot(Limb leg, Transform toes)
+        {
+            var forward = Vector3.ProjectOnPlane(rig.InverseTransformDirection(toes.position - leg.tip.position), Vector3.up);
+            var aligned = Quaternion.Euler(0, Mathf.Sign(leg.restTip.x) * 1.5f, 0) * Vector3.forward;
+            return Quaternion.FromToRotation(forward, aligned) * leg.restTipRotation;
+        }
+
+        static Quaternion PalmBasis(Transform wrist, Transform middleJoint, Transform indexJoint, Transform littleJoint)
+        {
+            Quaternion palm = Quaternion.LookRotation(middleJoint.position - wrist.position, indexJoint.position - littleJoint.position);
+            return Quaternion.Inverse(wrist.rotation) * palm;
+        }
+
+        Limb ReadLimb(Animator animator, HumanBodyBones upper, HumanBodyBones lower, HumanBodyBones tip)
+        {
+            var end = animator.GetBoneTransform(tip);
+            return new Limb
+            {
+                upper = animator.GetBoneTransform(upper), lower = animator.GetBoneTransform(lower), tip = end,
+                restTip = rig.InverseTransformPoint(end.position),
+                restTipRotation = Quaternion.Inverse(rig.rotation) * end.rotation
+            };
+        }
+
+        Limb ReadLeg(Animator animator, HumanBodyBones upper, HumanBodyBones lower, HumanBodyBones foot)
+        {
+            var leg = ReadLimb(animator, upper, lower, foot);
+            leg.upperInKneeFrame = Quaternion.Inverse(Quaternion.LookRotation(leg.lower.position - leg.upper.position, rig.forward)) * leg.upper.rotation;
+            leg.lowerInKneeFrame = Quaternion.Inverse(Quaternion.LookRotation(leg.tip.position - leg.lower.position, rig.forward)) * leg.lower.rotation;
+            return leg;
+        }
+
+        void OnEnable()
+        {
+            RenderPipelineManager.beginCameraRendering += BeforeCamera;
+            RenderPipelineManager.endCameraRendering += AfterCamera;
+        }
+
+        void OnDisable()
+        {
+            ApplyGripContours(0);
+            RenderPipelineManager.beginCameraRendering -= BeforeCamera;
+            RenderPipelineManager.endCameraRendering -= AfterCamera;
+            ShowFirstPerson(false);
+        }
+
+        void BeforeCamera(ScriptableRenderContext context, Camera camera)
+        {
+            if (walker != null) ShowFirstPerson(camera == walker.eyes);
+        }
+
+        void AfterCamera(ScriptableRenderContext context, Camera camera)
+        {
+            if (walker != null && camera == walker.eyes) ShowFirstPerson(false);
+        }
+
+        void ShowFirstPerson(bool ownView)
+        {
+            var mode = ownView ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+            if (headMesh != null) headMesh.shadowCastingMode = mode;
+            if (worldSkin != null) worldSkin.shadowCastingMode = mode;
+            bool deviceView = ownView && phone != null && phone.HandsetVisible;
+            if (firstPersonSkin != null) firstPersonSkin.forceRenderingOff = !ownView || deviceView;
+            if (firstPersonTorso != null) firstPersonTorso.forceRenderingOff = !deviceView;
+        }
+
+        void FrameLookDown()
+        {
+            var view = walker.eyes.transform;
+            var at = new Vector3(cameraRest.x, view.localPosition.y, cameraRest.z);
+            float down = Mathf.InverseLerp(.80f, .985f, -view.forward.y);
+            float reach = Mathf.SmoothStep(0, .225f, down);
+            // Tilt-dependent framing only shifts forward. The controller and seat own the camera height.
+            if (reach > 0 && Physics.SphereCast(view.parent.TransformPoint(at), .035f, rig.forward,
+                    out var hit, reach, ~0, QueryTriggerInteraction.Ignore))
+                reach = Mathf.Max(0, hit.distance - .005f);
+            at.z += reach;
+            view.localPosition = at;
+        }
+
+        void LateUpdate()
+        {
+            if (restRotations == null) return;
+            float dt = Time.deltaTime;
+            float settle = 1 - Mathf.Exp(-12 * dt);
+            rig.localRotation = Quaternion.identity;
+            rig.position = new Vector3(transform.position.x,
+                walker.seated ? seatedFloorHeight : FloorHeight(), transform.position.z) - transform.forward * .070f;
+            hips.localPosition = hipsRest;
+            if (rightClavicle != null) rightClavicle.localPosition = clavicleRestPosition;
+            for (int i = 0; i < bones.Length; i++) bones[i].localRotation = restRotations[i];
+
+            if (death > 0)
+            {
+                gaitReachDrop = 0;
+                ApplyGripContours(0);
+                ApplyFall();
+                return;
+            }
+
+            var localVelocity = transform.InverseTransformDirection(controller.enabled ? walker.GroundVelocity : Vector3.zero);
+            movement = Vector3.Lerp(movement, walker.seated ? Vector3.zero : localVelocity, settle);
+            crouch = walker.seated ? 0 : walker.CrouchAmount;
+            sit = Mathf.Lerp(sit, walker.seated ? 1 : 0, settle);
+            float speed = movement.magnitude;
+            float gait = Mathf.Clamp01(speed / 1.45f) * (1 - sit);
+            float cadence = GaitCadence(speed, walker.speed);
+            float previousPhase = phase;
+            float advancedPhase = speed > .05f ? phase + dt * cadence : phase;
+            phase = Mathf.Repeat(advancedPhase, 1);
+            float running = Mathf.InverseLerp(walker.speed, walker.speed * 1.55f, speed);
+            float uprightWalk = (1 - running) * (1 - crouch);
+            if (walker.seated) seatedDrop = (leftEye.position.y + rightEye.position.y) * .5f - walker.eyes.transform.position.y;
+            float postureDrop = .59f * crouch + seatedDrop * sit;
+            float postureTilt = 17 * crouch + 4 * sit;
+            if (phone == null) phone = walker.eyes.GetComponentInChildren<PhonePresentation>(true);
+            float brace = phoneGrip != null && phone != null && phone.HandsetVisible
+                ? Mathf.SmoothStep(0, 1, phone.Amount) : 0;
+            Pose steadyClavicle = default;
+            if (brace > 0 && rightClavicle != null)
+            {
+                // Keep the seated/crouched shoulder line while the torso moves underneath it.
+                Quaternion lean = Quaternion.AngleAxis(postureTilt, rig.right);
+                Vector3 at = spine.position + lean * (rightClavicle.position - spine.position);
+                steadyClavicle = new Pose(at - rig.up * postureDrop - rig.forward * (.09f * crouch),
+                    lean * rightClavicle.rotation);
+            }
+            float walkingBend = Mathf.Lerp(.028f, .010f, uprightWalk);
+            float bend = postureDrop + (walkingBend * gait + .065f * running) * (1 - crouch);
+            float gaitWave = Mathf.Sin(phase * Mathf.PI * 2);
+            float counterSwing = Mathf.Cos(phase * Mathf.PI * 2);
+            float bob = -Mathf.Cos(phase * Mathf.PI * 4) * .007f * gait;
+            float idle = Mathf.Sin(Time.time * 1.7f) * .003f * (1 - gait);
+            hips.position += rig.up * (-bend + bob + idle) + rig.forward * (-.09f * crouch) - rig.right * (gaitWave * .007f * gait);
+            Tilt(hips, rig.up, counterSwing * 2.1f * gait);
+            Tilt(spine, rig.right, postureTilt + 2 * gait);
+            Tilt(chest, rig.up, counterSwing * -3.4f * gait);
+            float pitch = Mathf.DeltaAngle(0, walker.eyes.transform.localEulerAngles.x);
+            Tilt(head, rig.right, Mathf.Clamp(pitch * .52f - 10 * crouch, -37, 37));
+            if (!cinematicCamera) FrameLookDown();
+
+            Vector3 direction = movement.normalized;
+            float legLength = Mathf.Min(LimbLength(leftLeg), LimbLength(rightLeg));
+            float travel = Mathf.Min(speed / cadence * FootSupport * .5f, legLength * .53f) / rig.lossyScale.y;
+            Pose leftStep = FootPlacement(leftLeg, leftFootFacing, phase, gait, travel, running, direction);
+            Pose rightStep = FootPlacement(rightLeg, rightFootFacing, Mathf.Repeat(phase + .5f, 1), gait, travel, running, direction);
+            float reachDrop = Mathf.Max(ExtensionDrop(leftLeg, leftStep.position), ExtensionDrop(rightLeg, rightStep.position));
+            float maxReachDrop = Mathf.Lerp(.077f, .026f, uprightWalk);
+            gaitReachDrop = Mathf.Lerp(gaitReachDrop, Mathf.Min(maxReachDrop, reachDrop) * gait, settle);
+            hips.position -= rig.up * gaitReachDrop;
+            float kneeTracking = gait * (1 - crouch);
+            PoseLeg(leftLeg, SoftenAnkleReach(leftLeg, leftStep, gait, uprightWalk), kneeTracking, uprightWalk);
+            PoseLeg(rightLeg, SoftenAnkleReach(rightLeg, rightStep, gait, uprightWalk), kneeTracking, uprightWalk);
+            int landing = Mathf.FloorToInt(advancedPhase * 2);
+            if (footsteps != null && landing != Mathf.FloorToInt(previousPhase * 2) &&
+                controller.enabled && controller.isGrounded && !walker.seated &&
+                walker.GroundVelocity.sqrMagnitude > .04f && !GameShell.Paused && !GameTransitions.Busy)
+                footsteps.Plant((landing & 1) == 0 ? leftLeg.tip.position : rightLeg.tip.position, walker.IsCrouching, running > .55f);
+
+            float armSwing = counterSwing * gait * Mathf.Lerp(.078f, .152f, running);
+            PoseRestingArm(leftArm, leftLeg, leftPalmInWrist, -armSwing);
+            if (brace > 0 && rightClavicle != null)
+                rightClavicle.SetPositionAndRotation(Vector3.Lerp(rightClavicle.position, steadyClavicle.position, brace),
+                    Quaternion.Slerp(rightClavicle.rotation, steadyClavicle.rotation, brace));
+            PoseRestingArm(rightArm, rightLeg, rightPalmInWrist, armSwing * (1 - brace));
+            if (phoneGrip != null && phone != null && phone.HandsetVisible)
+                PosePhoneArm(brace);
+            else
+            {
+                elbowClearanceAngle = 0;
+                ApplyGripContours(0);
+            }
+        }
+
+        Pose FootPlacement(Limb leg, Quaternion facing, float cycle, float gait, float travel, float running, Vector3 direction)
+        {
+            float side = Mathf.Sign(leg.restTip.x);
+            float support = Mathf.InverseLerp(0, FootSupport, cycle);
+            float swing = Mathf.InverseLerp(FootSupport, 1, cycle);
+            bool planted = cycle < FootSupport;
+            float stride = planted ? Mathf.Lerp(1, -1, PlantedTravel(support)) : Mathf.SmoothStep(-1, 1, swing);
+            Vector3 foot = leg.restTip + direction * (stride * travel * gait);
+            float width = Mathf.Lerp(.089f, .085f, gait) + .025f * sit + .013f * crouch;
+            float lateralStep = Mathf.Clamp(side * (foot.x - leg.restTip.x), -.027f, .068f);
+            foot.x = side * (width + lateralStep);
+            float anklePitch = planted
+                ? Mathf.Lerp(-7, 0, Mathf.SmoothStep(0, 1, support / .22f))
+                    + Mathf.SmoothStep(0, 12, Mathf.InverseLerp(.75f, 1, support))
+                : Mathf.SmoothStep(12, -7, swing);
+            anklePitch *= gait * Mathf.Lerp(.35f, 1, Mathf.Abs(direction.z));
+            foot.z += .33f * sit;
+            float lift = Mathf.Sin(swing * Mathf.PI);
+            lift *= lift;
+            float walkClearance = .032f * lift * Mathf.Lerp(1.24f, .76f, swing);
+            float runClearance = .100f * lift;
+            float swingHeight = Mathf.Lerp(walkClearance, runClearance, running);
+            float soleClearance = Mathf.Sin(Mathf.Abs(anklePitch) * Mathf.Deg2Rad) * (anklePitch > 0 ? .112f : .045f);
+            foot.y += swingHeight * gait + soleClearance;
+            // The boot mesh tapers inward relative to the toe bone, so its visible centerline needs a small correction.
+            Quaternion bootHeading = rig.rotation * Quaternion.AngleAxis(side * 5.5f * gait, Vector3.up);
+            return new Pose(rig.TransformPoint(foot), bootHeading * Quaternion.AngleAxis(anklePitch, Vector3.right) * facing);
+        }
+
+        // Slow the foot near lift-off and touchdown while keeping a steady sweep during stance.
+        static float PlantedTravel(float support)
+        {
+            const float edge = .12f;
+            float half = Mathf.Min(support, 1 - support);
+            float progress = half < edge ? half * half / (2 * edge) : half - edge * .5f;
+            progress /= 1 - edge;
+            return support <= .5f ? progress : 1 - progress;
+        }
+
+        static float LimbLength(Limb limb) =>
+            Vector3.Distance(limb.upper.position, limb.lower.position) + Vector3.Distance(limb.lower.position, limb.tip.position);
+
+        float ExtensionDrop(Limb leg, Vector3 target)
+        {
+            Vector3 reach = target - leg.upper.position;
+            float length = LimbLength(leg) * .984f;
+            float horizontal = Vector3.ProjectOnPlane(reach, rig.up).sqrMagnitude;
+            float height = Mathf.Sqrt(Mathf.Max(0, length * length - horizontal));
+            return Mathf.Max(0, -Vector3.Dot(reach, rig.up) - height);
+        }
+
+        Pose SoftenAnkleReach(Limb leg, Pose foot, float gait, float uprightWalk)
+        {
+            if (gait <= 0) return foot;
+
+            Vector3 offset = foot.position - leg.upper.position;
+            float vertical = Vector3.Dot(offset, rig.up);
+            Vector3 horizontal = offset - rig.up * vertical;
+            float reach = LimbLength(leg) * Mathf.Lerp(.987f, .995f, uprightWalk);
+            float height = Mathf.Sign(vertical) * SoftenReach(Mathf.Abs(vertical), reach, Mathf.Lerp(.012f, .008f, uprightWalk));
+            float floorReach = Mathf.Sqrt(Mathf.Max(0, reach * reach - height * height));
+            float distance = horizontal.magnitude;
+            Vector3 adjusted = leg.upper.position + rig.up * height +
+                horizontal * (SoftenReach(distance, floorReach, Mathf.Lerp(.075f, .048f, uprightWalk)) / Mathf.Max(.0001f, distance));
+            foot.position = Vector3.Lerp(foot.position, adjusted, gait);
+            return foot;
+        }
+
+        static float SoftenReach(float distance, float limit, float width)
+        {
+            if (limit <= .0001f) return 0;
+            float fade = Mathf.Min(width, limit * .5f);
+            float start = limit - fade;
+            if (distance <= start) return distance;
+            return start + fade * (1 - Mathf.Exp(-(distance - start) / fade));
+        }
+
+        void PoseLeg(Limb leg, Pose foot, float tracking, float uprightWalk)
+        {
+            FindReach(leg, foot.position, out Vector3 axis, out Vector3 center, out float radius, out Vector3 ankle);
+            Vector3 originalPole = rig.forward - rig.right * (Mathf.Sign(leg.restTip.x) * .045f);
+            Vector3 bend = Vector3.ProjectOnPlane(originalPole, axis).normalized;
+            if (tracking > .001f)
+            {
+                Vector3 sideways = Vector3.ProjectOnPlane(rig.right, axis);
+                Vector3 sagittal = Vector3.Cross(axis, sideways).normalized;
+                // Guide the joint toward its own shoe instead of letting hip width set the swing plane.
+                Vector3 track = Vector3.Lerp(leg.upper.position, ankle, .68f);
+                float side = Vector3.Dot(track - center, rig.right);
+                float amount = Mathf.Clamp(side / Mathf.Max(.001f, radius * sideways.magnitude), -.46f, .46f);
+                Vector3 guided = sagittal * Mathf.Sqrt(1 - amount * amount) + sideways.normalized * amount;
+                float flex = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.020f, .075f, radius));
+                // During upright walking, flex in the plane through the hip and ankle without a sideways knee bend.
+                Vector3 walkingPlane = Vector3.Slerp(guided, sagittal, uprightWalk);
+                bend = Vector3.Slerp(bend, walkingPlane, tracking * Mathf.Lerp(flex, 1, uprightWalk));
+            }
+            Vector3 knee = center + bend * radius;
+            AimLimb(leg, knee, ankle);
+            if (tracking > .001f)
+            {
+                // Keep thigh and shin roll aligned with the kneecap as the hip and ankle move.
+                Vector3 thigh = knee - leg.upper.position;
+                Vector3 shin = ankle - knee;
+                var thighFrame = Quaternion.LookRotation(thigh, rig.forward);
+                var shinFrame = Quaternion.LookRotation(shin, rig.forward);
+                leg.upper.rotation = Quaternion.Slerp(leg.upper.rotation, thighFrame * leg.upperInKneeFrame, tracking);
+                leg.lower.rotation = Quaternion.Slerp(leg.lower.rotation, shinFrame * leg.lowerInKneeFrame, tracking);
+            }
+            leg.tip.rotation = foot.rotation;
+        }
+
+        void PoseRestingArm(Limb arm, Limb nearLeg, Quaternion palmInWrist, float swing)
+        {
+            Vector3 shoulder = rig.InverseTransformPoint(arm.upper.position);
+            float side = Mathf.Sign(shoulder.x);
+            Vector3 hip = rig.InverseTransformPoint(nearLeg.upper.position);
+            Vector3 knee = rig.InverseTransformPoint(nearLeg.lower.position);
+            Vector3 wrist = shoulder + new Vector3(0, -.426f + Mathf.Max(0, swing) * .22f + .135f * sit, .011f + swing + .20f * sit);
+            float thighSide = Mathf.Max(side * hip.x, side * knee.x);
+            wrist.x = side * Mathf.Max(.216f, thighSide + .096f);
+            Vector3 pole = rig.TransformDirection(new Vector3(side * .52f, -.24f, -.80f));
+            Solve(arm, rig.TransformPoint(wrist), pole);
+            Vector3 relaxed = (arm.tip.position - arm.lower.position).normalized - rig.up * .5f;
+            var palm = Quaternion.LookRotation(relaxed, rig.forward);
+            arm.tip.rotation = palm * Quaternion.Inverse(palmInWrist);
+        }
+
+        void PosePhoneArm(float brace)
+        {
+            Transform handset = phone.visual;
+            Vector3 wrist = handset.position + handset.rotation * phoneGrip.wristPosition;
+            float lift = phone.FlashlightActive ? 1 : Mathf.SmoothStep(0, 1, phone.Amount * 3.2f);
+            // Raise and orient the forearm as a unit, carrying the relaxed wrist with it.
+            Quaternion palmAim = handset.rotation * phoneGrip.wristRotation;
+            Quaternion wristInForearm = Quaternion.Slerp(rightArm.tip.localRotation, relaxedRightWrist, brace);
+            Quaternion forearmAim = palmAim * Quaternion.Inverse(wristInForearm);
+            Vector3 plannedAxis = forearmAim * rightArm.tip.localPosition;
+            float forearmLength = Vector3.Distance(rightArm.tip.position, rightArm.lower.position);
+            Vector3 elbow = wrist - plannedAxis.normalized * forearmLength;
+            Vector3 elbowGuide = (elbow - rightArm.upper.position).normalized;
+            Vector3 relaxedGuide = rig.TransformDirection(new Vector3(.52f, -.24f, -.80f)).normalized;
+            Vector3 target = Vector3.Lerp(rightArm.tip.position, wrist, lift);
+            FindReach(rightArm, target, out Vector3 axis, out Vector3 center, out float radius, out Vector3 end);
+            Vector3 bend = Vector3.ProjectOnPlane(Vector3.Slerp(relaxedGuide, elbowGuide, lift), axis).normalized;
+            elbowClearanceAngle = brace > 0 ? ClearPhoneElbow(axis, center, bend * radius, end) : 0;
+            AimLimb(rightArm, center + Quaternion.AngleAxis(elbowClearanceAngle, axis) * (bend * radius), end);
+            Vector3 raisedAxis = rightArm.tip.position - rightArm.lower.position;
+            Vector3 upperAxis = rightArm.lower.position - rightArm.upper.position;
+            if (Vector3.Cross(upperAxis.normalized, raisedAxis.normalized).sqrMagnitude > .001f)
+            {
+                // Let the upper arm turn at the shoulder so the elbow flexes across its crease.
+                Quaternion lowerRotation = rightArm.lower.rotation;
+                Quaternion aligned = Quaternion.LookRotation(upperAxis, raisedAxis) * upperArmInElbowPlane;
+                rightArm.upper.rotation = Quaternion.Slerp(rightArm.upper.rotation, aligned, brace);
+                rightArm.lower.rotation = lowerRotation;
+            }
+            Quaternion raisedForearm = Quaternion.FromToRotation(plannedAxis, raisedAxis) * forearmAim;
+            rightArm.lower.rotation = Quaternion.Slerp(rightArm.lower.rotation, raisedForearm, lift);
+            // The forearm supplies the roll. Settle the palm against the case as the fingers close.
+            rightArm.tip.rotation = Quaternion.Slerp(rightArm.tip.rotation, palmAim, lift);
+            for (int joint = 0; joint < rightFingers.Length; joint++)
+                if (rightFingers[joint] != null)
+                    rightFingers[joint].localRotation = Quaternion.Slerp(rightFingers[joint].localRotation, phoneGrip.fingerRotations[joint], lift);
+            ApplyGripContours(lift);
+        }
+
+        void BindGripContours()
+        {
+            worldGrip = new GripContours(worldSkin.sharedMesh);
+            firstPersonGrip = new GripContours(firstPersonSkin.sharedMesh);
+        }
+
+        void ApplyGripContours(float lift)
+        {
+            Vector3 weights = Vector3.zero;
+            if (lift > 0)
+            {
+                float flex = Vector3.Angle(rightArm.lower.position - rightArm.upper.position,
+                    rightArm.tip.position - rightArm.lower.position);
+                // Angles of the three corrective sculpts, measured on Aki's posed skeleton.
+                float bend = Mathf.InverseLerp(72, 108, flex);
+                float fold = Mathf.InverseLerp(108, 134, flex);
+                weights = new Vector3(1 - bend, bend - fold, fold) * (100 * lift);
+            }
+            if (weights == contourWeights) return;
+            contourWeights = weights;
+            if (worldSkin != null) worldGrip.Apply(worldSkin, weights);
+            if (firstPersonSkin != null) firstPersonGrip.Apply(firstPersonSkin, weights);
+        }
+
+        float ClearPhoneElbow(Vector3 axis, Vector3 center, Vector3 offset, Vector3 wrist)
+        {
+            // Swivel around the shoulder-to-wrist line only as far as nearby scenery requires.
+            const float forearmRadius = .032f, upperArmRadius = .046f;
+            Vector3 shoulder = rightArm.upper.position;
+            float wristTrim = forearmRadius, shoulderTrim = upperArmRadius;
+            bool Fits(float angle)
+            {
+                Vector3 elbow = center + Quaternion.AngleAxis(angle, axis) * offset;
+                return !ArmOverlapsWorld(elbow, Vector3.MoveTowards(wrist, elbow, wristTrim), forearmRadius) &&
+                       !ArmOverlapsWorld(elbow, Vector3.MoveTowards(shoulder, elbow, shoulderTrim), upperArmRadius);
+            }
+
+            float preferred = Mathf.MoveTowards(elbowClearanceAngle, 0, 150f * Time.deltaTime);
+            if (Fits(preferred)) return preferred;
+            // A fixed joint against a surface cannot be freed by swiveling the elbow.
+            // In that case solve clearance for the movable part of that limb.
+            if (ArmOverlapsWorld(wrist, wrist, forearmRadius)) wristTrim = forearmRadius * 2.5f;
+            if (ArmOverlapsWorld(shoulder, shoulder, upperArmRadius)) shoulderTrim = upperArmRadius * 2.5f;
+            if ((wristTrim > forearmRadius || shoulderTrim > upperArmRadius) && Fits(preferred)) return preferred;
+            if (preferred != elbowClearanceAngle && Fits(elbowClearanceAngle)) return elbowClearanceAngle;
+
+            float down = Mathf.Sign(Vector3.Dot(Vector3.Cross(axis, offset), -rig.up));
+            for (int step = 1; step <= 8; step++)
+            {
+                for (int side = 1; side >= -1; side -= 2)
+                {
+                    float candidate = elbowClearanceAngle + side * down * step * 10f;
+                    if (Mathf.Abs(candidate) > 80f || !Fits(candidate)) continue;
+                    float halfway = (candidate + elbowClearanceAngle) * .5f;
+                    return Fits(halfway) ? halfway : candidate;
+                }
+            }
+            return elbowClearanceAngle;
+        }
+
+        bool ArmOverlapsWorld(Vector3 from, Vector3 to, float radius)
+        {
+            int count = Physics.OverlapCapsuleNonAlloc(from, to, radius, armObstacles,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+                if (!armObstacles[i].transform.IsChildOf(walker.transform)) return true;
+            return count == armObstacles.Length;
+        }
+
+        internal void SetCinematicCamera(bool active)
+        {
+            cinematicCamera=active;
+            if(active)
+                deathEyeOffset=rig.InverseTransformVector(walker.eyes.transform.position-(leftEye.position+rightEye.position)*.5f);
+        }
+
+        public void SetDeathPose(float progress)
+        {
+            if (progress > 0 && death <= 0)
+            {
+                deathFloorHeight = walker.seated ? seatedFloorHeight : FloorHeight(true);
+                var origin=transform.position+Vector3.up*.35f;
+                DeathLeanSide=1;
+                deathSideTravel=.25f;
+                if(Physics.Raycast(origin,rig.right,out var rightWall,.67f,~0,QueryTriggerInteraction.Ignore))
+                {
+                    if(!Physics.Raycast(origin,-rig.right,out var leftWall,.67f,~0,QueryTriggerInteraction.Ignore))
+                        DeathLeanSide=-1;
+                    else
+                    {
+                        if(leftWall.distance>rightWall.distance)DeathLeanSide=-1;
+                        deathSideTravel=Mathf.Clamp(Mathf.Max(rightWall.distance,leftWall.distance)-.26f,.03f,.22f);
+                    }
+                }
+            }
+            death = Mathf.Clamp01(progress);
+        }
+
+        internal void SetSeatFloor(Vector3 standingPoint) => seatedFloorHeight = SampleFloor(standingPoint);
+
+        float FloorHeight(bool includeAirborne = false)
+        {
+            float bottom = transform.position.y + capsuleBottom;
+            if (!includeAirborne && (!controller.enabled || !controller.isGrounded)) return bottom;
+            return SampleFloor(transform.position + Vector3.up * capsuleBottom);
+        }
+
+        static float SampleFloor(Vector3 point)
+        {
+            if (Physics.Raycast(point + Vector3.up * .24f, Vector3.down, out var hit, .55f, ~0, QueryTriggerInteraction.Ignore) && hit.normal.y > .55f)
+                return hit.point.y;
+            return point.y;
+        }
+
+        void ApplyFall()
+        {
+            rig.position=new Vector3(rig.position.x,deathFloorHeight,rig.position.z);
+            float buckle=FallStage(.02f,.60f);
+            float giveWay=FallStage(.63f,1);
+            float ontoFloor=FallStage(.73f,1);
+            float pitch=buckle*23+giveWay*34;
+            float side=DeathLeanSide;
+            hips.position+=rig.TransformVector(new Vector3(-.028f*buckle+side*deathSideTravel*ontoFloor,
+                -.39f*buckle-.04f*giveWay-.22f*ontoFloor,.051f*buckle+.055f*giveWay+.05f*ontoFloor));
+            Tilt(hips,rig.right,pitch*.48f);
+            Tilt(spine,rig.right,pitch*.39f);
+            Tilt(chest,rig.right,pitch*.13f);
+            Tilt(chest,rig.forward,-3*buckle+7*giveWay);
+            Tilt(hips,rig.forward,-side*52*ontoFloor);
+            Tilt(spine,rig.forward,-side*23*ontoFloor);
+            Tilt(chest,rig.forward,-side*14*ontoFloor);
+            Tilt(head,rig.right,-pitch*.27f);
+            Tilt(head,rig.forward,side*9*ontoFloor);
+
+            PoseKneelingLeg(leftLeg,leftFootFacing,FallStage(.05f,.52f),-.30f,ontoFloor);
+            PoseKneelingLeg(rightLeg,rightFootFacing,FallStage(.15f,.63f),-.37f,ontoFloor);
+            // Re-solve if the inside knee would sink below the sampled floor.
+            float kneeFloor=deathFloorHeight+rig.lossyScale.y*.075f;
+            float lift=kneeFloor-Mathf.Min(leftLeg.lower.position.y,rightLeg.lower.position.y);
+            if(lift>0)
+            {
+                hips.position+=rig.up*lift;
+                PoseKneelingLeg(leftLeg,leftFootFacing,FallStage(.05f,.52f),-.30f,ontoFloor);
+                PoseKneelingLeg(rightLeg,rightFootFacing,FallStage(.15f,.63f),-.37f,ontoFloor);
+            }
+
+            float brace=FallStage(.22f,.60f);
+            PoseRestingArm(leftArm,leftLeg,leftPalmInWrist,-.04f*buckle);
+            PoseRestingArm(rightArm,rightLeg,rightPalmInWrist,.05f*buckle);
+            BraceOnFloor(rightArm,rightPalmInWrist,Vector3.Lerp(new Vector3(.23f,.23f,.27f),
+                new Vector3(.24f+side*.22f*ontoFloor,.075f,.32f+.16f*ontoFloor),giveWay),brace);
+            BraceOnFloor(leftArm,leftPalmInWrist,Vector3.Lerp(new Vector3(-.23f,.23f,.19f),
+                new Vector3(-.23f+side*.16f*ontoFloor,.095f,.28f+.22f*ontoFloor),giveWay),brace*Mathf.Lerp(.47f,1,giveWay));
+
+            if(cinematicCamera)
+            {
+                var view=walker.eyes.transform;
+                var desired=(leftEye.position+rightEye.position)*.5f+rig.TransformVector(deathEyeOffset)-rig.up*(.07f*ontoFloor);
+                desired.y=Mathf.Max(deathFloorHeight+.16f,desired.y);
+                var offset=desired-view.position;
+                if(offset.sqrMagnitude>.000001f && Physics.SphereCast(view.position,.047f,offset.normalized,
+                    out var hit,offset.magnitude,~0,QueryTriggerInteraction.Ignore) && !hit.transform.IsChildOf(transform))
+                    desired=view.position+offset.normalized*Mathf.Max(0,hit.distance-.006f);
+                view.position=desired;
+            }
+        }
+
+        float FallStage(float start,float end)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,end,death));
+
+        void PoseKneelingLeg(Limb leg,Quaternion facing,float bend,float slide,float ontoFloor)
+        {
+            var target=leg.restTip+new Vector3(Mathf.Sign(leg.restTip.x)*.022f,.043f,slide)*bend;
+            target+=new Vector3(DeathLeanSide*.24f,-.039f,.052f)*ontoFloor;
+            Solve(leg,rig.TransformPoint(target),rig.forward+rig.right*DeathLeanSide*.54f*ontoFloor);
+            leg.tip.rotation=Quaternion.AngleAxis(-DeathLeanSide*27*ontoFloor,rig.forward)*
+                Quaternion.AngleAxis(31*bend*(1-ontoFloor),rig.right)*rig.rotation*facing;
+        }
+
+        void BraceOnFloor(Limb arm,Quaternion palmInWrist,Vector3 target,float amount)
+        {
+            var point=rig.TransformPoint(target);
+            var delta=point-arm.upper.position;
+            if(Physics.SphereCast(arm.upper.position,.045f,delta.normalized,out var wall,delta.magnitude,
+                ~0,QueryTriggerInteraction.Ignore)&&!wall.transform.IsChildOf(transform))
+                point=arm.upper.position+delta.normalized*Mathf.Max(.1f,wall.distance-.02f);
+            var restingRotation=arm.tip.rotation;
+            Solve(arm,Vector3.Lerp(arm.tip.position,point,amount),rig.right*Mathf.Sign(arm.restTip.x)-rig.up*.4f);
+            var support=Quaternion.LookRotation(rig.forward-rig.up*.13f,rig.right*Mathf.Sign(arm.restTip.x));
+            arm.tip.rotation=Quaternion.Slerp(restingRotation,support*Quaternion.Inverse(palmInWrist),amount);
+        }
+
+        static void Tilt(Transform bone, Vector3 axis, float degrees)
+        {
+            if (bone != null) bone.rotation = Quaternion.AngleAxis(degrees, axis) * bone.rotation;
+        }
+
+        static void Solve(Limb limb, Vector3 target, Vector3 bendDirection)
+        {
+            FindReach(limb, target, out Vector3 axis, out Vector3 center, out float radius, out Vector3 end);
+            Vector3 bend = Vector3.ProjectOnPlane(bendDirection, axis).normalized;
+            AimLimb(limb, center + bend * radius, end);
+        }
+
+        static void FindReach(Limb limb, Vector3 target, out Vector3 axis, out Vector3 center, out float radius, out Vector3 end)
+        {
+            Vector3 start = limb.upper.position;
+            float upperLength = Vector3.Distance(start, limb.lower.position);
+            float lowerLength = Vector3.Distance(limb.lower.position, limb.tip.position);
+            Vector3 reach = target - start;
+            axis = reach.normalized;
+            float distance = Mathf.Clamp(reach.magnitude, Mathf.Abs(upperLength - lowerLength) + .001f, upperLength + lowerLength - .001f);
+            float along = (upperLength * upperLength - lowerLength * lowerLength + distance * distance) / (2 * distance);
+            center = start + axis * along;
+            radius = Mathf.Sqrt(Mathf.Max(0, upperLength * upperLength - along * along));
+            end = start + axis * distance;
+        }
+
+        static void AimLimb(Limb limb, Vector3 joint, Vector3 end)
+        {
+            Vector3 start = limb.upper.position;
+            limb.upper.rotation = Quaternion.FromToRotation(limb.lower.position - start, joint - start) * limb.upper.rotation;
+            limb.lower.rotation = Quaternion.FromToRotation(limb.tip.position - limb.lower.position,
+                end - limb.lower.position) * limb.lower.rotation;
+        }
+    }
+}

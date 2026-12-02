@@ -1,0 +1,716 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c01627ff263f9f449947774371c77d0, type: 3}
+  m_Name: Night 3 Dialogue
+  m_EditorClassIdentifier: 
+  entries:
+  - id: n3.shutter
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Jesus!
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Is someone in there?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.alley.seen
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: What the hell...?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Was that a person?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.alley.empty
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Where did she go?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.handover
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: His stuff's still here?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Guess nobody's coming back for it.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.yuri
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Yuri
+      text: Hey, Aki.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Hey. Long day?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: Yeah. I missed the last bus again.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: Can I ask you something?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Yeah. What's up?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: Remember what I said about the room next door?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: I heard someone again last night.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: From 502?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: Yeah.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: It sounded like my mom.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Your mom?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: She doesn't even live near here.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: And it called me something she used to call me when I was little.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: Nobody here knows that.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 6
+      choices:
+      - id: certain
+        label: Are you sure it was coming from that room?
+        continues: 0
+        lines:
+        - speaker: Aki
+          text: Are you sure it was coming from that room?
+          seconds: 0
+          pauseAfter: 0.14
+          voice: {fileID: 0}
+        - speaker: Yuri
+          text: Yeah. I stood there for a while.
+          seconds: 0
+          pauseAfter: 0.14
+          voice: {fileID: 0}
+        - speaker: Yuri
+          text: I know what I heard.
+          seconds: 0
+          pauseAfter: 0.14
+          voice: {fileID: 0}
+      - id: stay
+        label: Maybe you should stay somewhere else tonight.
+        continues: 0
+        lines:
+        - speaker: Aki
+          text: Maybe you should stay somewhere else tonight.
+          seconds: 0
+          pauseAfter: 0.14
+          voice: {fileID: 0}
+        - speaker: Yuri
+          text: I don't really have anywhere else to go.
+          seconds: 0
+          pauseAfter: 0.14
+          voice: {fileID: 0}
+      - id: check
+        label: Do you want me to check it out?
+        continues: 0
+        lines:
+        - speaker: Aki
+          text: Do you want me to check it out?
+          seconds: 0
+          pauseAfter: 0.14
+          voice: {fileID: 0}
+        - speaker: Yuri
+          text: No. Please don't.
+          seconds: 0
+          pauseAfter: 0.14
+          voice: {fileID: 0}
+        - speaker: Yuri
+          text: I don't think I want to know what's in there.
+          seconds: 0
+          pauseAfter: 0.14
+          voice: {fileID: 0}
+      onSilence: []
+      ending:
+      - speaker: Aki
+        text: Just keep your door locked, okay?
+        seconds: 0
+        pauseAfter: 0.14
+        voice: {fileID: 0}
+      - speaker: Aki
+        text: Message me if anything happens.
+        seconds: 0
+        pauseAfter: 0.14
+        voice: {fileID: 0}
+      - speaker: Yuri
+        text: Thanks.
+        seconds: 0
+        pauseAfter: 0.14
+        voice: {fileID: 0}
+    leaveDistance: 3.7
+  - id: n3.404.first
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Hi. Sorry to bother you. Did you have the TV on earlier?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Resident, 404
+      text: The kids watched something before dinner. I turned it off hours ago.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Okay. I'll check the hall.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.404.followup
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Did you hear anything out here just now?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Resident, 404
+      text: No. Everyone's asleep.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Right. Sorry. I'll put that in the report.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.infant
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Is that a baby?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.door
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: What the fuck?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.passenger
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Passenger
+      text: Excuse me.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Passenger
+      text: Do you know what time it is?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 5.5
+      choices:
+      - id: unknown
+        label: Sorry, I don't know.
+        continues: 0
+        lines:
+        - speaker: Aki
+          text: Sorry, I don't know.
+          seconds: 0
+          pauseAfter: 0.14
+          voice: {fileID: 0}
+        - speaker: Passenger
+          text: I see.
+          seconds: 0
+          pauseAfter: 0.14
+          voice: {fileID: 0}
+        - speaker: Passenger
+          text: Never mind, then.
+          seconds: 0
+          pauseAfter: 0.14
+          voice: {fileID: 0}
+      - id: why
+        label: Why? Are you waiting for someone?
+        continues: 0
+        lines:
+        - speaker: Aki
+          text: Why? Are you waiting for someone?
+          seconds: 0
+          pauseAfter: 0.14
+          voice: {fileID: 0}
+        - speaker: Passenger
+          text: I'm waiting for someone.
+          seconds: 0
+          pauseAfter: 0.14
+          voice: {fileID: 0}
+        - speaker: Passenger
+          text: They're usually here by now.
+          seconds: 0
+          pauseAfter: 0.14
+          voice: {fileID: 0}
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.banging
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Voice
+      text: Hey!
+      seconds: 0.8
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Voice
+      text: Please!
+      seconds: 0.9
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Voice
+      text: Let me out!
+      seconds: 1.35
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.impossible
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Wait.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: We don't have a camera in here.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.register
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: What?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: I didn't write this.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.discrepancy
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: I haven't even been in there. I'll send this back.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.storage
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Who leaves all their stuff behind like this?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: He's torn half the pages out.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.sato.saw
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Mrs. Sato
+      text: Have you noticed anything unusual outside lately?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: What do you mean?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: A woman.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: A very tall woman.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Actually, yeah. I saw someone on my way here.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: Did she see you?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: I don't think so.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: Don't go looking for her.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: And please make sure Yuri keeps those papers near her door.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: What's going on?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: Just promise me you'll check on her.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.sato.missed
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Mrs. Sato
+      text: Have you noticed anything unusual outside lately?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: What do you mean?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: A woman.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: A very tall woman.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: No. Why?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: Good. Let's hope it stays that way.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: Don't go looking for her.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: And please make sure Yuri keeps those papers near her door.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: What's going on?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: Just promise me you'll check on her.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.window.recognized
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Wait...
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: That's the woman from earlier.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.window.unknown
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Wait...
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Who was that?
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  - id: n3.end
+    category: 0
+    priority: 17
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Yeah. I'll try.
+      seconds: 0
+      pauseAfter: 0.14
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.7
+  routes: []

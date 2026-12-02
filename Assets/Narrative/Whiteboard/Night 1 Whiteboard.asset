@@ -12,4 +12,93 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d803eb8440827d84c836472f80adecf4, type: 3}
   m_Name: Night 1 Whiteboard
   m_EditorClassIdentifier: 
-  entries: []
+  entries:
+  - text: 13 NOV   /   NIGHT HANDOVER
+    area:
+      serializedVersion: 2
+      x: 56
+      y: 30
+      width: 1075
+      height: 66
+    letteringSize: 50
+    tilt: 0
+    ink: 1
+    paper: 0
+    crossedOut: 0
+  - text: 1. All outside visitors must be registered before entering the residential
+      floors.
+    area:
+      serializedVersion: 2
+      x: 55
+      y: 125
+      width: 1090
+      height: 92
+    letteringSize: 36
+    tilt: -0.3
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 2. Return all borrowed keys before leaving the building.
+    area:
+      serializedVersion: 2
+      x: 55
+      y: 227
+      width: 1090
+      height: 92
+    letteringSize: 36
+    tilt: 0.2
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 3. If the office telephone rings and nobody responds, hang up immediately.
+      Do not call the number back.
+    area:
+      serializedVersion: 2
+      x: 55
+      y: 329
+      width: 1090
+      height: 92
+    letteringSize: 36
+    tilt: -0.3
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 4. If the elevator suddenly stops between floors, face the mirror. Do not
+      turn around, even if you feel someone standing behind you.
+    area:
+      serializedVersion: 2
+      x: 55
+      y: 431
+      width: 1090
+      height: 92
+    letteringSize: 36
+    tilt: 0.2
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 5. If the elevator arrives without being called and nobody exits, allow
+      the doors to close before approaching it.
+    area:
+      serializedVersion: 2
+      x: 55
+      y: 533
+      width: 1090
+      height: 92
+    letteringSize: 36
+    tilt: -0.3
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 6. If you find personal belongings left by the previous guard, leave them
+      where they are.
+    area:
+      serializedVersion: 2
+      x: 55
+      y: 635
+      width: 1090
+      height: 92
+    letteringSize: 36
+    tilt: 0.2
+    ink: 0
+    paper: 0
+    crossedOut: 0

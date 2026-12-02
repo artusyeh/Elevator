@@ -13,13 +13,12 @@ public static partial class ApartmentBuilder
     {
         var night = AssetDatabase.LoadAssetAtPath<NightDefinition>(StoryResources + "Night 1.asset");
         var call = AssetDatabase.LoadAssetAtPath<NarrativeSequence>(StoryResources + "Silent Call.asset");
-        var lift = AssetDatabase.LoadAssetAtPath<NarrativeSequence>(StoryResources + "Empty Elevator.asset");
-        if(night==null || call==null || lift==null)throw new BuildFailedException("Night 1 assets are missing.");
-        ConfigureNightOneDialogue(night,call,lift);
+        if(night==null || call==null)throw new BuildFailedException("Night 1 assets are missing.");
+        ConfigureNightOneDialogue(night,call);
         AssetDatabase.SaveAssets();
     }
 
-    static void ConfigureNightOneDialogue(NightDefinition night, NarrativeSequence call, NarrativeSequence lift)
+    static void ConfigureNightOneDialogue(NightDefinition night, NarrativeSequence call)
     {
         var library = AssetDatabase.LoadAssetAtPath<DialogueLibrary>(NightOneDialoguePath);
         if(library==null)
@@ -61,8 +60,6 @@ public static partial class ApartmentBuilder
                 Entry("call.question",Narrative,true,false,Line("Hello?",1.45f,.95f,"Aki"),
                     Line("Can you hear me?",1.9f,0,"Aki")),
                 Entry("call.after",Narrative,true,false,Line("What the fuck was that?",3.25f)),
-                Entry("elevator.empty",Reaction,Line("Someone coming down?",2.1f,.6f),
-                    Line("...There's nobody in there.",2.4f)),
                 Entry("shift.done",Context,Line("Finally... I need some sleep.",2.55f)),
                 Entry("alley.home",Context,Line("Six more. Just six.",2.8f)),
                 Entry("alley.po",Reaction,Line("...Hello?",2.8f))
@@ -95,6 +92,13 @@ public static partial class ApartmentBuilder
             var entry=library.Find(id);
             if(entry!=null)entry.mandatory=true;
         }
+        var closeoutCopy=new[]{
+            Entry("elevator.empty",Reaction,Line("...There's nobody in there.",2.4f)),
+            Entry("reception.bell",Context,Line("Oh. Someone's at the window.",2.0f)),
+            Entry("reception.register",Context,Line("Right. I need to sign them in first.",2.5f))
+        };
+        library.entries=library.entries.Where(entry=>!closeoutCopy.Any(copy=>copy.id==entry.id))
+            .Concat(closeoutCopy).ToArray();
         EditorUtility.SetDirty(library);
         night.dialogue=library;
         call.cues = new[]{
@@ -106,15 +110,7 @@ public static partial class ApartmentBuilder
                 Condition(StoryEventKind.AudioCompleted,"call.disconnect"),.7f),
             WaitForDialogue("call.after")
         };
-        if(!lift.cues.Any(cue=>cue.actions.Any(action=>action.kind==NarrativeActionKind.Dialogue&&action.target=="elevator.empty")))
-        {
-            int close = Array.FindIndex(lift.cues,cue=>cue.actions.Any(action=>action.kind==NarrativeActionKind.ElevatorDoors));
-            if(close<0)throw new BuildFailedException("Empty Elevator is missing its closing cue.");
-            lift.cues = lift.cues.Take(close).Concat(new[]{
-                Cue(new[]{Action(NarrativeActionKind.Dialogue,"elevator.empty")})
-            }).Concat(lift.cues.Skip(close)).ToArray();
-        }
-        foreach(var asset in new UnityEngine.Object[]{night,call,lift})EditorUtility.SetDirty(asset);
+        foreach(var asset in new UnityEngine.Object[]{night,call})EditorUtility.SetDirty(asset);
     }
 
     const DialogueCategory Context = DialogueCategory.Context, Reminder = DialogueCategory.Reminder,

@@ -1,0 +1,722 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c01627ff263f9f449947774371c77d0, type: 3}
+  m_Name: Night 2 Dialogue
+  m_EditorClassIdentifier: 
+  entries:
+  - id: n2.arrival
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Great. More broken stuff.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.cat
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Shit... just a cat.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.cat.watch
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: What are you looking at?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.vending
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Huh. Free drink?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.sato.first
+    category: 2
+    priority: 18
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Mrs. Sato
+      text: Oh. You're the new girl.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Yeah. I'm here about the door latch.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: They didn't tell me the other one was leaving.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 6
+      choices:
+      - id: previous
+        label: What happened to the previous guard?
+        continues: 0
+        lines:
+        - speaker: Aki
+          text: What happened to the previous guard?
+          seconds: 0
+          pauseAfter: 0.15
+          voice: {fileID: 0}
+        - speaker: Mrs. Sato
+          text: I don't know, dear. His things were still here, though.
+          seconds: 0
+          pauseAfter: 0.15
+          voice: {fileID: 0}
+      - id: told
+        label: I wasn't told much about him.
+        continues: 0
+        lines:
+        - speaker: Aki
+          text: I wasn't told much about him.
+          seconds: 0
+          pauseAfter: 0.15
+          voice: {fileID: 0}
+        - speaker: Mrs. Sato
+          text: I suppose they wouldn't tell you much.
+          seconds: 0
+          pauseAfter: 0.15
+          voice: {fileID: 0}
+      - id: latch
+        label: Let me take a look at your door.
+        continues: 0
+        lines:
+        - speaker: Aki
+          text: Let me take a look at your door.
+          seconds: 0
+          pauseAfter: 0.15
+          voice: {fileID: 0}
+        - speaker: Mrs. Sato
+          text: Of course. Sorry to keep you.
+          seconds: 0
+          pauseAfter: 0.15
+          voice: {fileID: 0}
+      onSilence: []
+      ending: []
+    leaveDistance: 3.6
+  - id: n2.sato.paper
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: What's all this for?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: Just leave them where they are, dear.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: The paper too?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: Especially the paper.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Is this some kind of religious thing?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: Something like that.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.sato.loose
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Everything alright?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: Yes. Just make sure they stay there.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.extinguisher
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Fucking hell.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.yuri.lift
+    category: 2
+    priority: 18
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Yuri
+      text: Hey. You're the new security guard, right?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Yeah. Second night.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: How are you liking it here?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 4.5
+      choices:
+      - id: quiet
+        label: It's alright. Pretty quiet.
+        continues: 0
+        lines:
+        - speaker: Aki
+          text: It's alright. Pretty quiet.
+          seconds: 0
+          pauseAfter: 0.15
+          voice: {fileID: 0}
+        - speaker: Yuri
+          text: Yeah... quiet isn't always a good thing here.
+          seconds: 0
+          pauseAfter: 0.15
+          voice: {fileID: 0}
+      - id: creepy
+        label: Honestly, it's a little creepy.
+        continues: 0
+        lines:
+        - speaker: Aki
+          text: Honestly, it's a little creepy.
+          seconds: 0
+          pauseAfter: 0.15
+          voice: {fileID: 0}
+        - speaker: Yuri
+          text: Oh, thank God. I thought it was just me.
+          seconds: 0
+          pauseAfter: 0.15
+          voice: {fileID: 0}
+      - id: money
+        label: I'm just here for the money.
+        continues: 0
+        lines:
+        - speaker: Aki
+          text: I'm just here for the money.
+          seconds: 0
+          pauseAfter: 0.15
+          voice: {fileID: 0}
+        - speaker: Yuri
+          text: Same. You wouldn't believe how cheap my rent is.
+          seconds: 0
+          pauseAfter: 0.15
+          voice: {fileID: 0}
+      onSilence: []
+      ending:
+      - speaker: Yuri
+        text: I'm Yuri, by the way. Room 503.
+        seconds: 0
+        pauseAfter: 0.15
+        voice: {fileID: 0}
+      - speaker: Aki
+        text: Aki.
+        seconds: 0
+        pauseAfter: 0.15
+        voice: {fileID: 0}
+      - speaker: Yuri
+        text: Nice to meet you.
+        seconds: 0
+        pauseAfter: 0.15
+        voice: {fileID: 0}
+    leaveDistance: 3.6
+  - id: n2.yuri.noise
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Yuri
+      text: Actually, can I ask you something?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Sure.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: Does anyone live in 502?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: I don't think so. Why?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: I keep hearing someone in there.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: Mostly late at night.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Could be coming from another floor.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: Yeah. Probably.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.yuri.time
+    category: 2
+    priority: 18
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Yuri
+      text: Oh, do you know what time it is?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 4
+      choices:
+      - id: unsure
+        label: Sorry, I don't know.
+        continues: 0
+        lines:
+        - speaker: Aki
+          text: Sorry, I don't know.
+          seconds: 0
+          pauseAfter: 0.15
+          voice: {fileID: 0}
+        - speaker: Yuri
+          text: It's alright. I'll check when I get in.
+          seconds: 0
+          pauseAfter: 0.15
+          voice: {fileID: 0}
+      - id: late
+        label: Getting late, I think.
+        continues: 0
+        lines:
+        - speaker: Aki
+          text: Getting late, I think.
+          seconds: 0
+          pauseAfter: 0.15
+          voice: {fileID: 0}
+        - speaker: Yuri
+          text: Yeah. Guess I should get going.
+          seconds: 0
+          pauseAfter: 0.15
+          voice: {fileID: 0}
+      onSilence: []
+      ending: []
+    leaveDistance: 3.6
+  - id: n2.yuri.clock
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: It's {time}.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: Thanks.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.washer
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Jesus!
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Okay. Something's definitely broken.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.unplugged
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: That should do it.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.restart
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: What the fuck?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.steps
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Someone there?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Just keep walking.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.sato.note
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Mrs. Sato
+      text: Have you met the young woman upstairs? The one in 503?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Yuri?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: Yes. That's her.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: Could you give her something for me?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Sure. What is it?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: Just tell her to keep it near her door.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.yuri.note
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Yuri
+      text: Oh. From Mrs. Sato?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Yeah. She said to keep it near your door.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: She's always giving me these things.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Do you know what they're for?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: Not really. I think she worries too much.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: Tell her I said thanks, though.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.tube
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Goddammit!
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.window
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Jesus fucking Christ!
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: What the hell was that?
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.po
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: There it is again...
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: n2.finally
+    category: 0
+    priority: 16
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Finally.
+      seconds: 0
+      pauseAfter: 0.15
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  - id: resident.knock.601
+    category: 0
+    priority: 8
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: Mr. Nakamura
+      text: Evening. Everything all right?
+      seconds: 0
+      pauseAfter: 0.18
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Yeah, just doing the rounds.
+      seconds: 0
+      pauseAfter: 0.18
+      voice: {fileID: 0}
+    - speaker: Mr. Nakamura
+      text: Ah. Good night, then.
+      seconds: 0
+      pauseAfter: 0.18
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.5
+  routes: []

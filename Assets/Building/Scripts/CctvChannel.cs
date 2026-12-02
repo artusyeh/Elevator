@@ -16,6 +16,18 @@ public sealed class CctvChannel : MonoBehaviour
     public RenderTexture Texture { get; private set; }
     public int RenderCount { get; private set; }
     public bool Powered=>isActiveAndEnabled&&locationAvailable&&feedEnabled&&cameraSource!=null&&BuildingPower.IsPowered(circuit);
+    public void SetZoom(float factor)
+    {
+        if(!Powered)return;
+        factor=Mathf.Clamp(factor,1,4);
+        if(baseFieldOfView<=0){baseFieldOfView=cameraSource.fieldOfView;baseOrthoSize=cameraSource.orthographicSize;}
+        if(Mathf.Approximately(zoom,factor))return;
+        zoom=factor;
+        if(cameraSource.orthographic)cameraSource.orthographicSize=baseOrthoSize/factor;
+        else cameraSource.fieldOfView=baseFieldOfView/factor;
+        StoryDirector.Active?.Publish(StoryEventKind.CctvZoomed,"camera."+cameraNumber);
+    }
+    float zoom=1,baseFieldOfView,baseOrthoSize;
     public void RenderFeed()
     {
         if(!Powered)return;

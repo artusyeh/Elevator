@@ -1,0 +1,465 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 078f9375ebdb4d4c87386fc06dd0f05f, type: 3}
+  m_Name: Night 3 Encounters
+  m_EditorClassIdentifier: 
+  encounters:
+  - id: n3.infant
+    night: 3
+    startArea: 
+    step: work
+    previousEncounter: 
+    safeSpawn: 
+    restoreBindings: []
+    completedJobs: 0
+    essential: 0
+    requireElevator: 0
+    requireNpcFree: 0
+    requireFreeHands: 1
+    trigger:
+      kind: 0
+      target: n3.infant.arm
+      value: 
+      checkCurrentStateOnEnter: 0
+    completion:
+      kind: 0
+      target: n3.infant.end
+      value: 
+      checkCurrentStateOnEnter: 0
+    requireAuthoredEnding: 1
+    minimumForwardDistance: 0
+    followingFootsteps: 0
+    footstepsAheadOnReturn: 0
+    duration: 10
+    rules:
+    - id: approach
+      test: 8
+      target: n3.infant.approach
+      response: 
+      threshold: 110
+      penalty: 1
+      corruption: -1
+      repeatAfter: 0
+      effect: 3
+      intensity: 0.39
+      effectSeconds: 1.35
+      onSuccess: []
+      onViolation:
+      - kind: 6
+        target: n3.infant.violation
+        completionId: 
+        text: 
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      phoneTime: 
+      phoneChoiceDialogue: 
+      onPhoneLowered: []
+    introduction: []
+    ending: []
+    openingCue: 0
+    openingEffect: 0
+    deathIntroSeconds: 0.7
+    deathIntro: {fileID: 0}
+    deathOpeningActions: []
+  - id: n3.time
+    night: 3
+    startArea: 
+    step: work
+    previousEncounter: 
+    safeSpawn: 
+    restoreBindings: []
+    completedJobs: 0
+    essential: 0
+    requireElevator: 0
+    requireNpcFree: 0
+    requireFreeHands: 1
+    trigger:
+      kind: 0
+      target: n3.time.arm
+      value: 
+      checkCurrentStateOnEnter: 0
+    completion:
+      kind: 0
+      target: n3.time.end
+      value: 
+      checkCurrentStateOnEnter: 0
+    requireAuthoredEnding: 1
+    minimumForwardDistance: 0
+    followingFootsteps: 0
+    footstepsAheadOnReturn: 0
+    duration: 10
+    rules:
+    - id: check-phone
+      test: 5
+      target: 
+      response: 
+      threshold: 110
+      penalty: 1
+      corruption: -1
+      repeatAfter: 0
+      effect: 3
+      intensity: 0.39
+      effectSeconds: 1.35
+      onSuccess: []
+      onViolation:
+      - kind: 6
+        target: n3.time.violation
+        completionId: 
+        text: 
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      phoneTime: '02:13'
+      freezePhoneUntilEnd: 1
+      phoneChoiceDialogue: n3.passenger
+      onPhoneLowered:
+      - kind: 6
+        target: n3.time.lowered
+        completionId: 
+        text: 
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+    introduction: []
+    ending: []
+    openingCue: 0
+    openingEffect: 0
+    deathIntroSeconds: 0.7
+    deathIntro: {fileID: 0}
+    deathOpeningActions: []
+  - id: n3.banging
+    night: 3
+    startArea: 
+    step: work
+    previousEncounter: 
+    safeSpawn: 
+    restoreBindings: []
+    completedJobs: 0
+    essential: 0
+    requireElevator: 0
+    requireNpcFree: 0
+    requireFreeHands: 1
+    trigger:
+      kind: 0
+      target: n3.banging.arm
+      value: 
+      checkCurrentStateOnEnter: 0
+    completion:
+      kind: 0
+      target: n3.banging.end
+      value: 
+      checkCurrentStateOnEnter: 0
+    requireAuthoredEnding: 1
+    minimumForwardDistance: 0
+    followingFootsteps: 0
+    footstepsAheadOnReturn: 0
+    duration: 10
+    rules:
+    - id: enter
+      test: 3
+      target: n3.banging.cabin
+      response: 
+      threshold: 110
+      penalty: 2
+      corruption: -1
+      repeatAfter: 0
+      effect: 3
+      intensity: 0.39
+      effectSeconds: 1.35
+      onSuccess: []
+      onViolation:
+      - kind: 6
+        target: n3.banging.violation
+        completionId: 
+        text: 
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      phoneTime: 
+      phoneChoiceDialogue: 
+      onPhoneLowered: []
+    introduction: []
+    ending: []
+    openingCue: 0
+    openingEffect: 0
+    deathIntroSeconds: 0.7
+    deathIntro: {fileID: 0}
+    deathOpeningActions: []
+  - id: n3.white
+    night: 3
+    startArea: 
+    step: work
+    previousEncounter: 
+    safeSpawn: 
+    restoreBindings: []
+    completedJobs: 0
+    essential: 0
+    requireElevator: 0
+    requireNpcFree: 0
+    requireFreeHands: 1
+    trigger:
+      kind: 0
+      target: n3.white.arm
+      value: 
+      checkCurrentStateOnEnter: 0
+    completion:
+      kind: 0
+      target: n3.white.end
+      value: 
+      checkCurrentStateOnEnter: 0
+    requireAuthoredEnding: 1
+    minimumForwardDistance: 0
+    followingFootsteps: 0
+    footstepsAheadOnReturn: 0
+    duration: 10
+    rules:
+    - id: watch
+      test: 8
+      target: n3.white.watch
+      response: 
+      threshold: 110
+      penalty: 2
+      corruption: -1
+      repeatAfter: 0
+      effect: 3
+      intensity: 0.39
+      effectSeconds: 1.35
+      onSuccess: []
+      onViolation:
+      - kind: 6
+        target: n3.white.violation
+        completionId: 
+        text: 
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      phoneTime: 
+      phoneChoiceDialogue: 
+      onPhoneLowered: []
+    - id: zoom
+      test: 8
+      target: n3.white.zoom
+      response: 
+      threshold: 110
+      penalty: 2
+      corruption: -1
+      repeatAfter: 0
+      effect: 3
+      intensity: 0.39
+      effectSeconds: 1.35
+      onSuccess: []
+      onViolation:
+      - kind: 6
+        target: n3.white.violation
+        completionId: 
+        text: 
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      phoneTime: 
+      phoneChoiceDialogue: 
+      onPhoneLowered: []
+    - id: return
+      test: 8
+      target: n3.white.return
+      response: 
+      threshold: 110
+      penalty: 2
+      corruption: -1
+      repeatAfter: 0
+      effect: 3
+      intensity: 0.39
+      effectSeconds: 1.35
+      onSuccess: []
+      onViolation:
+      - kind: 6
+        target: n3.white.violation
+        completionId: 
+        text: 
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      phoneTime: 
+      phoneChoiceDialogue: 
+      onPhoneLowered: []
+    introduction: []
+    ending: []
+    openingCue: 0
+    openingEffect: 0
+    deathIntroSeconds: 0.7
+    deathIntro: {fileID: 0}
+    deathOpeningActions: []
+  - id: n3.officefeed
+    night: 3
+    startArea: 
+    step: work
+    previousEncounter: 
+    safeSpawn: 
+    restoreBindings: []
+    completedJobs: 0
+    essential: 0
+    requireElevator: 0
+    requireNpcFree: 0
+    requireFreeHands: 1
+    trigger:
+      kind: 0
+      target: n3.officefeed.arm
+      value: 
+      checkCurrentStateOnEnter: 0
+    completion:
+      kind: 0
+      target: n3.officefeed.end
+      value: 
+      checkCurrentStateOnEnter: 0
+    requireAuthoredEnding: 1
+    minimumForwardDistance: 0
+    followingFootsteps: 0
+    footstepsAheadOnReturn: 0
+    duration: 10
+    rules:
+    - id: watch
+      test: 8
+      target: n3.officefeed.watch
+      response: 
+      threshold: 110
+      penalty: 2
+      corruption: -1
+      repeatAfter: 0
+      effect: 3
+      intensity: 0.39
+      effectSeconds: 1.35
+      onSuccess: []
+      onViolation:
+      - kind: 6
+        target: n3.officefeed.violation
+        completionId: 
+        text: 
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      phoneTime: 
+      phoneChoiceDialogue: 
+      onPhoneLowered: []
+    introduction: []
+    ending: []
+    openingCue: 0
+    openingEffect: 0
+    deathIntroSeconds: 0.7
+    deathIntro: {fileID: 0}
+    deathOpeningActions: []
+  - id: n3.register
+    night: 3
+    startArea: 
+    step: work
+    previousEncounter: 
+    safeSpawn: 
+    restoreBindings: []
+    completedJobs: 0
+    essential: 0
+    requireElevator: 0
+    requireNpcFree: 0
+    requireFreeHands: 1
+    trigger:
+      kind: 0
+      target: n3.register.arm
+      value: 
+      checkCurrentStateOnEnter: 0
+    completion:
+      kind: 0
+      target: n3.register.end
+      value: 
+      checkCurrentStateOnEnter: 0
+    requireAuthoredEnding: 1
+    minimumForwardDistance: 0
+    followingFootsteps: 0
+    footstepsAheadOnReturn: 0
+    duration: 10
+    rules:
+    - id: write
+      test: 8
+      target: n3.register.write
+      response: 
+      threshold: 110
+      penalty: 1
+      corruption: -1
+      repeatAfter: 0
+      effect: 3
+      intensity: 0.39
+      effectSeconds: 1.35
+      onSuccess: []
+      onViolation:
+      - kind: 6
+        target: n3.register.violation
+        completionId: 
+        text: 
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      phoneTime: 
+      phoneChoiceDialogue: 
+      onPhoneLowered: []
+    introduction: []
+    ending: []
+    openingCue: 0
+    openingEffect: 0
+    deathIntroSeconds: 0.7
+    deathIntro: {fileID: 0}
+    deathOpeningActions: []
+  recovery:
+    area: office.zone
+    steps:
+    - work
+    - return
+    - closeout
+    - report
+    unsafeSignal: 
+    pointsPerMinute: 18
+  breathing: {fileID: 8300000, guid: b0452ea29465fb0488aea894d40d44e2, type: 3}
+  distantVocalization: {fileID: 8300000, guid: 6189eca966075644280939a6cfd937c0, type: 3}
+  deathSeconds: 9
+  collapseWindow: {x: 0.14, y: 0.58}
+  darknessWindow: {x: 0.84, y: 0.995}
+  bands:
+  - minimum: 30
+    interval: {x: 18, y: 32}
+    intensity: 0.24
+    seconds: 1.8
+    effects: 0000000001000000
+  - minimum: 60
+    interval: {x: 12, y: 24}
+    intensity: 0.48
+    seconds: 1.8
+    effects: 0200000004000000
+  - minimum: 80
+    interval: {x: 8, y: 16}
+    intensity: 0.68
+    seconds: 2.6
+    effects: 040000000000000002000000

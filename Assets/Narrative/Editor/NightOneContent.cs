@@ -17,7 +17,10 @@ public static partial class ApartmentBuilder
     static NarrativeSequence.Cue Cue(NarrativeAction[] actions,StoryCondition wait=null,float delay=0)=>new NarrativeSequence.Cue{actions=actions,completion=wait,waitForCompletion=wait!=null,delay=delay,timeout=75};
     const string DaytimeHandover = "I left you a list on the board by the mailboxes. One of the cameras cut out this afternoon. A couple of things upstairs need looking at too.";
     const string HandoverNotice = "Four checks tonight. Your list is under Tasks. The notes from the day crew are under Maintenance.";
-    const string SignInMessage = "Once you're in the office, open Apartment Management and tap Start shift. Leave his stuff where it is, okay?";
+    const string AppCheck = "You've got the Apartment Management app on your phone, right? That's where you clock in.";
+    const string OfficeKeyMessage = "I left the security office key in the utility room on the first floor.";
+    const string SignInMessage = "Once you're in the office, open Apartment Management and tap Start shift.";
+    const string ReceptionHandover = "One more thing. If the bell rings, check the office window and ask what room they're here for. Sign deliveries and other visitors in with the register on your desk. Residents can go straight up.";
 
     static PhoneManagementData.Request[] NightOneDaytimeRequests() => new[] {
         DayReport("N1-CCTV", "16:40", "Intermittent camera feed", "Security office / 1F utility room", "One feed went out twice this afternoon. Check it after you sign in. If it goes again, switch CCTV CAMERAS off and back on."),
@@ -76,15 +79,6 @@ public static partial class ApartmentBuilder
     {
         System.IO.Directory.CreateDirectory(StoryResources);System.IO.Directory.CreateDirectory("Assets/Narrative/Documents");AssetDatabase.Refresh();
         var call=StoryAsset<NarrativeSequence>(StoryResources+"Silent Call.asset");call.sequenceId="silent-call";
-        var lift=StoryAsset<NarrativeSequence>(StoryResources+"Empty Elevator.asset");lift.sequenceId="empty-elevator";
-        lift.cues=new[]{
-            Cue(new[]{Action(NarrativeActionKind.SeatLock,"security.chair",value:true),Action(NarrativeActionKind.CctvChannel,"lift.monitor",number:-1),Action(NarrativeActionKind.Elevator,"lift",number:1)},Condition(StoryEventKind.ElevatorArrived,"1",current:true)),
-            Cue(new[]{Action(NarrativeActionKind.Elevator,"lift",number:6)},Condition(StoryEventKind.ElevatorArrived,"6",current:true)),
-            Cue(new NarrativeAction[0],Condition(StoryEventKind.Signal,"elevator.opened",current:true)),
-            Cue(new[]{Action(NarrativeActionKind.Elevator,"lift",number:1)},Condition(StoryEventKind.ElevatorArrived,"1",current:true),3),
-            Cue(new NarrativeAction[0],Condition(StoryEventKind.Signal,"elevator.opened",current:true)),
-            Cue(new[]{Action(NarrativeActionKind.ElevatorDoors,"lift",value:false)},Condition(StoryEventKind.Signal,"elevator.closed",current:true),4),
-            Cue(new[]{Action(NarrativeActionKind.SeatLock,"security.chair",value:false)})};
         var data=StoryAsset<PhoneManagementData>(StoryResources+"Night 1 Work.asset");
         data.assignments=new[]{
             new PhoneManagementData.Assignment{id="handover",title="Shift handover",location="Lobby and security office",description="Read the whiteboard, sign in, then read Regulations. If you're taking the stairs, the key's on the board in the office."},
@@ -121,6 +115,7 @@ public static partial class ApartmentBuilder
         var night=StoryAsset<NightDefinition>(StoryResources+"Night 1.asset");night.nightNumber=1;night.title="The New Hire";night.protagonist="Aki";night.date=NightDefinition.CampaignStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);night.startSeconds=21*3600+50*60;night.management=data;
         night.environment=AssetDatabase.LoadAssetAtPath<DailyEnvironmentProfile>(StoryResources+"Night 1 Environment.asset");
         AuthorWorkEncounters(night);
+        night.unattendedOfficeLift=true;
         night.managementNotice=HandoverNotice;
         night.openingLines=new[]{"Two months behind on rent.","Then I get a call about a night shift. Twenty-four thousand yen.","He didn't even ask for an interview.","I said yes before he could change his mind."};
         string HistoryStamp(int dayOffset, int hour, int minute) => night.CalendarDate
@@ -132,11 +127,12 @@ public static partial class ApartmentBuilder
             new PhoneStoryMessage{id="rent.4",contact="Landlord",time=HistoryStamp(0,17,49),body="I got a job. First shift tonight. I'll send what I can when I get paid.",outgoing=true,read=true}};
         night.approachMessages=new[]{new PhoneStoryMessage{id="approach.office",contact="Supervisor",body=DaytimeHandover},new PhoneStoryMessage{id="approach.guard",contact="Supervisor",body="The last guard hasn't been in for a few days. He won't pick up. I figured he'd quit."},new PhoneStoryMessage{id="approach.belongings",contact="Supervisor",body="His jacket's still in the office. Leave it there for now. I'll call him again tomorrow."}};
         var beats=new List<NarrativeBeat>();
-        beats.Add(Beat("arrival","Get to Aoba Apartments","Follow the alley to the apartment entrance. Press Tab to check the supervisor's message.",new[]{Condition(StoryEventKind.AreaEntered,"Apartment")},new[]{Action(NarrativeActionKind.LightingMood,value:false),Action(NarrativeActionKind.Message,"Supervisor","Hi Aki, it's the building supervisor. Aoba Apartments is right at the end of the lane. ¥24,000 a night, like we said.",completion:"intro.supervisor")}));
-        var handover=Beat("handover.board","Read the handover board","Read the whiteboard beside the mailboxes before signing in.",new[]{Condition(StoryEventKind.Signal,ShiftWhiteboard.ReadSignal)});
+        beats.Add(Beat("arrival","Get to Aoba Apartments","Follow the alley to the apartment entrance. Press Tab to check the supervisor's message.",new[]{Condition(StoryEventKind.AreaEntered,"Apartment")},new[]{Action(NarrativeActionKind.LightingMood,value:false),Action(NarrativeActionKind.Message,"Supervisor","Hi Aki, it's the building supervisor. Aoba Apartments is right at the end of the lane. ¥24,000 a night, like we said.",completion:"intro.supervisor"),Action(NarrativeActionKind.Message,"Supervisor",AppCheck,completion:"intro.app")}));
+        var handover=Beat("handover.board","Read the handover board","Read the whiteboard beside the mailboxes before signing in.",new[]{Condition(StoryEventKind.Signal,ShiftWhiteboard.ReadSignal)},message:OfficeKeyMessage);
         beats.Add(handover);
         beats.Add(Beat("begin","Start the night shift","The office key is in the utility room. Once you're inside the office, tap Start shift in Apartment Management.",new[]{Condition(StoryEventKind.ItemCollected,"Management",current:true),Condition(StoryEventKind.DoorUnlocked,"office.door",current:true),Condition(StoryEventKind.Signal,"shift.begin")},new[]{Action(NarrativeActionKind.SetTime,number:22*3600),Action(NarrativeActionKind.TaskStatus,"handover","InProgress")},message:SignInMessage));
-        beats.Add(Beat("rules","Read the night regulations","Open Management → Regulations and read to the bottom.",new[]{Condition(StoryEventKind.Signal,"rules.read")}));
+        beats.Add(Beat("rules","Read the night regulations","Open Management → Regulations and read to the bottom.",new[]{Condition(StoryEventKind.Signal,"rules.read")},
+            new[]{Action(NarrativeActionKind.Message,"Supervisor",ReceptionHandover,completion:"reception.handover")}));
         beats[beats.Count-1].completionPause=.65f;
         beats.Add(Beat("work","","",new[]{Condition(StoryEventKind.Signal,NightDefinition.WorkCompleteSignal)},
             new[]{Circuit("CCTV Monitors",true),Circuit("CCTV Cameras",true),
@@ -146,12 +142,11 @@ public static partial class ApartmentBuilder
                 Action(NarrativeActionKind.Message,"Maintenance","That call about the buzzing light came in at 16:55. It's halfway down the hall on 4F. I put the report under Maintenance.",completion:"report.light.4")}));
         beats.Add(Beat("return","Return to the security office","The office is on the first floor.",new[]{Condition(StoryEventKind.AreaEntered,"office.zone",current:true)},new[]{Action(NarrativeActionKind.SetTime,number:26*3600),Action(NarrativeActionKind.TaskStatus,"entrance","InProgress")}));
         beats.Add(Beat("returnkey","Return the borrowed key","Hang the stairwell key back on its hook in the office.",new[]{Condition(StoryEventKind.ItemReturned,"Stairwell",current:true)}));
-        beats.Add(Beat("charge","Put your phone on the charger","Press E at the desk charger to put your phone down.",new[]{Condition(StoryEventKind.Signal,"phone.docked",current:true)},new[]{Action(NarrativeActionKind.SetTime,number:26*3600+13*60)}));
-        beats.Add(Beat("telephone","Answer the desk telephone","Press E at the desk phone to pick up.",new[]{Condition(StoryEventKind.SequenceCompleted,"silent-call")},new[]{Action(NarrativeActionKind.RingTelephone,"desk.telephone"),Action(NarrativeActionKind.Elevator,"lift",number:1)},new[]{Action(NarrativeActionKind.Record,"Telephone call","No answer. Caller hung up.")}));
-        beats.Add(Beat("sit","Sit at the security desk","Look at the security chair and press E to sit down.",new[]{Condition(StoryEventKind.Sitting,"security.chair")}));
-        var empty=Beat("empty","","",new[]{Condition(StoryEventKind.SequenceCompleted,"empty-elevator")},new[]{Action(NarrativeActionKind.SetTime,number:26*3600+16*60)});empty.scriptedSequence=lift;beats.Add(empty);
-        beats.Add(Beat("collect","Collect your phone","Pick up your phone from the desk charger.",new[]{Condition(StoryEventKind.Signal,"phone.collected",current:true)},new[]{Action(NarrativeActionKind.SetTime,number:29*3600+45*60)}));
-        beats.Add(Beat("report","Submit the nightly report","In the security office, open Management → Records → Submit report.",new[]{Condition(StoryEventKind.Signal,"report.submitted")}));
+        beats.Add(Beat("telephone","Answer the desk telephone","Press E at the desk phone to pick up.",new[]{Condition(StoryEventKind.SequenceCompleted,"silent-call")},
+            new[]{Action(NarrativeActionKind.SetTime,number:26*3600+13*60),Action(NarrativeActionKind.RingTelephone,"desk.telephone")},
+            new[]{Action(NarrativeActionKind.Record,"Telephone call","No answer. Caller hung up.")}));
+        beats.Add(Beat("report","Submit the nightly report","In the security office, open Management → Records → Submit report.",new[]{Condition(StoryEventKind.Signal,"report.submitted")},
+            new[]{Action(NarrativeActionKind.SetTime,number:29*3600+45*60)}));
         beats.Add(Beat("leave","","",new[]{Condition(StoryEventKind.AreaEntered,"Alley")},new[]{Action(NarrativeActionKind.SetFlag,"leave.allowed",value:true),Action(NarrativeActionKind.TaskStatus,"entrance","Completed"),Action(NarrativeActionKind.SetTime,number:30*3600)},message:"Got it, thanks. Head home. I'll read through it in the morning."));
         beats.Add(Beat("alley.trigger","","",new[]{Condition(StoryEventKind.AreaEntered,"alley.voice.zone")}));
         var voice=Beat("alley.voice","","",new[]{Condition(StoryEventKind.AudioCompleted,"alley.voice.done")},new[]{Action(NarrativeActionKind.Sound,"alley.voice",number:.35f,audio:"Distant Po",completion:"alley.voice.done")});beats.Add(voice);
@@ -165,8 +160,8 @@ public static partial class ApartmentBuilder
         Document("Guard Jacket","The abandoned jacket","Black leather. The cuffs are worn smooth.\n\nAn old bus ticket in one pocket. A pen in the other. It won't write.");
         Document("Coffee Mug","A cold cup of coffee","There's a dried ring inside and a little coffee left at the bottom.");
         Document("Night Regulations","Night-shift regulations",string.Join("\n\n",AssetDatabase.LoadAssetAtPath<PhoneContent>("Assets/Phone/Prototype Content.asset").regulations));
-        ConfigureNightOneDialogue(night,call,lift);
-        foreach(var asset in new UnityEngine.Object[]{call,lift,data,night})EditorUtility.SetDirty(asset);AssetDatabase.SaveAssets();return $"Night 1 authored: {beats.Count} story steps, four independent jobs, and the authored encounters.";
+        ConfigureNightOneDialogue(night,call);
+        foreach(var asset in new UnityEngine.Object[]{call,data,night})EditorUtility.SetDirty(asset);AssetDatabase.SaveAssets();return $"Night 1 authored: {beats.Count} story steps, four independent jobs, and the authored encounters.";
     }
     static void Document(string file,string title,string body){var doc=StoryAsset<NarrativeDocument>("Assets/Narrative/Documents/"+file+".asset");doc.documentId=file.ToLowerInvariant().Replace(" ","-");doc.title=title;doc.body=body;EditorUtility.SetDirty(doc);}
 }

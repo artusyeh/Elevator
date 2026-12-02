@@ -1,5 +1,5 @@
 using System;
-[Serializable]public enum StoryEventKind { Signal,AreaEntered,AreaLeft,Interaction,ItemCollected,ItemReturned,DoorUnlocked,CircuitChanged,PhonePageViewed,MessageRead,Sitting,Standing,ElevatorArrived,CctvViewed,DialogueCompleted,AnimationCompleted,SequenceCompleted,AudioCompleted,DoorOpened,DoorClosed,IncorrectInteraction }
+[Serializable]public enum StoryEventKind { Signal,AreaEntered,AreaLeft,Interaction,ItemCollected,ItemReturned,DoorUnlocked,CircuitChanged,PhonePageViewed,MessageRead,Sitting,Standing,ElevatorArrived,CctvViewed,DialogueCompleted,AnimationCompleted,SequenceCompleted,AudioCompleted,DoorOpened,DoorClosed,IncorrectInteraction,CctvSwitched,CctvZoomed,ProtectionRemoved,DialogueStarted,DialogueResponse,DialogueContinued,DialogueSilence,DialogueLeft }
 [Serializable]public class StoryCondition
 {
     public StoryEventKind kind;

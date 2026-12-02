@@ -1,0 +1,368 @@
+{
+  "materials": [
+    {
+      "name": "Aki_FabricFallback",
+      "color": [
+        0.13,
+        0.18,
+        0.22
+      ],
+      "smoothness": 0.25,
+      "metallic": 0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_Skin",
+      "color": [
+        0.84,
+        0.82,
+        0.8
+      ],
+      "smoothness": 0.51,
+      "metallic": 0.0,
+      "baseMap": "AkiSkin",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_Eyes",
+      "color": [
+        0.91,
+        0.92,
+        0.93
+      ],
+      "smoothness": 0.685,
+      "metallic": 0.0,
+      "baseMap": "AkiEyes",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_BrowRoots",
+      "color": [
+        0.043,
+        0.027,
+        0.019
+      ],
+      "smoothness": 0.09,
+      "metallic": 0.0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_BrowsSoftBlackBrownHairs",
+      "color": [
+        0.013000000268220901,
+        0.00930000003427267,
+        0.009100000374019146
+      ],
+      "smoothness": 0.31,
+      "metallic": 0.0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_BrowsWarmSparseTips",
+      "color": [
+        0.039000000804662704,
+        0.026000000536441803,
+        0.02199999988079071
+      ],
+      "smoothness": 0.28,
+      "metallic": 0.0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_LashesNaturalCharcoalUpper",
+      "color": [
+        0.01899999938905239,
+        0.012000000104308128,
+        0.010999999940395355
+      ],
+      "smoothness": 0.41,
+      "metallic": 0.0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_LashesFinerLowerLashes",
+      "color": [
+        0.04100000113248825,
+        0.027000000700354576,
+        0.023000000044703484
+      ],
+      "smoothness": 0.35,
+      "metallic": 0.0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_MetalBrushedNickelHairClip",
+      "color": [
+        0.3199999928474426,
+        0.3499999940395355,
+        0.36000001430511475
+      ],
+      "smoothness": 0.64,
+      "metallic": 0.73,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_HairLining",
+      "color": [
+        0.49,
+        0.47,
+        0.465
+      ],
+      "smoothness": 0.26,
+      "metallic": 0.0,
+      "baseMap": "AkiHair",
+      "normalMap": "",
+      "twoSided": true
+    },
+    {
+      "name": "Aki_Uniform",
+      "color": [
+        0.315,
+        0.425,
+        0.545
+      ],
+      "smoothness": 0.29,
+      "metallic": 0.0,
+      "baseMap": "AkiUniform",
+      "normalMap": "AkiUniformNormal",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_Trousers",
+      "color": [
+        0.38,
+        0.57,
+        0.93
+      ],
+      "smoothness": 0.21,
+      "metallic": 0.0,
+      "baseMap": "AkiTrousers",
+      "normalMap": "AkiTrousersNormal",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_FabricTurnedNavyHems",
+      "color": [
+        0.03099999949336052,
+        0.04800000041723251,
+        0.0729999989271164
+      ],
+      "smoothness": 0.22,
+      "metallic": 0.0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_UniformReinforcedFoldAndPlacket",
+      "color": [
+        0.09700000286102295,
+        0.13899999856948853,
+        0.17599999904632568
+      ],
+      "smoothness": 0.257,
+      "metallic": 0.0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_UniformBlueGrayPoplinConstruction",
+      "color": [
+        0.10899999737739563,
+        0.1509999930858612,
+        0.1850000023841858
+      ],
+      "smoothness": 0.268,
+      "metallic": 0.0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_UniformStitch",
+      "color": [
+        0.09300000220537186,
+        0.125,
+        0.15000000596046448
+      ],
+      "smoothness": 0.13,
+      "metallic": 0.0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_UniformCharcoalNavyButtons",
+      "color": [
+        0.020999999716877937,
+        0.035999998450279236,
+        0.04800000041723251
+      ],
+      "smoothness": 0.52,
+      "metallic": 0.0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_UniformButtonThreadWells",
+      "color": [
+        0.009999999776482582,
+        0.01600000075995922,
+        0.023000000044703484
+      ],
+      "smoothness": 0.3,
+      "metallic": 0.0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_LeatherCharcoalUtilityBelt",
+      "color": [
+        0.01899999938905239,
+        0.020999999716877937,
+        0.024000000208616257
+      ],
+      "smoothness": 0.45,
+      "metallic": 0.0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_ThreadMutedCoolGray",
+      "color": [
+        0.0949999988079071,
+        0.11299999803304672,
+        0.11999999731779099
+      ],
+      "smoothness": 0.12,
+      "metallic": 0.0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_MetalBlackenedSteelBuckle",
+      "color": [
+        0.11299999803304672,
+        0.12700000405311584,
+        0.14000000059604645
+      ],
+      "smoothness": 0.61,
+      "metallic": 0.7,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_NylonWovenEquipmentPouches",
+      "color": [
+        0.02500000037252903,
+        0.03099999949336052,
+        0.03700000047683716
+      ],
+      "smoothness": 0.18,
+      "metallic": 0.0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_Boots",
+      "color": [
+        0.47,
+        0.48,
+        0.5
+      ],
+      "smoothness": 0.46,
+      "metallic": 0.0,
+      "baseMap": "AkiBoots",
+      "normalMap": "AkiBootNormal",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_RubberBootTread",
+      "color": [
+        0.020999999716877937,
+        0.023000000044703484,
+        0.026000000536441803
+      ],
+      "smoothness": 0.18,
+      "metallic": 0.0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_LeatherBootSeamEdges",
+      "color": [
+        0.024000000208616257,
+        0.024000000208616257,
+        0.02500000037252903
+      ],
+      "smoothness": 0.38,
+      "metallic": 0.0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": false
+    },
+    {
+      "name": "Aki_HairStrands",
+      "color": [
+        0.012,
+        0.01,
+        0.0095
+      ],
+      "smoothness": 0.12,
+      "metallic": 0.0,
+      "baseMap": "",
+      "normalMap": "",
+      "twoSided": true
+    },
+    {
+      "name": "Aki_HandSkin",
+      "baseMap": "AkiHands",
+      "normalMap": "AkiHandsNormal",
+      "color": [
+        0.84,
+        0.82,
+        0.8
+      ],
+      "smoothness": 0.47,
+      "metallic": 0,
+      "twoSided": false
+    },
+    {
+      "name": "Aki_NailPlate",
+      "baseMap": "AkiHands",
+      "normalMap": "AkiHandsNormal",
+      "color": [
+        0.84,
+        0.82,
+        0.8
+      ],
+      "smoothness": 0.625,
+      "metallic": 0,
+      "twoSided": false
+    }
+  ]
+}

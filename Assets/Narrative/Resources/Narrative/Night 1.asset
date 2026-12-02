@@ -199,6 +199,7 @@ MonoBehaviour:
         value:
         checkCurrentStateOnEnter: 0
       timeout: 75
+  unattendedOfficeLift: 1
   shiftLabel: Overnight security
   staffPortalName: Aoba Property Management
   managementNoticeTitle: Shift handover
@@ -247,12 +248,21 @@ MonoBehaviour:
       circuit: {fileID: 0}
       audio: {fileID: 0}
       sequence: {fileID: 0}
+    - kind: 0
+      target: Supervisor
+      completionId: intro.app
+      text: You've got the Apartment Management app on your phone, right? That's where you clock in.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
     exit: []
   - id: handover.board
     title: Read the handover board
     objective: Read the handover board
     guidance: Read the whiteboard beside the mailboxes before signing in.
-    supervisorMessage:
+    supervisorMessage: I left the security office key in the utility room on the first floor.
     protagonistDialogue:
     nextStepId: begin
     conditions:
@@ -277,7 +287,7 @@ MonoBehaviour:
     guidance: The office key is in the utility room. Once you're inside the office,
       tap Start shift in Apartment Management.
     supervisorMessage: Once you're in the office, open Apartment Management and tap
-      Start shift. Leave his stuff where it is, okay?
+      Start shift.
     protagonistDialogue:
     nextStepId: rules
     conditions:
@@ -343,7 +353,16 @@ MonoBehaviour:
     spawnBinding: spawn.office
     waitForSignals: []
     freshSignals: 0
-    enter: []
+    enter:
+    - kind: 0
+      target: Supervisor
+      completionId: reception.handover
+      text: One more thing. If the bell rings, check the office window and ask what room they're here for. Sign deliveries and other visitors in with the register on your desk. Residents can go straight up.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
     exit: []
   - id: work
     title:
@@ -470,7 +489,7 @@ MonoBehaviour:
     guidance: Hang the stairwell key back on its hook in the office.
     supervisorMessage:
     protagonistDialogue:
-    nextStepId: charge
+    nextStepId: telephone
     conditions:
     - kind: 5
       target: Stairwell
@@ -487,18 +506,18 @@ MonoBehaviour:
     freshSignals: 0
     enter: []
     exit: []
-  - id: charge
-    title: Put your phone on the charger
-    objective: Put your phone on the charger
-    guidance: Press E at the desk charger to put your phone down.
+  - id: telephone
+    title: Answer the desk telephone
+    objective: Answer the desk telephone
+    guidance: Press E at the desk phone to pick up.
     supervisorMessage:
     protagonistDialogue:
-    nextStepId: telephone
+    nextStepId: report
     conditions:
-    - kind: 0
-      target: phone.docked
+    - kind: 16
+      target: silent-call
       value:
-      checkCurrentStateOnEnter: 1
+      checkCurrentStateOnEnter: 0
     completionPause: 0
     holdForContinuation: 0
     checkpointOnBegin: 1
@@ -518,43 +537,11 @@ MonoBehaviour:
       circuit: {fileID: 0}
       audio: {fileID: 0}
       sequence: {fileID: 0}
-    exit: []
-  - id: telephone
-    title: Answer the desk telephone
-    objective: Answer the desk telephone
-    guidance: Press E at the desk phone to pick up.
-    supervisorMessage:
-    protagonistDialogue:
-    nextStepId: sit
-    conditions:
-    - kind: 16
-      target: silent-call
-      value:
-      checkCurrentStateOnEnter: 0
-    completionPause: 0
-    holdForContinuation: 0
-    checkpointOnBegin: 1
-    checkpointOnComplete: 1
-    scriptedSequence: {fileID: 0}
-    scene: Apartment
-    spawnBinding: spawn.office
-    waitForSignals: []
-    freshSignals: 0
-    enter:
     - kind: 29
       target: desk.telephone
       completionId:
       text:
       number: 0
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-    - kind: 11
-      target: lift
-      completionId:
-      text:
-      number: 1
       value: 0
       circuit: {fileID: 0}
       audio: {fileID: 0}
@@ -569,93 +556,6 @@ MonoBehaviour:
       circuit: {fileID: 0}
       audio: {fileID: 0}
       sequence: {fileID: 0}
-  - id: sit
-    title: Sit at the security desk
-    objective: Sit at the security desk
-    guidance: Look at the security chair and press E to sit down.
-    supervisorMessage:
-    protagonistDialogue:
-    nextStepId: empty
-    conditions:
-    - kind: 10
-      target: security.chair
-      value:
-      checkCurrentStateOnEnter: 0
-    completionPause: 0
-    holdForContinuation: 0
-    checkpointOnBegin: 1
-    checkpointOnComplete: 1
-    scriptedSequence: {fileID: 0}
-    scene: Apartment
-    spawnBinding: spawn.office
-    waitForSignals: []
-    freshSignals: 0
-    enter: []
-    exit: []
-  - id: empty
-    title:
-    objective:
-    guidance:
-    supervisorMessage:
-    protagonistDialogue:
-    nextStepId: collect
-    conditions:
-    - kind: 16
-      target: empty-elevator
-      value:
-      checkCurrentStateOnEnter: 0
-    completionPause: 0
-    holdForContinuation: 0
-    checkpointOnBegin: 1
-    checkpointOnComplete: 1
-    scriptedSequence: {fileID: 11400000, guid: 4f40178ad077045479e4fb3b12d12d71, type: 2}
-    scene: Apartment
-    spawnBinding: spawn.office
-    waitForSignals: []
-    freshSignals: 0
-    enter:
-    - kind: 2
-      target:
-      completionId:
-      text:
-      number: 94560
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-    exit: []
-  - id: collect
-    title: Collect your phone
-    objective: Collect your phone
-    guidance: Pick up your phone from the desk charger.
-    supervisorMessage:
-    protagonistDialogue:
-    nextStepId: report
-    conditions:
-    - kind: 0
-      target: phone.collected
-      value:
-      checkCurrentStateOnEnter: 1
-    completionPause: 0
-    holdForContinuation: 0
-    checkpointOnBegin: 1
-    checkpointOnComplete: 1
-    scriptedSequence: {fileID: 0}
-    scene: Apartment
-    spawnBinding: spawn.office
-    waitForSignals: []
-    freshSignals: 0
-    enter:
-    - kind: 2
-      target:
-      completionId:
-      text:
-      number: 107100
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
-    exit: []
   - id: report
     title: Submit the nightly report
     objective: Submit the nightly report
@@ -678,7 +578,16 @@ MonoBehaviour:
     spawnBinding: spawn.office
     waitForSignals: []
     freshSignals: 0
-    enter: []
+    enter:
+    - kind: 2
+      target:
+      completionId:
+      text:
+      number: 107100
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
     exit: []
   - id: leave
     title:

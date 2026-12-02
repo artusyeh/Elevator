@@ -3,20 +3,42 @@ using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 
-public sealed class NightDevelopmentWindow : EditorWindow
+public sealed partial class NightDevelopmentWindow : EditorWindow
 {
     int night=1,index;
     string testMessage="Please check the entrance when you get a moment.";
     float battery=100;
+    string horrorStatus;
+    Vector2 scroll;
     [MenuItem("Horror Game/Narrative/Story Development")]
     static void ShowWindow(){GetWindow<NightDevelopmentWindow>("Story Development");}
     void OnGUI()
     {
-        EditorGUILayout.LabelField("Night authoring / development only",EditorStyles.boldLabel);night=EditorGUILayout.IntSlider("Night",night,1,7);var director=StoryDirector.Active;
-        if(!Application.isPlaying){EditorGUILayout.HelpBox("Play Alley for the Night 1 opening and Night 2 handoff.",MessageType.Info);if(GUILayout.Button("Start Night 1 from Alley")){EditorSceneManager.SaveOpenScenes();EditorSceneManager.OpenScene("Assets/Scenes/Alley.unity");EditorApplication.isPlaying=true;}return;}
+        using(var view=new EditorGUILayout.ScrollViewScope(scroll))
+        {
+            scroll=view.scrollPosition;
+            DrawControls();
+        }
+    }
+    void DrawControls()
+    {
+        EditorGUILayout.LabelField("Night authoring / development only",EditorStyles.boldLabel);
+        int selectedNight=GUILayout.Toolbar(night-1,new[]{"Night 1","Night 2","Night 3"})+1;
+        if(selectedNight!=night){night=selectedNight;eventIndex=eventStage=index=0;}
+        var director=StoryDirector.Active;
+        if(!Application.isPlaying)
+        {
+            EditorGUILayout.HelpBox("Enter Play Mode to select and replay a chapter encounter.",MessageType.Info);
+            if(GUILayout.Button("Enter Play Mode"))EditorApplication.isPlaying=true;
+            if(night==1&&GUILayout.Button("Start Night 1 from Alley")&&EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {EditorSceneManager.OpenScene("Assets/Scenes/Alley.unity");EditorApplication.isPlaying=true;}
+            return;
+        }
+        if(night>1)DrawEventBrowser(director);
+        if(night>1&&!showLegacyControls)return;
         if(director==null){EditorGUILayout.HelpBox("Story runtime is not loaded.",MessageType.Warning);return;}
         EditorGUILayout.LabelField("Current",director.state==null?"Starting…":"Night "+director.state.night+" · "+director.CurrentId+" · "+director.ClockText);
-        if(GUILayout.Button("Start / reset selected night"))director.StartNight(night);
+        if(GUILayout.Button("Start / reset selected night"))director.StartDevelopmentPreview(night,null,0,0,"arrival");
         if(director.Opening&&GUILayout.Button("Skip opening (development)"))director.SkipOpening();
         if(director.definition==null||director.state==null)return;
         index=EditorGUILayout.Popup("Step",Mathf.Clamp(index,0,director.definition.beats.Length-1),director.definition.beats.Select(b=>b.id+" — "+b.objective).ToArray());
@@ -28,11 +50,11 @@ public sealed class NightDevelopmentWindow : EditorWindow
         battery=EditorGUILayout.Slider("Battery %",battery,0,100);if(GUILayout.Button("Apply battery")){var phone=Object.FindFirstObjectByType<PhoneBattery>();if(phone!=null)phone.SetCharge(battery);}
         if(GUILayout.Button("Save checkpoint"))director.SaveCheckpoint();if(GUILayout.Button("Load checkpoint"))director.LoadCheckpoint();
         EditorGUILayout.Space();EditorGUILayout.LabelField("Night 1 encounters",EditorStyles.boldLabel);
-        string[] labels={"Guard's belongings","Open work phase","Silent call","Empty elevator","Distant voice"};string[] ids={"begin","work","charge","sit","alley.trigger"};
+        string[] labels={"Guard's belongings","Open work phase","Silent call","Office closeout / empty elevator","Distant voice"};string[] ids={"begin","work","telephone","returnkey","alley.trigger"};
         for(int i=0;i<labels.Length;i++)if(GUILayout.Button(labels[i]))director.JumpToBeat(System.Array.FindIndex(director.definition.beats,b=>b.id==ids[i]));
         if(GUILayout.Button("Replay silent call sequence"))director.TestSequence(Resources.Load<NarrativeSequence>("Narrative/Silent Call"));
-        if(GUILayout.Button("Replay empty elevator sequence"))director.TestSequence(Resources.Load<NarrativeSequence>("Narrative/Empty Elevator"));
         if(GUILayout.Button("Test NPC waypoint movement"))SpawnTestActor();
+        DrawHorrorTools(director);
         var reception=Object.FindFirstObjectByType<OfficeDeskDuty>();
         if(reception==null)return;
         EditorGUILayout.Space();
@@ -57,6 +79,34 @@ public sealed class NightDevelopmentWindow : EditorWindow
         if(GUILayout.Button("Test bell and register without NPC"))reception.Arrive(reception.demoDelivery);
         if(GUILayout.Button("Test resident complaint without NPC"))reception.Arrive(reception.demoResident);
         if(GUILayout.Button("Mark test delivery departed"))reception.Depart(reception.demoDelivery.id);
+    }
+    void DrawHorrorTools(StoryDirector director)
+    {
+        var profile=HorrorPrototypeSetup.Load();
+        if(profile==null)return;
+        EditorGUILayout.Space();
+        EditorGUILayout.LabelField("Phase 6 prototypes",EditorStyles.boldLabel);
+        if(director.state.night!=1)
+        {
+            EditorGUILayout.HelpBox("Load Night 1 to run the original Phase 6 prototypes.",MessageType.Info);
+            return;
+        }
+        EditorGUILayout.HelpBox("Use a clear apartment corridor. Walk forward to finish Footsteps. Open the phone to test the passenger's clock anomaly. Open Room 000 and look inside, then retreat or step across its threshold.",MessageType.Info);
+        if(GUILayout.Button("Select editable prototype profile"))Selection.activeObject=profile;
+        using(new EditorGUI.DisabledScope(director.FatalSequenceActive))
+        {
+            EditorGUI.BeginChangeCheck();
+            float value=EditorGUILayout.Slider("Corruption (development)",director.state.corruption,0,100);
+            if(EditorGUI.EndChangeCheck())director.PreviewCorruption(profile,value);
+            foreach(var id in new[]{"following-footsteps","disturbance","passenger-time","room-000"})
+                if(GUILayout.Button(id switch{"following-footsteps"=>"Test following footsteps","disturbance"=>"Test major disturbance",
+                    "passenger-time"=>"Test passenger's question",_=>"Arm Room 000"}))
+                    horrorStatus=HorrorPrototypeSetup.Arm(director,profile,id)?"Encounter armed.":
+                        "Start a clear Night 1 gameplay moment in Apartment before arming an encounter.";
+            if(GUILayout.Button("Answer the passenger without checking"))
+                director.Publish(StoryEventKind.Signal,"passenger.time.answered");
+        }
+        if(!string.IsNullOrEmpty(horrorStatus))EditorGUILayout.LabelField(horrorStatus,EditorStyles.wordWrappedLabel);
     }
     public static void CompleteTestStep()
     {

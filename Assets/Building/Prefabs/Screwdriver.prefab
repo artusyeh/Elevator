@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1137691644091899174}
   - component: {fileID: 7224156178835839088}
+  - component: {fileID: 5326646085509422071}
   m_Layer: 0
   m_Name: Screwdriver
   m_TagString: Untagged
@@ -54,6 +55,23 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.2090445, y: 0.026709273, z: 0.02713224}
   m_Center: {x: 0, y: 0.013354635, z: -0.0000000018626451}
+--- !u!114 &5326646085509422071
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2391546196131200987}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 422583b763b7e5946a8086a7eef213e0, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  keyId: Screwdriver
+  label: screwdriver
+  allowReturn: 0
+  visualRoot: {fileID: 0}
+  interactionRange: 1.9
 --- !u!1001 &6544768101660250749
 PrefabInstance:
   m_ObjectHideFlags: 0

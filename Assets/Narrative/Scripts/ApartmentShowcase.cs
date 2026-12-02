@@ -18,6 +18,11 @@ public static class ApartmentShowcase
         var selected = preview.beats.Skip(first).Take(last - first + 1).ToList();
         if (selected.Any(beat => beat.scene != "Apartment"))
             throw new InvalidOperationException("The apartment preview contains an exterior beat.");
+        // The lobby opening still gets the app text when the alley introduction is skipped.
+        var appCheck = preview.beats.Take(first).SelectMany(beat => beat.enter)
+            .FirstOrDefault(action => action.kind == NarrativeActionKind.Message && action.completionId == "intro.app");
+        if (appCheck != null)
+            selected[0].enter = new[] { appCheck }.Concat(selected[0].enter).ToArray();
         selected[selected.Count - 1].conditions = new[]
         {
             new StoryCondition { kind = StoryEventKind.Signal, target = "preview.depart" }

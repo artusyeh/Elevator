@@ -42,6 +42,8 @@ public sealed class ElevatorController : MonoBehaviour
     public bool StoryInControl=>storyRequest>=0;
     public bool DoorsReady(int floor)=>!Moving&&currentFloor==floor&&DoorAmount>=.995f;
     public bool HasPassenger(CharacterController body)=>passengers.Contains(body);
+    internal bool CanStartUnattendedTrip()=>HasPower&&CanOperateDoors&&NextFloor()<0&&passengers.Count==0&&
+        !DoorwayOccupied()&&(Player==null||!IsInside(Player.transform));
     public Transform Landing(int floor)
     {
         for(int i=0;i<landings.Length;i++)

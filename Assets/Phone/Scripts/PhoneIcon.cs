@@ -6,7 +6,7 @@ using UnityEngine.UI;
 public sealed class PhoneIcon : MaskableGraphic
 {
     // Keep the existing serialized values in the phone and narrative prefabs.
-    public enum Symbol { RoundedRect,Chat,Building,Phone,Flashlight,Back,Signal,Wifi,Battery,Person,Tasks,Progress,Directory,Wrench,Rules,Report,Send,Plus,Check,TaskList,ServiceTool,Rulebook,Archive,Backspace }
+    public enum Symbol { RoundedRect,Chat,Building,Phone,Flashlight,Back,Signal,Wifi,Battery,Person,Tasks,Progress,Directory,Wrench,Rules,Report,Send,Plus,Check,TaskList,ServiceTool,Rulebook,Archive,Backspace,StatusBattery,Camera,Photos }
     public Symbol symbol;
     [Range(0,.5f)] public float cornerRadius=.22f;
     [Range(0,1)] public float batteryFill=1;
@@ -23,6 +23,7 @@ public sealed class PhoneIcon : MaskableGraphic
         Symbol.Wifi => "wifi",
         Symbol.Battery => batteryFill<=0 ? "battery" : batteryFill<=.25f ? "battery-low" :
             batteryFill<=.65f ? "battery-medium" : "battery-full",
+        Symbol.StatusBattery => "battery",
         Symbol.Person => "user-round",
         Symbol.Tasks => "list-todo",
         Symbol.Progress => "clock",
@@ -36,6 +37,8 @@ public sealed class PhoneIcon : MaskableGraphic
         Symbol.TaskList => "clipboard-list",
         Symbol.Archive => "archive",
         Symbol.Backspace => "delete",
+        Symbol.Camera => "camera",
+        Symbol.Photos => "images",
         _ => null
     };
 
@@ -56,9 +59,12 @@ public sealed class PhoneIcon : MaskableGraphic
 
     public void SetBattery(float amount)
     {
+        amount=Mathf.Clamp01(amount);
+        if(batteryFill==amount)return;
         string before=AssetName;
-        batteryFill=Mathf.Clamp01(amount);
+        batteryFill=amount;
         if(before!=AssetName)SetAllDirty();
+        else if(symbol==Symbol.StatusBattery)SetVerticesDirty();
     }
 
     protected override void OnPopulateMesh(VertexHelper vertices)
@@ -80,12 +86,27 @@ public sealed class PhoneIcon : MaskableGraphic
         var half=new Vector2(height*aspect,height)*.5f;
         var min=rect.center-half;
         var max=rect.center+half;
-        vertices.AddVert(new Vector2(min.x,min.y),color,Vector2.zero);
-        vertices.AddVert(new Vector2(min.x,max.y),color,Vector2.up);
-        vertices.AddVert(new Vector2(max.x,max.y),color,Vector2.one);
-        vertices.AddVert(new Vector2(max.x,min.y),color,Vector2.right);
-        vertices.AddTriangle(0,1,2);
-        vertices.AddTriangle(2,3,0);
+        AddQuad(vertices,min,max,Vector2.zero,Vector2.one);
+        if(symbol==Symbol.StatusBattery&&batteryFill>0)
+        {
+            // The bounds and white sample are from the existing Lucide battery PNG.
+            var size=max-min;
+            var fillMin=min+Vector2.Scale(size,new Vector2(24,54)/144);
+            var fillMax=min+Vector2.Scale(size,new Vector2(24+72*batteryFill,90)/144);
+            var whiteStroke=new Vector2(12f/144,.5f);
+            AddQuad(vertices,fillMin,fillMax,whiteStroke,whiteStroke);
+        }
+    }
+
+    void AddQuad(VertexHelper vertices,Vector2 min,Vector2 max,Vector2 uvMin,Vector2 uvMax)
+    {
+        int first=vertices.currentVertCount;
+        vertices.AddVert(new Vector2(min.x,min.y),color,uvMin);
+        vertices.AddVert(new Vector2(min.x,max.y),color,new Vector2(uvMin.x,uvMax.y));
+        vertices.AddVert(new Vector2(max.x,max.y),color,uvMax);
+        vertices.AddVert(new Vector2(max.x,min.y),color,new Vector2(uvMax.x,uvMin.y));
+        vertices.AddTriangle(first,first+1,first+2);
+        vertices.AddTriangle(first+2,first+3,first);
     }
 
     void DrawSurface(VertexHelper vertices,Rect rect)

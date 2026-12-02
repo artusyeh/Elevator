@@ -16,6 +16,7 @@ public sealed class PlaytestRoomAccess : MonoBehaviour
         return;
 #else
         var keys=Keyboard.current;if(!enableShortcut||keys==null)return;
+        if(StoryDirector.Active?.Dialogue?.ConsumesNumberKeys==true)return;
         var scan=GetComponent<InteractionScanner>();if(scan!=null&&(scan.phoneOpen||scan.menuOpen||scan.documentOpen||scan.cutscenePlaying))return;
         if(keys.digit1Key.wasPressedThisFrame&&lastToggleFrame!=Time.frameCount){lastToggleFrame=Time.frameCount;BuildingKeys.TogglePlaytestAccess();}
 #endif

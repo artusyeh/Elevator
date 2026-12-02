@@ -74,7 +74,8 @@ internal sealed class NarrativeWork
         foreach(var task in Assignments)
         {
             if(task.requirements.Length==0||Finished(State,task.id)||!Eligible(task))continue;
-            var next=task.requirements.FirstOrDefault(check=>!State.workChecks.Contains(CheckId(task.id,check.id)));
+            var next=task.requirements.FirstOrDefault(check=>!State.workChecks.Contains(CheckId(task.id,check.id))&&
+                (!task.checksInAnyOrder||check.interaction.Matches(kind,target,value)&&check.requiredSignals.All(director.Has)));
             if(next==null||!next.interaction.Matches(kind,target,value)||!next.requiredSignals.All(director.Has))continue;
 
             State.workChecks.Add(CheckId(task.id,next.id));

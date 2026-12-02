@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8c01627ff263f9f449947774371c77d0, type: 3}
   m_Name: Night 1 Dialogue
-  m_EditorClassIdentifier:
+  m_EditorClassIdentifier: 
   entries:
   - id: opening
     category: 2
@@ -20,26 +20,32 @@ MonoBehaviour:
     oneTime: 0
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: Two months behind on rent.
       seconds: 2.3
       pauseAfter: 0.5
       voice: {fileID: 0}
-    - speaker:
+    - speaker: 
       text: Then I get a call about a night shift. Twenty-four thousand yen.
       seconds: 3.3
       pauseAfter: 0.4
       voice: {fileID: 0}
-    - speaker:
+    - speaker: 
       text: He didn't even ask for an interview.
       seconds: 2.6
       pauseAfter: 0.7
       voice: {fileID: 0}
-    - speaker:
+    - speaker: 
       text: I said yes before he could change his mind.
       seconds: 2.4
       pauseAfter: 0.3
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: alley.arrive
     category: 0
     priority: 0
@@ -47,11 +53,17 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: This should be the right street.
       seconds: 2.3
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: apartment.approach
     category: 0
     priority: 0
@@ -59,11 +71,17 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: Oh. This is it?
       seconds: 2.6
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: office.enter
     category: 0
     priority: 0
@@ -71,11 +89,17 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: Well. At least I get to sit down.
       seconds: 2.5
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: guard.jacket
     category: 0
     priority: 0
@@ -83,16 +107,22 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: Is this the last guard's jacket?
       seconds: 2.1
       pauseAfter: 0.55
       voice: {fileID: 0}
-    - speaker:
+    - speaker: 
       text: I'd come back for a jacket like this.
       seconds: 2.5
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: guard.log
     category: 0
     priority: 0
@@ -100,16 +130,22 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: He stopped halfway through.
       seconds: 2.1
       pauseAfter: 0.45
       voice: {fileID: 0}
-    - speaker:
+    - speaker: 
       text: Maybe he thought he'd be right back.
       seconds: 2.8
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: guard.note
     category: 0
     priority: 0
@@ -117,11 +153,17 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: What did she hear up there?
       seconds: 3.2
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: rules.read
     category: 0
     priority: 0
@@ -129,16 +171,22 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: Keep the exits clear. Fine.
       seconds: 2.2
       pauseAfter: 0.5
       voice: {fileID: 0}
-    - speaker:
+    - speaker: 
       text: Who goes down to B1 at night anyway?
       seconds: 2.3
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: cctv.fault
     category: 3
     priority: 30
@@ -146,16 +194,22 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: Shit. That must be the one.
       seconds: 3.2
       pauseAfter: 0
       voice: {fileID: 0}
-    - speaker:
+    - speaker: 
       text: CCTV Cameras, off and back on. Utility room.
       seconds: 2.8
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: cctv.fixed
     category: 0
     priority: 0
@@ -163,11 +217,17 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: Okay. Picture's back.
       seconds: 2.4
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: reminder.keys
     category: 1
     priority: 10
@@ -175,11 +235,17 @@ MonoBehaviour:
     oneTime: 0
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: I can take the stairs if I grab that key.
       seconds: 3
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: reminder.rules
     category: 1
     priority: 10
@@ -187,11 +253,17 @@ MonoBehaviour:
     oneTime: 0
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: I didn't get to the end of the rules.
       seconds: 2.8
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: reminder.report
     category: 1
     priority: 10
@@ -199,11 +271,17 @@ MonoBehaviour:
     oneTime: 0
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: Report first. Then I can go home.
       seconds: 2.7
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: key.stairs
     category: 0
     priority: 0
@@ -211,11 +289,17 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: This one's for the stairs.
       seconds: 1.9
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: stairs.locked
     category: 0
     priority: 0
@@ -223,11 +307,17 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: Who locks a stairwell?
       seconds: 3.1
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: inspect.door.203
     category: 0
     priority: 0
@@ -235,16 +325,22 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: Huh... Seems fine to me.
       seconds: 2.1
       pauseAfter: 0.35
       voice: {fileID: 0}
-    - speaker:
+    - speaker: 
       text: Maybe the latch just didn't catch.
       seconds: 2.5
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: inspect.light.2
     category: 0
     priority: 0
@@ -252,11 +348,17 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: Figures. Now they're both working.
       seconds: 3.1
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: inspect.light.4
     category: 0
     priority: 0
@@ -264,11 +366,17 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: Yep. That one's going in the report.
       seconds: 2.4
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: light.fault
     category: 0
     priority: 0
@@ -276,11 +384,17 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: God, that buzz.
       seconds: 2.7
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: late.exit
     category: 1
     priority: 10
@@ -288,11 +402,17 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: I still owe them a report.
       seconds: 2.8
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: phone.quiet
     category: 0
     priority: 0
@@ -300,11 +420,17 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: Nothing.
       seconds: 1.5
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: slam.reaction
     category: 3
     priority: 30
@@ -312,26 +438,32 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: Oh shit!
       seconds: 1.3
       pauseAfter: 0.35
       voice: {fileID: 0}
-    - speaker:
+    - speaker: 
       text: Was that a door?
       seconds: 1.7
       pauseAfter: 0.6
       voice: {fileID: 0}
-    - speaker:
+    - speaker: 
       text: Is someone there?
       seconds: 2.2
       pauseAfter: 1.7
       voice: {fileID: 0}
-    - speaker:
+    - speaker: 
       text: Okay. I'm going back downstairs.
       seconds: 3
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: call.greeting
     category: 2
     priority: 20
@@ -344,6 +476,12 @@ MonoBehaviour:
       seconds: 2.2
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: call.question
     category: 2
     priority: 20
@@ -361,6 +499,12 @@ MonoBehaviour:
       seconds: 1.9
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: call.after
     category: 2
     priority: 20
@@ -368,11 +512,17 @@ MonoBehaviour:
     oneTime: 0
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: What the fuck was that?
       seconds: 3.25
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: elevator.empty
     category: 3
     priority: 30
@@ -380,16 +530,17 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
-      text: Someone coming down?
-      seconds: 2.1
-      pauseAfter: 0.6
-      voice: {fileID: 0}
-    - speaker:
+    - speaker: 
       text: ...There's nobody in there.
       seconds: 2.4
-      pauseAfter: 0.75
+      pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: shift.done
     category: 0
     priority: 0
@@ -397,11 +548,17 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: Finally... I need some sleep.
       seconds: 2.55
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: alley.home
     category: 0
     priority: 0
@@ -409,11 +566,17 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: Six more. Just six.
       seconds: 2.8
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: alley.po
     category: 3
     priority: 30
@@ -421,114 +584,174 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker:
+    - speaker: 
       text: ...Hello?
       seconds: 2.8
       pauseAfter: 0
       voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: reception.bell
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Oh. Someone's at the window.
+      seconds: 2
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: reception.register
+    category: 0
+    priority: 0
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 
+      text: Right. I need to sign them in first.
+      seconds: 2.5
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n1.alley.cat
+    category: 3
+    priority: 12
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Shit... just a cat.
+      seconds: 2
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   routes:
   - trigger:
       kind: 1
       target: Alley
-      value:
+      value: 
       checkCurrentStateOnEnter: 0
     step: arrival
     dialogueId: alley.arrive
   - trigger:
       kind: 0
       target: approach.apartment
-      value:
+      value: 
       checkCurrentStateOnEnter: 0
     step: arrival
     dialogueId: apartment.approach
   - trigger:
       kind: 1
       target: office.zone
-      value:
+      value: 
       checkCurrentStateOnEnter: 0
     step: begin
     dialogueId: office.enter
   - trigger:
       kind: 3
       target: inspect.guard-jacket
-      value:
+      value: 
       checkCurrentStateOnEnter: 0
-    step:
+    step: 
     dialogueId: guard.jacket
   - trigger:
       kind: 3
       target: inspect.guard-logbook
-      value:
+      value: 
       checkCurrentStateOnEnter: 0
-    step:
+    step: 
     dialogueId: guard.log
   - trigger:
       kind: 3
       target: inspect.unfinished-note
-      value:
+      value: 
       checkCurrentStateOnEnter: 0
-    step:
+    step: 
     dialogueId: guard.note
   - trigger:
       kind: 0
       target: rules.read
-      value:
+      value: 
       checkCurrentStateOnEnter: 0
     step: rules
     dialogueId: rules.read
   - trigger:
       kind: 20
       target: shift.exit
-      value:
+      value: 
       checkCurrentStateOnEnter: 0
-    step:
+    step: 
     dialogueId: late.exit
   - trigger:
       kind: 20
       target: desk.telephone
       value: quiet
       checkCurrentStateOnEnter: 0
-    step:
+    step: 
     dialogueId: phone.quiet
   - trigger:
       kind: 0
       target: report.submitted
-      value:
+      value: 
       checkCurrentStateOnEnter: 0
     step: report
     dialogueId: shift.done
   - trigger:
       kind: 1
       target: Alley
-      value:
+      value: 
       checkCurrentStateOnEnter: 0
     step: leave
     dialogueId: alley.home
   - trigger:
       kind: 17
       target: alley.voice.done
-      value:
+      value: 
       checkCurrentStateOnEnter: 0
     step: alley.voice
     dialogueId: alley.po
   - trigger:
       kind: 4
       target: Stairwell
-      value:
+      value: 
       checkCurrentStateOnEnter: 0
-    step:
+    step: 
     dialogueId: key.stairs
   - trigger:
       kind: 20
-      target:
+      target: 
       value: Stairwell
       checkCurrentStateOnEnter: 0
-    step:
+    step: 
     dialogueId: stairs.locked
   - trigger:
       kind: 0
       target: light.fault.approached
-      value:
+      value: 
       checkCurrentStateOnEnter: 0
     step: work
     dialogueId: light.fault

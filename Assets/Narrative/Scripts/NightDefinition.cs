@@ -63,6 +63,8 @@ public sealed class NightDefinition : ScriptableObject
     public DailyEnvironmentProfile environment;
     public string workBeatId;
     public WorkEncounter[] workEncounters=Array.Empty<WorkEncounter>();
+    public bool unattendedOfficeLift;
+    public HorrorProfile horror;
     [Header("Building Services dashboard")]
     public string shiftLabel="Overnight security";
     public string staffPortalName="Aoba Property Management";

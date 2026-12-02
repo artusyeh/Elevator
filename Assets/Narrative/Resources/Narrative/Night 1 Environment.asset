@@ -19,7 +19,7 @@ MonoBehaviour:
     board: {fileID: 11400000, guid: 5512a854961cb784bacddb3e73e6ae99, type: 2}
     props:
     - propId: supervisor.screwdriver
-      visibility: 1
+      visibility: 2
       placementId: 
     - propId: supervisor.cleaning.bucket
       visibility: 1

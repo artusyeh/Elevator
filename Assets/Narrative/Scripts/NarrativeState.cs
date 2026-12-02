@@ -5,11 +5,13 @@ using UnityEngine;
 [Serializable]public class NarrativeWorldValue{public string binding;public NarrativeActionKind kind;public string text;public float number;public bool value;}
 [Serializable]public class NarrativeDoorState{public string binding;public bool locked,open;}
 [Serializable]public class NarrativeActorState{public string binding;public Vector3 position;public int waypoint;public bool walking;}
+[Serializable]public class HorrorObjectState{public string binding;public bool active,locked,open,gateLocked,gateOpen;public Vector3 position;public Quaternion rotation;}
 [Serializable]public class NightState
 {
     public int version=3,night=1,index,highestCompletedNight;
     public string stepId;
     public float seconds,beatSeconds,battery=100;
+    [Range(0,100)] public float corruption;
     public float completionPauseElapsed;
     public bool completed,mainPower=true;
     public bool hasManagementNotice;
@@ -31,4 +33,6 @@ using UnityEngine;
     public List<NarrativeWorldValue> world=new List<NarrativeWorldValue>();
     public List<NarrativeDoorState> doors=new List<NarrativeDoorState>();
     public List<NarrativeActorState> actors=new List<NarrativeActorState>();
+    public List<HorrorObjectState> horrorObjects=new List<HorrorObjectState>();
+    public bool horrorLighting, captureHorrorLighting;
 }

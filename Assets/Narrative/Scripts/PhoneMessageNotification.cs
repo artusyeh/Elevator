@@ -5,8 +5,16 @@ using UnityEngine.UI;
 
 public sealed class PhoneMessageNotification : MonoBehaviour
 {
-    readonly Queue<PhoneStoryMessage> pending = new Queue<PhoneStoryMessage>();
-    PhoneStoryMessage current;
+    sealed class Alert
+    {
+        public PhoneStoryMessage message;
+        public string heading,body;
+        public PhoneIcon.Symbol symbol;
+        public bool vibration;
+        public bool Transient=>message==null;
+    }
+    readonly Queue<Alert> pending = new();
+    Alert current;
     CanvasGroup group;
     RectTransform panel, viewport;
     TextMeshProUGUI title, preview;
@@ -16,6 +24,7 @@ public sealed class PhoneMessageNotification : MonoBehaviour
     bool showingReception;
     NarrativePresentation presentation;
     AudioSource chimeSource;
+    AudioSource buzzSource;
     float elapsed, exitElapsed;
     bool phoneWasOpen;
     const float BurstHold=1.55f;
@@ -78,7 +87,12 @@ public sealed class PhoneMessageNotification : MonoBehaviour
 
     public void Enqueue(PhoneStoryMessage message)
     {
-        pending.Enqueue(message);
+        pending.Enqueue(new Alert{message=message,heading="New message",body=message.body,symbol=PhoneIcon.Symbol.Chat});
+    }
+
+    public void EnqueueTransient(string heading,string body,PhoneIcon.Symbol symbol,bool vibration)
+    {
+        pending.Enqueue(new Alert{heading=heading,body=body,symbol=symbol,vibration=vibration});
     }
 
     public void Clear()
@@ -97,9 +111,10 @@ public sealed class PhoneMessageNotification : MonoBehaviour
 
     public void SetReception(string text)
     {
-        if(reception==text)return;
-        reception=text;
-        if(showingReception)showingReception=false;
+        string next=string.IsNullOrWhiteSpace(text)?null:text;
+        if(reception==next)return;
+        reception=next;
+        showingReception=false;
     }
 
     void Update()
@@ -118,26 +133,27 @@ public sealed class PhoneMessageNotification : MonoBehaviour
         bool obstructed=presentation.Busy||Time.timeScale<=0||
             (scanner!=null&&(scanner.menuOpen||scanner.cutscenePlaying));
         if(obstructed){panel.gameObject.SetActive(false);return;}
-        if(current!=null&&current.read)current=null;
+        if(current?.message?.read==true)current=null;
         while(current==null&&pending.Count>0)
         {
             var next=pending.Dequeue();
-            if(next.read)continue;
+            if(next.message?.read==true)continue;
             current=next;
             showingReception=false;
             string body=(next.body??"").Trim().Replace('\r',' ').Replace('\n',' ');
-            Show("New message",body,PhoneIcon.Symbol.Chat,true);
+            Show(next.heading,body,next.symbol,true,next.vibration);
         }
-        if(current==null&&reception!=null&&!showingReception)
+        bool hasReception=!string.IsNullOrWhiteSpace(reception);
+        if(current==null&&hasReception&&!showingReception)
         {
             showingReception=true;
             Show("Visitor waiting",reception,PhoneIcon.Symbol.Building,false);
         }
-        if(current==null&&!showingReception){panel.gameObject.SetActive(false);return;}
+        if(current==null&&!hasReception){panel.gameObject.SetActive(false);return;}
         panel.gameObject.SetActive(true);
         float delta=Time.unscaledDeltaTime;
-        elapsed=Mathf.Min(BurstHold,elapsed+delta);
-        if(current!=null&&(pending.Count>0||reception!=null)&&elapsed>=BurstHold)exitElapsed+=delta;
+        elapsed+=delta;
+        if(current!=null&&((pending.Count>0||hasReception)&&elapsed>=BurstHold||current.Transient&&elapsed>=4.2f))exitElapsed+=delta;
         float enter=Mathf.Clamp01(elapsed/EnterTime);
         float exit=Mathf.Clamp01(exitElapsed/ExitTime);
         group.alpha=(1-Mathf.Pow(1-enter,3))*(1-exit);
@@ -149,7 +165,7 @@ public sealed class PhoneMessageNotification : MonoBehaviour
         if(exit>=1){current=null;panel.gameObject.SetActive(false);}
     }
 
-    void Show(string heading,string body,PhoneIcon.Symbol symbol,bool hasPhoneHint)
+    void Show(string heading,string body,PhoneIcon.Symbol symbol,bool hasPhoneHint,bool vibration=false)
     {
         title.text=heading;
         preview.text=body.Length>104?body.Substring(0,101)+"…":body;
@@ -158,7 +174,35 @@ public sealed class PhoneMessageNotification : MonoBehaviour
         phoneHint.SetActive(hasPhoneHint);
         elapsed=0;
         exitElapsed=0;
-        if(chimeSource!=null)chimeSource.Play();
+        if(vibration)PlayVibration();
+        else if(chimeSource!=null)chimeSource.Play();
+    }
+
+    void PlayVibration()
+    {
+        if(buzzSource==null)
+        {
+            const int rate=22050;
+            var samples=new float[10240];
+            for(int i=0;i<samples.Length;i++)
+            {
+                float t=i/(float)rate;
+                float pulse=t<.15f?t:t-.22f;
+                float envelope=pulse>0&&pulse<.15f?Mathf.Sin(Mathf.PI*pulse/.15f):0;
+                samples[i]=envelope*(.28f*Mathf.Sin(817*t)+.067f*Mathf.Sin(2834*t));
+            }
+            var clip=AudioClip.Create("Handset vibration",samples.Length,1,rate,false);
+            clip.SetData(samples,0);
+            buzzSource=gameObject.AddComponent<AudioSource>();
+            buzzSource.clip=clip;buzzSource.playOnAwake=false;buzzSource.volume=.58f;
+            GameOptions.Route(buzzSource,"Effects");
+        }
+        buzzSource.Play();
+    }
+
+    void OnDestroy()
+    {
+        if(buzzSource!=null&&buzzSource.clip!=null)Destroy(buzzSource.clip);
     }
 
     TextMeshProUGUI Label(string name,Vector2 at,Vector2 size,int points,UiTextRole role)

@@ -11,8 +11,6 @@ public sealed class OfficeDeskDuty : MonoBehaviour
     OfficeDeskState boundState;
     public Func<OfficeVisit,bool> BeginConversation;
     bool talking;
-    OfficeVisit previousAlert;
-    string alert;
 
     StoryDirector Story => StoryDirector.Active;
     OfficeDeskState State => Story?.state?.officeDesk;
@@ -31,17 +29,13 @@ public sealed class OfficeDeskDuty : MonoBehaviour
             talking=false;
             register.Refresh(boundState?.signedIn);
         }
-        var visit=Waiting;
-        if(visit!=previousAlert)
-        {
-            previousAlert=visit;
-            alert=visit==null?null:visit.kind==OfficeVisitorKind.Resident?"A resident is waiting at reception.":
-                "Someone is waiting at reception for "+visit.destination+".";
-        }
         var returning=string.IsNullOrEmpty(State?.returningVisit)?null:State.signedIn.Find(row=>row.id==State.returningVisit);
-        var receptionText=returning!=null?returning.name+" is back at reception to sign out.":alert;
+        var receptionText=returning!=null&&!returning.left?returning.name+" is back at reception to sign out.":
+            Waiting!=null?"Someone's waiting at the security office window.":null;
         Story?.Presentation.SetReceptionAlert(Story.OfficeEncounterAvailable&&!Story.IsInArea("office.zone")?receptionText:null);
     }
+
+    void OnDisable(){if(Story!=null&&Story.Presentation!=null)Story.Presentation.SetReceptionAlert(null);}
 
     // Authored events and a future actor can use the same entry point.
     public bool Arrive(OfficeVisit scenario,bool ring=true)
@@ -54,7 +48,11 @@ public sealed class OfficeDeskDuty : MonoBehaviour
             arrivalTime=VisitTime(scenario.arrivalTime),
             departureTime=scenario.departureTime
         };
-        if(ring&&WorkingHere)Ring();
+        if(ring)
+        {
+            Ring();
+            if(WorkingHere&&scenario.RequiresSignIn)Story.PlayDialogue("reception.bell");
+        }
         Commit("reception.arrived",scenario.id);
         return true;
     }
@@ -85,6 +83,7 @@ public sealed class OfficeDeskDuty : MonoBehaviour
             State.handled.Add(visit.id);
             State.waiting=null;
         }
+        else Story.PlayDialogue("reception.register");
         Commit("reception.answered",visit.id);
     }
 

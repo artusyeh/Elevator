@@ -12,6 +12,322 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c7b77c3a8ce00bf40b613b127286bd67, type: 3}
   m_Name: Night 2 Work
   m_EditorClassIdentifier: 
-  assignments: []
-  requests: []
+  assignments:
+  - id: n2.latch
+    time: 
+    title: Repair the latch in 201
+    location: "2F \xB7 Room 201"
+    description: Mrs. Sato says the latch clicks but the door comes open. Speak to
+      her, inspect the latch, then tighten it with the screwdriver from the utility
+      room.
+    status: 3
+    reportReference: N2-201
+    reportSource: Mrs. Sato
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: inspect
+      interaction:
+        kind: 0
+        target: n2.latch.inspect
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: repair
+      interaction:
+        kind: 0
+        target: n2.latch.fixed
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion:
+    - kind: 4
+      target: N2-201
+      completionId: 
+      text: Resolved
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 5
+      target: Room 201 latch
+      completionId: 
+      text: Tightened the loose strike plate and checked that the latch catches.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+  - id: n2.lights
+    time: 
+    title: Check the second-floor lights
+    location: "2F \xB7 Middle of the corridor"
+    description: Check the fluorescent fixture in the middle of the corridor. Day
+      staff want to know whether it still flickers after dark.
+    status: 3
+    reportReference: N2-LIGHTS
+    reportSource: Day shift
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: inspect
+      interaction:
+        kind: 0
+        target: n2.light2.checked
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion:
+    - kind: 4
+      target: N2-LIGHTS
+      completionId: 
+      text: Inspected
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+  - id: n2.laundry
+    time: 
+    title: Investigate the washing machine
+    location: "3F \xB7 Room 305"
+    description: The communal machine is knocking. Inspect it and disconnect the
+      plug if it sounds unsafe.
+    status: 3
+    reportReference: N2-305
+    reportSource: Resident complaint
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: inspect
+      interaction:
+        kind: 0
+        target: n2.washer.checked
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: unplug
+      interaction:
+        kind: 0
+        target: n2.washer.unplugged
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion:
+    - kind: 4
+      target: N2-305
+      completionId: 
+      text: Isolated
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 5
+      target: Room 305 washing machine
+      completionId: 
+      text: Inspected the machine and disconnected its plug.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+  - id: n2.protection
+    time: 
+    title: Check the salt and paper charms
+    location: "2F \xB7 Room 201 doorway"
+    description: Check the salt line and paper charm at Mrs. Sato's door once the
+      latch is repaired. Leave the arrangement in place.
+    status: 3
+    reportReference: N2-PROTECT
+    reportSource: Night handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 1
+    revealSignal: 
+    prerequisiteTasks:
+    - n2.latch
+    requiredItems: []
+    requirements:
+    - id: salt
+      interaction:
+        kind: 0
+        target: n2.salt.checked
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: paper
+      interaction:
+        kind: 0
+        target: n2.charm.checked
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n2.patrol
+    time: 
+    title: Patrol the residential floors
+    location: "2F\u20136F \xB7 Corridors"
+    description: Walk through the corridor on each residential floor and check that
+      the shared areas are clear.
+    status: 3
+    reportReference: 
+    reportSource: Night rounds
+    requiredForCloseout: 1
+    checksInAnyOrder: 1
+    revealSignal: 
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: floor2
+      interaction:
+        kind: 0
+        target: n2.patrol.2
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: floor3
+      interaction:
+        kind: 0
+        target: n2.patrol.3
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: floor4
+      interaction:
+        kind: 0
+        target: n2.patrol.4
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: floor5
+      interaction:
+        kind: 0
+        target: n2.patrol.5
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: floor6
+      interaction:
+        kind: 0
+        target: n2.patrol.6
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n2.note
+    time: 
+    title: Deliver Mrs. Sato's note
+    location: "2F \xB7 201 \u2192 5F \xB7 503"
+    description: Take Mrs. Sato's folded note to Yuri. She asked that it be kept
+      near the door.
+    status: 3
+    reportReference: 
+    reportSource: Mrs. Sato
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: n2.sato.note.offered
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: take
+      interaction:
+        kind: 0
+        target: n2.note.taken
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: deliver
+      interaction:
+        kind: 0
+        target: n2.note.delivered
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n2.report
+    time: 
+    title: End-of-shift report
+    location: Security office
+    description: Return any borrowed keys and submit the shift report.
+    status: 0
+    reportReference: 
+    reportSource: 
+    requiredForCloseout: 0
+    checksInAnyOrder: 0
+    revealSignal: n2.report.available
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements: []
+    completionStatus: 2
+    onCompletion: []
+  requests:
+  - reference: N2-201
+    time: 15:50
+    location: Room 201
+    title: Latch fails to catch
+    status: Reported
+    postedAtHandover: 1
+    description: Mrs. Sato says the latch sounds as though it closes, but she can
+      pull the door open. Check the strike plate.
+  - reference: N2-LIGHTS
+    time: 16:25
+    location: 2F corridor
+    title: Second-floor corridor lights
+    status: Reported
+    postedAtHandover: 1
+    description: Following up yesterday's call. Check if the tube still cuts in and
+      out after dark.
+  - reference: N2-305
+    time: 17:40
+    location: Room 305
+    title: Washer knocking
+    status: Reported
+    postedAtHandover: 1
+    description: Someone left a message about the communal washer. It was quiet when
+      the day staff passed by.
+  - reference: N2-502
+    time: 
+    location: "5F \xB7 Room 502"
+    title: Noise beside Room 503
+    status: Open
+    postedAtHandover: 0
+    description: Yuri reported voices from the direction of the vacant apartment.
+      Check the occupancy list before forwarding the complaint.
+  - reference: N2-TUBE
+    time: 
+    location: 5F corridor
+    title: Broken fluorescent tube
+    status: Open
+    postedAtHandover: 0
+    description: Ceiling tube blew during night rounds. Adjacent fixtures are working.
   records: []

@@ -13,36 +13,46 @@ MonoBehaviour:
   m_Name: Night 2
   m_EditorClassIdentifier: 
   nightNumber: 2
-  title: Back on Shift
+  title: Something Is Following You
   protagonist: Aki
   date: 2017-11-14
   startSeconds: 78600
   startingBattery: 100
-  openingLines: []
+  openingLines:
+  - Alright. Night two.
+  - Hopefully tonight goes a little smoother.
   openingLineSeconds: 3.1
   fadeSeconds: 1.4
   history: []
-  approachSignal:
+  approachSignal: 
   approachMessages: []
   management: {fileID: 11400000, guid: fbb2acd504b0431794b14e066aa50068, type: 2}
-  dialogue: {fileID: 0}
+  dialogue: {fileID: 11400000, guid: 8e7ef10b8f70cbc4ab8884191b263312, type: 2}
+  environment: {fileID: 11400000, guid: 169502443351143499fcac4fa1283441, type: 2}
+  workBeatId: work
+  workEncounters: []
+  unattendedOfficeLift: 0
+  horror: {fileID: 11400000, guid: b8169b0257228a645a88011aa334aec7, type: 2}
   shiftLabel: Overnight security
   staffPortalName: Aoba Property Management
-  managementNoticeTitle: Shift handover
-  managementNotice: Sign in when you reach the security office.
+  managementNoticeTitle: Day crew handover
+  managementNotice: The latch at 201 and the second-floor lights need checking. See
+    the laundry complaint under Maintenance.
   beats:
   - id: arrival
     title: Return to Aoba Apartments
     objective: Return to Aoba Apartments
-    guidance: Follow the alley to the building entrance.
-    supervisorMessage:
-    protagonistDialogue:
+    guidance: Follow the alley to the apartment entrance.
+    supervisorMessage: 
+    protagonistDialogue: 
     nextStepId: begin
     conditions:
     - kind: 1
       target: Apartment
-      value:
+      value: 
       checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -53,25 +63,86 @@ MonoBehaviour:
     enter: []
     exit: []
   - id: begin
-    title: Start the second shift
-    objective: Start the second shift
-    guidance: Get the Security Office key from the utility room. Unlock the office, then open Apartment Management and tap Start shift.
-    supervisorMessage:
-    protagonistDialogue:
-    nextStepId: on.duty
+    title: Start your shift
+    objective: Start your shift
+    guidance: Check the handover board. The office key is in the utility room. Sign
+      in through Apartment Management once inside.
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: work
     conditions:
-    - kind: 4
-      target: Management
-      value: 
-      checkCurrentStateOnEnter: 1
-    - kind: 6
-      target: office.door
-      value: 
-      checkCurrentStateOnEnter: 0
     - kind: 0
       target: shift.begin
       value: 
       checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter:
+    - kind: 0
+      target: Supervisor
+      completionId: 
+      text: Evening. A couple of follow-ups from yesterday.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 0
+      target: Supervisor
+      completionId: 
+      text: The second-floor lights still need checking. Someone in 201 also reported
+        a problem with their door latch.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 0
+      target: Supervisor
+      completionId: 
+      text: There's another complaint about the washing machine on the third floor.
+        Take a look when you get a chance.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 34
+      target: n2.arrival
+      completionId: 
+      text: 
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    exit: []
+  - id: work
+    title: Check the building
+    objective: Check the building
+    guidance: Your assignments are in Apartment Management. Use the lift or pick
+      up the stairs key from the office.
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: return
+    conditions:
+    - kind: 0
+      target: work.complete
+      value: 
+      checkCurrentStateOnEnter: 0
+    - kind: 0
+      target: horror.finished.n2.laundry
+      value: 
+      checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
@@ -90,20 +161,190 @@ MonoBehaviour:
       audio: {fileID: 0}
       sequence: {fileID: 0}
     exit: []
-  - id: on.duty
-    title: 
-    objective: 
-    guidance: 
-    supervisorMessage:
-    protagonistDialogue:
-    nextStepId: 
-    conditions: []
-    holdForContinuation: 1
+  - id: return
+    title: Head back to the security office
+    objective: Head back to the security office
+    guidance: Finish up on the first floor.
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: closeout
+    conditions:
+    - kind: 1
+      target: office.zone
+      value: 
+      checkCurrentStateOnEnter: 1
+    completionPause: 0
+    holdForContinuation: 0
     checkpointOnBegin: 1
     checkpointOnComplete: 1
     scriptedSequence: {fileID: 0}
     scene: Apartment
     spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter: []
+    exit: []
+  - id: closeout
+    title: Finish the paperwork
+    objective: Finish the paperwork
+    guidance: Record any visitor departures and return borrowed keys. The report
+      will be ready in the office.
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: report
+    conditions:
+    - kind: 0
+      target: n2.closeout.ready
+      value: 
+      checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter: []
+    exit: []
+  - id: report
+    title: Submit your report
+    objective: Submit your report
+    guidance: Use Records in Apartment Management or the report at the security desk.
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: leave
+    conditions:
+    - kind: 0
+      target: report.submitted
+      value: 
+      checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter:
+    - kind: 6
+      target: n2.report.available
+      completionId: 
+      text: 
+      number: 0
+      value: 1
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 3
+      target: n2.report
+      completionId: 
+      text: InProgress
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    exit:
+    - kind: 3
+      target: n2.report
+      completionId: 
+      text: Completed
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+  - id: leave
+    title: 
+    objective: 
+    guidance: 
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: home
+    conditions:
+    - kind: 1
+      target: Alley
+      value: 
+      checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter:
+    - kind: 6
+      target: leave.allowed
+      completionId: 
+      text: 
+      number: 0
+      value: 1
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 2
+      target: 
+      completionId: 
+      text: 
+      number: 108000
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 0
+      target: Supervisor
+      completionId: 
+      text: Good work tonight. I've received your report.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 0
+      target: Supervisor
+      completionId: 
+      text: You're free to leave.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 34
+      target: n2.finally
+      completionId: 
+      text: 
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    exit: []
+  - id: home
+    title: 
+    objective: 
+    guidance: 
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: 
+    conditions:
+    - kind: 1
+      target: alley.exit
+      value: 
+      checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Alley
+    spawnBinding: spawn.voice
     waitForSignals: []
     freshSignals: 0
     enter: []

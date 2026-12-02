@@ -3,6 +3,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 [ExecuteAlways]
+[DefaultExecutionOrder(500)]
 public sealed class ApartmentMirror : MonoBehaviour
 {
     public Camera reflectionCamera;

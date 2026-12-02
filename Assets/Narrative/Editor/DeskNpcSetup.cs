@@ -59,7 +59,7 @@ public static partial class ApartmentBuilder
                 new DeskNpcEncounter.Scenario
                 {
                     visit=new OfficeVisit{id="nakamura",kind=OfficeVisitorKind.Resident,name="Mr. Nakamura",destination="601",purpose="Returning home"},
-                    prefab=nakamura,knocks=2,
+                    prefab=nakamura,knocks=3,
                     modelCredit="Businessman with Briefcase, vinish.dev / CC BY 4.0",
                     conversation=OfficeConversation("reception.nakamura",
                         Line("Evening. You're the new guard, right?",2.6f,.16f,"Nakamura"),

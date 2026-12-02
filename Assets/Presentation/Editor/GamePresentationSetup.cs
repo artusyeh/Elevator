@@ -50,7 +50,7 @@ public static partial class GamePresentationSetup
         {
             var menu=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Additive);
             SceneManager.SetActiveScene(menu);
-            var host=new GameObject("Real-time Menu Environment");
+            var host=new GameObject("Menu Environment");
             var backdrop=host.AddComponent<MenuBackdrop>();
             backdrop.theme=theme;
             var cameraObject=new GameObject("Menu Camera",typeof(Camera),typeof(AudioListener));

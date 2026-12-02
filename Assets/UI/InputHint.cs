@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 public static class InputHint
 {
-    public static void Add(Transform parent, string label, Sprite glyph, float size = 32)
+    public static TextMeshProUGUI Add(Transform parent, string label, Sprite glyph, float size = 32)
     {
         var group = new GameObject(label + " Hint",typeof(RectTransform),typeof(HorizontalLayoutGroup));
         group.transform.SetParent(parent,false);
@@ -26,7 +26,7 @@ public static class InputHint
         graphic.preserveAspect=true;
         graphic.color=new Color(.92f,.92f,.89f,.94f);
         graphic.raycastTarget=false;
-        Label("Action Label",group.transform,label,20,UiTextRole.Secondary);
+        return Label("Action Label",group.transform,label,20,UiTextRole.Secondary);
     }
 
     public static Sprite Load(string name) => Resources.Load<Sprite>("Input Hints/"+name);

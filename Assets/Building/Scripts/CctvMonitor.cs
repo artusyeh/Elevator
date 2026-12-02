@@ -9,9 +9,11 @@ public sealed class CctvMonitor : MonoBehaviour,IInteractionTarget
     public int initialChannel;
     public int ChannelIndex { get; private set; }
     public bool Powered=>isActiveAndEnabled&&screen!=null&&BuildingPower.IsPowered(circuit);
-    public string InteractionPrompt=>"Switch Camera";
+    public string InteractionPrompt=>StoryDirector.CutCctvFeed(this,false)?"Switch off feed":"Switch Camera";
     public float InteractionRange=>2;
     Material display;
+    bool temporaryPowerOff;
+    internal void SetTemporaryPowerOff(bool value){temporaryPowerOff=value;Refresh();}
     Vector3 localFaceNormal=Vector3.forward;
     public Vector3 FaceNormal=>screen!=null?screen.transform.TransformDirection(localFaceNormal):Vector3.forward;
     public bool CanInteract(InteractionScanner source)=>Powered&&system!=null;
@@ -21,7 +23,7 @@ public sealed class CctvMonitor : MonoBehaviour,IInteractionTarget
     public void Refresh()
     {
         if(display==null||system==null)return;var channel=system.channels[Mathf.Clamp(ChannelIndex,0,system.channels.Length-1)];
-        display.SetFloat("_Power",Powered?1:0);display.SetFloat("_Signal",channel.Powered&&channel.Texture!=null&&!channel.scriptedSignalLoss?1:0);display.SetFloat("_Interference",channel.scriptedSignalLoss?1:0);
+        display.SetFloat("_Power",Powered&&!temporaryPowerOff?1:0);display.SetFloat("_Signal",channel.Powered&&channel.Texture!=null&&!channel.scriptedSignalLoss?1:0);display.SetFloat("_Interference",channel.scriptedSignalLoss?1:0);
         display.SetTexture("_MainTex",channel.Texture);display.SetTexture("_LabelTex",channel.label);
         var clock=StoryDirector.CurrentClock;display.SetVector("_Clock",new Vector4(clock.Hour,clock.Minute,clock.Second,0));
     }
