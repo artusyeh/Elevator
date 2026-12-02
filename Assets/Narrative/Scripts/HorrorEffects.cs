@@ -95,8 +95,9 @@ internal sealed class HorrorEffects : MonoBehaviour
             voice.transform.position=AudiblePoint(view.transform.position,placement);
         }
         voice.spatialBlend=style==HorrorSensoryStyle.Footsteps||peripheral ? .96f : .22f;
+        NarrativeSfx.RouteIfSpatial(voice);
         voice.PlayOneShot(style==HorrorSensoryStyle.Breath&&breathing!=null?breathing:Sound(style),
-            peripheral ? .14f : .20f+intensity*.40f);
+            NarrativeSfx.Level(peripheral ? .14f : .20f+intensity*.40f));
         for(float time=0; time<seconds; time+=Time.deltaTime)
         {
             float wave=Mathf.Sin(Mathf.PI*Mathf.Clamp01(time/seconds))*intensity;
@@ -141,9 +142,9 @@ internal sealed class HorrorEffects : MonoBehaviour
             follower=source.AddComponent<AudioSource>();
             follower.playOnAwake=false;
             follower.spatialBlend=1;
-            follower.minDistance=.62f;
+            follower.minDistance=1.25f;
             follower.maxDistance=13;
-            GameOptions.Route(follower,"Effects");
+            NarrativeSfx.Route(follower);
         }
         if(singleStep==null)
         {
@@ -205,7 +206,7 @@ internal sealed class HorrorEffects : MonoBehaviour
             ground=floor.point.y;
         follower.transform.position=new Vector3(position.x,ground+.10f,position.z);
         follower.pitch=UnityEngine.Random.Range(.88f,1.02f);
-        follower.PlayOneShot(singleStep,volumeScale);
+        follower.PlayOneShot(singleStep,NarrativeSfx.Level(volumeScale));
     }
 
     public void FollowingScare()
@@ -216,7 +217,7 @@ internal sealed class HorrorEffects : MonoBehaviour
         var origin=player.eyes.transform.position;
         follower.transform.position=AudiblePoint(origin,trailDirection*-.62f+player.transform.right*.40f-Vector3.up*.22f);
         follower.pitch=.78f;
-        follower.PlayOneShot(Sound(HorrorSensoryStyle.Distortion),.37f);
+        follower.PlayOneShot(Sound(HorrorSensoryStyle.Distortion),NarrativeSfx.Level(.37f));
     }
 
     public void SuspendFollowing(bool value)
@@ -279,7 +280,8 @@ internal sealed class HorrorEffects : MonoBehaviour
         eyelids.raycastTarget=false;
         bool reducedFlashing=GameOptions.Current.reducedFlashing;
         voice.spatialBlend=0;
-        if(encounter?.deathIntro!=null)voice.PlayOneShot(encounter.deathIntro,.6f);
+        GameOptions.Route(voice,"Effects");
+        if(encounter?.deathIntro!=null)voice.PlayOneShot(encounter.deathIntro,NarrativeSfx.Level(.6f));
         var breath=profile.breathing!=null?profile.breathing:Sound(HorrorSensoryStyle.Breath);
         float intro=Mathf.Clamp(encounter?.deathIntroSeconds??.7f,0,1.6f);
         float total=Mathf.Clamp(profile.deathSeconds,8,10);

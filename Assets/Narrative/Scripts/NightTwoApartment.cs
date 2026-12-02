@@ -7,8 +7,10 @@ using UnityEngine;
 internal sealed partial class NightTwoScene
 {
     readonly List<Action> restore=new();
-    Transform washer,washerDrum,washerDoor,roomDoor,plug,cabinetDoor,extinguisher,officeGlass,fixture;
-    Transform utilityGate;
+    Transform washer,washerDrum,washerDoor,plug,cabinetDoor,extinguisher,officeGlass,fixture;
+    RoomAccessLock laundryDoor;
+    Vector3 washerForward;
+    Vector3 DrumHeight=>washerFront-Vector3.up*.40f;
     NarrativeInteractable secondFloorLight;
     AudioSource motor;
     LineRenderer cable;
@@ -19,9 +21,7 @@ internal sealed partial class NightTwoScene
     bool washerOpened,roomOpened,washerRunning,drumScare,hasRestored,stepsRunning,stepsFlash,washerExitPending;
     float stepsStarted,washerStarted,washerExitTime=-1;
     float[] hallExposure=new float[7];
-    Vector3 washerFront=new Vector3(-2.72f,6.24f,7.97f);
-    Vector3 socket=new Vector3(-2.72f,6.30f,7.52f);
-    Vector3 loosePlug=new Vector3(-2.45f,6.10f,7.51f);
+    Vector3 washerFront,socket,loosePlug;
     static readonly Vector3 cabinetSite=new Vector3(1.73f,5.80f,9.0f);
     static readonly Vector3 tubeSite=new Vector3(0,14.15f,6.50f);
     static readonly Vector3 reception=new Vector3(-2.075f,1.60f,3.25f);
@@ -41,110 +41,60 @@ internal sealed partial class NightTwoScene
             if(item==null||oldParent==null)return;
             item.SetParent(oldParent,false);
             item.SetLocalPositionAndRotation(oldLocal,oldRotation);item.localScale=oldScale;
+            if(pivot!=null)Destroy(pivot.gameObject);
         });
         return pivot;
     }
 
     void BuildLaundry()
     {
-        var all=Objects<Transform>();
-        var template=all.FirstOrDefault(t=>t.name=="washing-machine"&&t.parent!=null&&t.parent.name=="Room 306");
-        var door=all.Where(t=>t.name=="Apartment Door"&&Mathf.Abs(t.position.x+1.94f)<.12f&&Mathf.Abs(t.position.y-5.8f)<.09f)
-            .OrderBy(t=>Mathf.Abs(t.position.z-8.20f)).FirstOrDefault();
-        if(template==null||door==null||Mathf.Abs(door.position.z-8.20f)>.17f)return;
-        var authoredLeaf=door.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name=="Door Leaf");
-        if(authoredLeaf!=null)
-        {
-            // Move only a runtime copy of the leaf. The scene's meshes are restored on detach.
-            var duplicate=Instantiate(authoredLeaf.gameObject,transform,true);
-            duplicate.name="Room 305 hinged door leaf";
-            roomDoor=Hinge(duplicate.transform,"Room 305 hinge",new Vector3(-1.945f,5.80f,8.57f),false);
-            authoredLeaf.gameObject.SetActive(false);
-            restore.Add(()=>{if(authoredLeaf!=null)authoredLeaf.gameObject.SetActive(true);});
-        }
-        utilityGate=door.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name=="Security Gate");
-        if(utilityGate!=null)
-        {
-            bool active=utilityGate.gameObject.activeSelf;
-            utilityGate.gameObject.SetActive(false);
-            restore.Add(()=>{if(utilityGate!=null)utilityGate.gameObject.SetActive(active);});
-        }
-        OpenAlcoveInCorridorWall(all);
+        var room=Objects<Transform>().FirstOrDefault(t=>t.name=="Room 306");
+        laundryDoor=Objects<RoomAccessLock>().FirstOrDefault(item=>item.roomNumber=="306");
+        if(room==null||laundryDoor?.entrance==null)return;
+        washer=room.Cast<Transform>().Where(t=>t.name=="washing-machine")
+            .OrderBy(t=>Mathf.Abs(t.position.z-laundryDoor.transform.position.z)).FirstOrDefault();
+        if(washer==null)return;
 
-        Material FloorMaterial(Transform source)=>source.GetComponent<MeshRenderer>()?.sharedMaterial;
-        var floorMat=template.parent.GetComponentsInChildren<Transform>().Where(t=>t.name.Contains("Floor")).Select(FloorMaterial).FirstOrDefault(m=>m!=null)
-            ??NightMaterial("305 terrazzo",new Color(.20f,.21f,.19f),.87f);
-        var wallMat=template.parent.GetComponentsInChildren<Transform>().Where(t=>t.name.Contains("Wall")).Select(FloorMaterial).FirstOrDefault(m=>m!=null)
-            ??NightMaterial("305 aged wall",new Color(.39f,.38f,.29f),.88f);
-        Piece("305 service alcove · floor",transform,new Vector3(-2.88f,5.75f,7.98f),new Vector3(1.86f,.10f,.96f),floorMat,solid:true);
-        Piece("305 service alcove · rear wall",transform,new Vector3(-3.81f,7.07f,7.99f),new Vector3(.10f,2.55f,1.06f),wallMat,solid:true);
-        Piece("305 service alcove · sidewall",transform,new Vector3(-2.88f,7.07f,7.49f),new Vector3(1.83f,2.55f,.09f),wallMat,solid:true);
-        Piece("305 service alcove · return wall",transform,new Vector3(-2.88f,7.07f,8.43f),new Vector3(1.83f,2.55f,.09f),wallMat,solid:true);
-        Piece("305 service alcove · ceiling",transform,new Vector3(-2.9f,8.35f,7.99f),new Vector3(1.86f,.11f,1.04f),wallMat,solid:true);
-        var fixtureRoot=new GameObject("305 utility spill").transform;
-        fixtureRoot.SetParent(transform,false);fixtureRoot.position=new Vector3(-2.58f,8.18f,7.98f);
-        var light=fixtureRoot.gameObject.AddComponent<Light>();
-        light.range=3.3f;light.intensity=1.6f;light.type=LightType.Point;light.shadows=LightShadows.Hard;
-        light.color=new Color(.86f,.91f,.78f);
-
-        washer=Instantiate(template,transform,true);
-        washer.name="Room 305 washing machine";
-        washer.position=new Vector3(-3.04f,5.802f,7.97f);
-        washer.rotation=Quaternion.Euler(0,90,0);
+        washerForward=washer.forward;
         washerNeutral=washer.rotation;
-        var washerParts=washer.GetComponentsInChildren<Transform>(true);
-        var washerLeaf=washerParts.FirstOrDefault(t=>t.name=="door");
-        if(washerLeaf!=null)washerDoor=Hinge(washerLeaf,"Washing machine hinge",washerFront+new Vector3(0,0,-.21f),false);
-        washerDrum=washerParts.FirstOrDefault(t=>t.name=="drum");
+        restore.Add(()=>{if(washer!=null)washer.rotation=washerNeutral;});
+        var parts=washer.GetComponentsInChildren<Transform>(true);
+        washerDrum=parts.FirstOrDefault(t=>t.name=="drum");
+        var washerLeaf=parts.FirstOrDefault(t=>t.name=="door");
+        washerFront=washerDrum!=null?washerDrum.position+washerForward*.105f:washer.position+Vector3.up*.40f+washerForward*.27f;
+        if(washerDrum!=null)
+        {
+            Quaternion drumRest=washerDrum.localRotation;
+            restore.Add(()=>{if(washerDrum!=null)washerDrum.localRotation=drumRest;});
+        }
+        if(washerLeaf!=null)
+        {
+            washerDoor=Hinge(washerLeaf,"306 washing machine hinge",washerLeaf.position,true);
+            washerDoor.SetParent(washer,true);
+            washerDoor.localRotation=Quaternion.identity;
+        }
+
+        // Mount the outlet on the north wall beside the machine, reachable from its front.
+        socket=new Vector3(4.28f,6.40f,8.94f);
+        loosePlug=new Vector3(4.36f,6.20f,8.78f);
         var plastic=NightMaterial("Dark plug moulding",new Color(.075f,.072f,.06f),.72f);
-        Piece("305 wall socket",transform,socket+new Vector3(0,0,-.055f),new Vector3(.14f,.091f,.025f),
+        Piece("306 wall socket",transform,socket+Vector3.forward*.026f,new Vector3(.136f,.09f,.018f),
             NightMaterial("Old ivory socket plate",new Color(.52f,.45f,.32f),.67f));
-        plug=Piece("305 mains plug",transform,socket,new Vector3(.059f,.047f,.081f),plastic);
+        plug=Piece("306 mains plug",transform,socket,new Vector3(.059f,.047f,.081f),plastic);
         var prong=NightMaterial("Plug brass prongs",new Color(.41f,.31f,.12f),.39f,.75f);
-        Piece("Left prong",plug,socket+new Vector3(-.013f,0,-.053f),new Vector3(.1f,.28f,.35f),prong);
-        Piece("Right prong",plug,socket+new Vector3(.013f,0,-.053f),new Vector3(.1f,.28f,.35f),prong);
+        foreach(float x in new[]{-.013f,.013f})
+            Piece("Plug prong",plug,socket+new Vector3(x,0,.047f),new Vector3(.0059f,.013f,.022f),prong);
         cable=new GameObject("Washer power lead").AddComponent<LineRenderer>();
         cable.transform.SetParent(transform,false);cable.sharedMaterial=plastic;cable.widthMultiplier=.012f;cable.positionCount=19;
         cable.numCornerVertices=3;cable.numCapVertices=2;
-        motor=Emitter("305 drum motor",washerFront,8);
-        motor.clip=MakeSound(NightSound.Washer);motor.loop=true;motor.volume=.35f;
-        Target(transform,"Open Room 305",new Vector3(-1.773f,6.93f,8.14f),new Vector3(.21f,.58f,.53f),
-            ()=>story.Working&&!roomOpened,()=>roomOpened=true);
-        Target(transform,"Inspect the washing machine",washerFront+new Vector3(.19f,.35f,0),new Vector3(.27f,.36f,.55f),
+        motor=Emitter("306 drum motor",washerFront,8);
+        motor.clip=MakeSound(NightSound.Washer);motor.loop=true;motor.volume=NarrativeSfx.Level(.35f);
+        Target(transform,"Inspect the washing machine",washerFront+washerForward*.10f+Vector3.up*.19f,new Vector3(.23f,.31f,.49f),
             ()=>story.Working&&roomOpened&&!Has("n2.washer.checked"),InspectWasher);
-        Target(transform,"Unplug the washing machine",socket+new Vector3(.10f,.01f,.04f),new Vector3(.21f,.15f,.18f),
+        Target(transform,"Unplug the washing machine",socket+Vector3.back*.075f,new Vector3(.23f,.20f,.17f),
             ()=>story.Working&&roomOpened&&Has("n2.washer.checked")&&!Has("n2.washer.unplugged")&&!drumScare,Unplug);
-        Target(transform,"Open the washer door",washerFront+new Vector3(.15f,.03f,0),new Vector3(.12f,.35f,.40f),
+        Target(transform,"Open the washer door",washerFront+washerForward*.15f,new Vector3(.12f,.35f,.40f),
             ()=>story.Working&&roomOpened&&Has("n2.washer.restarted")&&LaundryActive&&!washerOpened&&!drumScare,OpenWasher);
-    }
-
-    void OpenAlcoveInCorridorWall(Transform[] sceneParts)
-    {
-        const float start=7.758f, end=8.56f;
-        foreach(var part in sceneParts)
-        {
-            if(part.parent==null||part.parent.name!="Residential Corridor"||
-                (part.name!="Plaster Wall"&&part.name!="Tiled Wall"&&part.name!="Skirting")||
-                Mathf.Abs(part.position.x+2.09f)>.17f||part.position.y<5.79f||part.position.y>8.35f||
-                !part.TryGetComponent<BoxCollider>(out var collider))continue;
-            var bounds=collider.bounds;
-            if(bounds.min.z>=start||bounds.max.z<=end)continue;
-            void KeepSegment(float a,float b)
-            {
-                var copy=Instantiate(part,transform,true);
-                copy.name=part.name+" · beside 305";
-                Vector3 scale=copy.localScale;
-                scale.z*=(b-a)/bounds.size.z;
-                copy.localScale=scale;
-                Vector3 position=copy.position;
-                position.z+=(a+b)*.5f-bounds.center.z;
-                copy.position=position;
-            }
-            KeepSegment(bounds.min.z,start);
-            KeepSegment(end,bounds.max.z);
-            part.gameObject.SetActive(false);
-            restore.Add(()=>{if(part!=null)part.gameObject.SetActive(true);});
-        }
     }
 
     void InspectWasher()
@@ -208,7 +158,8 @@ internal sealed partial class NightTwoScene
     void MakeDrumHair()
     {
         hair=new GameObject("Wet strands inside drum").transform;
-        hair.SetParent(transform,false);hair.position=washerFront+new Vector3(-.01f,0,0);
+        hair.SetParent(transform,false);hair.position=washerFront+washerForward*.01f;
+        hair.rotation=Quaternion.LookRotation(-washerForward)*Quaternion.Euler(0,-90,0);
         var wet=NightMaterial("Black wet hair",new Color(.012f,.010f,.008f),.32f);
         var rng=new System.Random(302);
         for(int j=0;j<44;j++)
@@ -231,12 +182,12 @@ internal sealed partial class NightTwoScene
     void UpdateLaundry(Vector3 p)
     {
         if(washer==null)return;
+        roomOpened=laundryDoor.entrance.open;
         bool disconnected=Has("n2.washer.unplugged");
         float dt=Time.deltaTime;
-        if(!disconnected&&!washerRunning&&!Has("n2.washer.checked")&&(roomOpened||Near(washerFront-Vector3.up*.85f,2.5f)))washerRunning=true;
+        if(!disconnected&&!washerRunning&&!Has("n2.washer.checked")&&(roomOpened||Near(DrumHeight,2.5f)))washerRunning=true;
         if(disconnected&&Has("n2.laundry.finished")&&!drumScare)washerRunning=false;
-        if(roomDoor!=null)roomDoor.rotation=Quaternion.RotateTowards(roomDoor.rotation,Quaternion.Euler(0,roomOpened?78:0,0),dt*135);
-        if(washerDoor!=null)washerDoor.rotation=Quaternion.RotateTowards(washerDoor.rotation,Quaternion.Euler(0,washerOpened?67:0,0),dt*(washerOpened?210:410));
+        if(washerDoor!=null)washerDoor.localRotation=Quaternion.RotateTowards(washerDoor.localRotation,Quaternion.Euler(0,washerOpened?-67:0,0),dt*(washerOpened?210:410));
         plug.position=Vector3.MoveTowards(plug.position,disconnected?loosePlug:socket,dt*.64f);
         plug.rotation=Quaternion.RotateTowards(plug.rotation,disconnected?Quaternion.Euler(0,55,-17):Quaternion.identity,dt*180);
         DrawCable();
@@ -244,7 +195,7 @@ internal sealed partial class NightTwoScene
         if(!washerRunning&&motor.isPlaying)motor.Stop();
         if(washerRunning)
         {
-            if(washerDrum!=null)washerDrum.Rotate(Vector3.right,dt*(disconnected?880:285),Space.World);
+            if(washerDrum!=null)washerDrum.Rotate(washerForward,dt*(disconnected?880:285),Space.World);
             washer.rotation=washerNeutral*Quaternion.Euler(0,.17f*Mathf.Sin(Time.time*107),.24f*Mathf.Sin(Time.time*76));
         }
         else washer.rotation=washerNeutral;
@@ -252,7 +203,7 @@ internal sealed partial class NightTwoScene
         if(!Has("n2.washer.restarted"))
         {
             bool onThirdFloor=Mathf.Abs(p.y-5.8f)<.55f;
-            if(onThirdFloor&&p.x>-2.16f)washerExitPending=true;
+            if(onThirdFloor&&p.x<laundryDoor.transform.position.x-.20f)washerExitPending=true;
             if(washerExitPending&&Free&&!story.RuleEncounterActive&&!ScarePlaying&&onThirdFloor)
             {
                 Mark("n2.laundry.restart");
@@ -268,7 +219,7 @@ internal sealed partial class NightTwoScene
         else if(!drumScare&&Time.time-washerStarted>3.5f)
         {
             if(Time.time-washerStarted>15){Mark("n2.laundry.exit");return;}
-            if(Near(washerFront-Vector3.up*.65f,3.6f))washerExitTime=-1;
+            if(Near(DrumHeight,3.6f))washerExitTime=-1;
             else if(washerExitTime<0)washerExitTime=Time.time;
             else if(Time.time-washerExitTime>1.2f)Mark("n2.laundry.exit");
         }
@@ -276,8 +227,8 @@ internal sealed partial class NightTwoScene
 
     void DrawCable()
     {
-        Vector3 start=washer.position+new Vector3(-.17f,.23f,-.18f);
-        Vector3 end=plug.position+Vector3.forward*.038f;
+        Vector3 start=washer.position+new Vector3(.22f,.23f,.27f);
+        Vector3 end=plug.position+Vector3.back*.038f;
         Vector3 mid=(start+end)*.5f-Vector3.up*.28f;
         for(int i=0;i<cable.positionCount;i++)
         {
@@ -476,7 +427,7 @@ internal sealed partial class NightTwoScene
     IEnumerator WindowHit()
     {
         Mark("n2.window.done");
-        Cue(NightSound.Window,reception+Vector3.right*.12f,1f,14);
+        Cue(Resources.Load<AudioClip>("Audio/Entity/Window Pressure"),reception+Vector3.right*.12f,.92f,14);
         story.PlayDialogue("n2.window");
         if(officeGlass==null)yield break;
         var initial=officeGlass.localPosition;

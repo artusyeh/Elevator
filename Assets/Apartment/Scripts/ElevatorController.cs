@@ -36,6 +36,17 @@ public sealed class ElevatorController : MonoBehaviour
     bool shook;
     float shakeClock;
     bool previousPower=true;
+    bool emergencyHold;
+    internal bool EmergencyHold=>emergencyHold;
+    internal bool CanInterruptTrip=>HasPower&&Moving&&!emergencyHold&&passengers.Count==0&&!StoryInControl&&
+        currentFloor>0&&TargetFloor>0&&elapsed>.36f&&travelTime-elapsed>.4f;
+    internal void HoldForPowerFailure(){emergencyHold=true;RemoveShake();RefreshDisplay();}
+    internal void ResumeAtNearestLanding()
+    {
+        float offset=(cabin.position.y-baseHeight)/2.9f;
+        emergencyFloor=Mathf.Clamp(Mathf.RoundToInt(offset)+1,1,6);
+        emergencyHold=false;
+    }
     AlleyStudy.AlleyWalker cachedPlayer;
     AlleyStudy.AlleyWalker Player=>cachedPlayer!=null?cachedPlayer:(cachedPlayer=Object.FindFirstObjectByType<AlleyStudy.AlleyWalker>());
     void Awake(){baseHeight=cabin.position.y-(currentFloor-1)*2.9f;TargetFloor=currentFloor;RefreshDisplay();}
@@ -85,7 +96,7 @@ public sealed class ElevatorController : MonoBehaviour
     public void CloseDoors(){if(!Moving&&settle<=0&&HasPower){wantOpen=false;dwell=0;}}
     public void RestoreAtFloor(int floor)
     {
-        RemoveShake();rider=null;passengers.Clear();crossing.Clear();ClearPassengerRequests();storyRequest=-1;Moving=false;Direction=0;currentFloor=Mathf.Clamp(floor,0,6);TargetFloor=DisplayedFloor=currentFloor;System.Array.Clear(requests,0,requests.Length);settle=dwell=0;DoorAmount=1;wantOpen=true;
+        RemoveShake();emergencyHold=false;rider=null;passengers.Clear();crossing.Clear();ClearPassengerRequests();storyRequest=-1;Moving=false;Direction=0;currentFloor=Mathf.Clamp(floor,0,6);TargetFloor=DisplayedFloor=currentFloor;System.Array.Clear(requests,0,requests.Length);settle=dwell=0;DoorAmount=1;wantOpen=true;
         var position=cabin.position;position.y=baseHeight+(currentFloor-1)*2.9f;cabin.position=position;ApplyDoors();RefreshDisplay();Physics.SyncTransforms();
     }
     void Update()
@@ -106,6 +117,7 @@ public sealed class ElevatorController : MonoBehaviour
     }
     public void Tick(float dt)
     {
+        if(emergencyHold)return;
         dt=Mathf.Clamp(dt,0,.1f);shakeClock+=dt;
         bool power=HasPower;
         if(!power&&previousPower)
@@ -171,7 +183,7 @@ public sealed class ElevatorController : MonoBehaviour
     void RefreshDisplay(){if(displays!=null)foreach(var display in displays)if(display!=null)display.Show(DisplayedFloor,Direction);}
     void LateUpdate()
     {
-        if(!Moving||!vibration||rider==null||eyes==null||GameShell.Paused)return;
+        if(emergencyHold||!Moving||!vibration||rider==null||eyes==null||GameShell.Paused)return;
         float envelope=Mathf.Clamp01(elapsed/.5f)*Mathf.Clamp01((travelTime-elapsed)/.5f);
         var offset=new Vector3(Mathf.Sin(shakeClock*39)*.0035f+Mathf.Sin(shakeClock*63)*.0015f,Mathf.Sin(shakeClock*47)*.0025f,0)*envelope;
         eyes.localPosition=eyeRest+offset*GameOptions.Current.shake;shook=true;

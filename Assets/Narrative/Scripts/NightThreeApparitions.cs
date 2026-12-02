@@ -5,12 +5,14 @@ using UnityEngine;
 
 internal sealed partial class NightThreeScene
 {
-    static readonly Vector3 junction = new Vector3(0,.04f,25.55f);
-    static readonly Vector3 crossingEntry = new Vector3(4.50f,.035f,25.13f);
-    static readonly Vector3 crossingExit = new Vector3(-3.72f,.035f,26.23f);
+    internal static readonly Vector3 Junction = new Vector3(0,-.08f,58.05f);
+    static readonly Vector3 crossingEntry = Junction+Vector3.left*6.4f;
+    static readonly Vector3 crossingExit = Junction+Vector3.right*6.4f;
+    const float crossingTriggerZ=41.55f;
     Transform shutter,vending;
     GameObject figure;
     Animator apparitionAnimator;
+    HasshakuPlacement figurePlacement;
     AudioClip snap,footfall;
     float lastStepSound;
     int figureStepIndex;
@@ -24,14 +26,14 @@ internal sealed partial class NightThreeScene
 
     void AlleyTick()
     {
-        bool approaching=!Has("n3.alley.crossed")&&Mathf.Abs(Position.x)<2.55f&&Position.z<24.25f;
-        entityScore.Prepare(approaching?Mathf.SmoothStep(0,1,Mathf.InverseLerp(13.55f,16.7f,Position.z)):0);
+        bool approaching=!Has("n3.alley.crossed")&&Mathf.Abs(Position.x)<3.5f&&Position.z<Junction.z;
+        entityScore.Prepare(approaching?Mathf.SmoothStep(0,1,Mathf.InverseLerp(crossingTriggerZ-3,crossingTriggerZ,Position.z)):0);
         if(!Ready)return;
         if(shutter!=null&&!Has("n3.shutter.done")&&Near(new Vector3(-.6f,.04f,shutter.position.z),2.1f))
             StartEvent("N3-01",ShutterImpact());
-        else if(!Has("n3.alley.crossed")&&Position.z>16.6f&&Position.z<24.25f&&Mathf.Abs(Position.x)<2.55f)
+        else if(!Has("n3.alley.crossed")&&Position.z>crossingTriggerZ&&Position.z<Junction.z&&Mathf.Abs(Position.x)<3.5f)
             StartEvent("N3-02",FirstCrossing());
-        else if(Has("n3.alley.crossed")&&!Has("n3.alley.empty")&&Near(junction,3.8f))
+        else if(Has("n3.alley.crossed")&&!Has("n3.alley.empty")&&Near(Junction,3.8f))
             StartEvent("N3-03",EmptyPassage());
         else if(vending!=null&&!Has("n3.vending.done")&&Near(new Vector3(.5f,.04f,vending.position.z),2.35f))
             StartEvent("N3-04",VendingBurst());
@@ -44,8 +46,8 @@ internal sealed partial class NightThreeScene
         var shutterParts=shutter.parent.Cast<Transform>().Where(part=>part==shutter||
             part.name.StartsWith("Shutter Slat",StringComparison.OrdinalIgnoreCase)||part.name.Equals("Shutter Bottom Handle",StringComparison.OrdinalIgnoreCase)).ToArray();
         var rest=shutterParts.Select(part=>part.localPosition).ToArray();
-        Sound("Impact behind shutter",shutter.position+shutter.parent.forward*.42f,media?.impact,.86f,12);
-        Sound("Shutter metal slap",shutter.position,ElectricalSnap(),.62f,8);
+        Sound("Shutter buckles inward",shutter.position+shutter.parent.forward*.42f,
+            Resources.Load<AudioClip>("Audio/Entity/Window Pressure"),.86f,12);
         for(float t=0;t<.55f;t+=Time.deltaTime)
         {
             var movement=Vector3.forward*(Mathf.Sin(t*83)*.045f*Mathf.Exp(-t*7));
@@ -66,10 +68,8 @@ internal sealed partial class NightThreeScene
         figure.name="Hasshaku-sama · Night III";
         figure.transform.position=start;
         Face(figure.transform,start+facing);
-        if(tallInLobby)
+        if(tallInLobby||alley)
         {
-            Bounds b=BoundsOf(figure);
-            figure.transform.localScale*=2.70f/Mathf.Max(.1f,b.size.y);
             // The body still casts a shadow. The dense hair layers need only the visible pass here.
             foreach(var hair in figure.GetComponentsInChildren<SkinnedMeshRenderer>())
                 if(hair.name.StartsWith("Hair - ",StringComparison.Ordinal))
@@ -82,6 +82,9 @@ internal sealed partial class NightThreeScene
             apparitionAnimator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
             apparitionAnimator.applyRootMotion=false;
         }
+        figurePlacement=HasshakuPlacement.Fit(figure,alley?HasshakuPlacement.OutdoorHeight:
+            tallInLobby?HasshakuPlacement.IndoorHeight:2.76f);
+        figurePlacement.Place(start,alley);
         return figure;
     }
 
@@ -97,8 +100,8 @@ internal sealed partial class NightThreeScene
     bool SawFigure(float range,float aperture)
     {
         if(figure==null)return false;
-        var midpoint=figure.transform.position+Vector3.up*1.36f;
-        return See(midpoint,range,aperture)||See(midpoint+Vector3.up*.62f,range,aperture);
+        var midpoint=figure.transform.position+Vector3.up*(alley?2.55f:1.36f);
+        return See(midpoint,range,aperture)||See(midpoint+Vector3.up*(alley?1.02f:.62f),range,aperture);
     }
 
     IEnumerator FirstCrossing()
@@ -109,10 +112,12 @@ internal sealed partial class NightThreeScene
         entityScore.Begin(media?.alleyAppearance);
         Sound("Distant alley vocalization",crossingEntry,media?.po,.16f,17);
         bool seen=false;
-        for(float t=0;t<10.6f;t+=Time.deltaTime)
+        const float crossingDuration=11.8f;
+        for(float t=0;t<crossingDuration;t+=Time.deltaTime)
         {
-            figure.transform.position=Vector3.Lerp(crossingEntry,crossingExit,t/10.6f);
-            FigureStep(figure.transform.position,.33f);
+            var at=Vector3.Lerp(crossingEntry,crossingExit,t/crossingDuration);
+            figurePlacement.Place(at,true);
+            FigureStep(at,.33f);
             entityScore.SetProximity(Mathf.InverseLerp(15,4,Vector3.Distance(Position,figure.transform.position)));
             if(!seen&&SawFigure(24,26))
             {
@@ -122,7 +127,7 @@ internal sealed partial class NightThreeScene
             }
             yield return null;
         }
-        yield return HideBeyondCrossing(crossingExit,Vector3.left);
+        yield return HideBeyondCrossing(crossingExit,Vector3.right);
         entityScore.Release();
         Mark("n3.alley.crossed");
     }
@@ -131,7 +136,7 @@ internal sealed partial class NightThreeScene
     {
         for(float t=0;t<4f;t+=Time.deltaTime)
         {
-            figure.transform.position=start+dir*t*.73f;
+            figurePlacement.Place(start+dir*t*.73f,true);
             if(t>.28f&&!SawFigure(24,48))break;
             FigureStep(figure.transform.position,.27f);
             yield return null;
@@ -143,9 +148,9 @@ internal sealed partial class NightThreeScene
     {
         Stage="Empty passage";
         Mark("n3.alley.empty");
-        var from=crossingExit+Vector3.left*2.2f;
+        var from=crossingExit+Vector3.right*2.2f;
         Sound("Cloth further down the passage",from,media?.knock,.28f,10);
-        if(Has("n3.alley.witnessed")&&(Near(junction,1.8f)||See(crossingExit+Vector3.up*.7f,10,48)))
+        if(Has("n3.alley.witnessed")&&(Near(Junction,1.8f)||See(crossingExit+Vector3.up*.7f,10,48)))
             story.PlayDialogue("n3.alley.empty");
         yield return new WaitForSeconds(1.4f);
     }
@@ -164,7 +169,7 @@ internal sealed partial class NightThreeScene
         };
         restore.Add(undo);
         var point=vending.position+new Vector3(-.37f,1.12f,0);
-        Sound("Vending power snap",point,ElectricalSnap(),.86f,13);
+        Sound("Vending circuit overload",point,Resources.Load<AudioClip>("Audio/Entity/CRT Signal Drift"),.82f,13);
         yield return Spark(point,.12f);
         foreach(var light in lights)light.intensity=0;
         var black=new MaterialPropertyBlock();black.SetColor("_EmissionColor",Color.black);
@@ -238,7 +243,7 @@ internal sealed partial class NightThreeScene
             entityScore.Begin(media?.officeAppearance);
             PoseForCabinHeader();
             yield return MoveFigure(start,lip,2.6f);
-            entityScore.Reveal();
+            Sound("Pressure across the office glass",lip,Resources.Load<AudioClip>("Audio/Entity/Window Pressure"),.68f,16);
             lift.CloseDoors();
             yield return WalkPastOffice(new[]{lip,turn,pass,exit,exit+Vector3.back*2.1f});
             Destroy(figure);
@@ -270,7 +275,8 @@ internal sealed partial class NightThreeScene
             var heading=figure.transform.rotation;
             if(forward.sqrMagnitude>.000001f)
                 heading=Quaternion.RotateTowards(heading,Quaternion.LookRotation(forward),125*Time.deltaTime);
-            figure.transform.SetPositionAndRotation(at,heading);
+            figure.transform.rotation=heading;
+            figurePlacement.Place(at);
             FigureStep(at,.36f);
             entityScore.SetProximity(Mathf.InverseLerp(9,2.8f,Vector3.Distance(Position,at)));
             // The glass collider can block a ray even when there is a clear view from the office.
@@ -324,11 +330,11 @@ internal sealed partial class NightThreeScene
         Face(figure.transform,b);
         for(float t=0;t<seconds;t+=Time.deltaTime)
         {
-            figure.transform.position=Vector3.Lerp(a,b,t/seconds);
+            figurePlacement.Place(Vector3.Lerp(a,b,t/seconds));
             FigureStep(figure.transform.position,.30f);
             yield return null;
         }
-        figure.transform.position=b;
+        figurePlacement.Place(b);
     }
 
     IEnumerator WaitForLift(int floor)

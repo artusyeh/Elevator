@@ -68,7 +68,7 @@ public static partial class ApartmentBuilder
                 id="fourth-floor-slam",trigger=Condition(StoryEventKind.AreaEntered,"floor.4.leave"),
                 priority=20,requiredForCloseout=true,prerequisiteTasks=new[]{"light.4"},
                 cues=new[]{
-                    Cue(new[]{Action(NarrativeActionKind.Sound,"door.slam",number:.55f,audio:"Door Slam",completion:"door.slam.done")},
+                    Cue(new[]{Action(NarrativeActionKind.Sound,"door.slam",number:1f,audio:"Door Slam",completion:"door.slam.done")},
                         Condition(StoryEventKind.AudioCompleted,"door.slam.done")),
                     Cue(new[]{Action(NarrativeActionKind.Dialogue,"slam.reaction",completion:"work.slam.reaction")},
                         Condition(StoryEventKind.DialogueCompleted,"work.slam.reaction"))}

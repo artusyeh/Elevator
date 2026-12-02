@@ -8,19 +8,47 @@ public sealed class NpcEntranceDoor : MonoBehaviour
     public Transform movingPane;
     [Range(30,110)]public float openDegrees=84;
     float fraction;
-    bool requested;
-    public bool IsOpen=>fraction>.85f;
+    float gateFraction;
+    bool requested,entering;
+    Transform outerGate;
+    Vector3 gateHinge,closedGatePosition;
+    Quaternion closedGateRotation;
+    bool hasGate;
+    public bool IsOpen=>fraction>.92f&&(!hasGate||gateFraction>.92f);
 
-    public void SetPassing(bool value)=>requested=value;
+    void Awake()
+    {
+        outerGate=closedDoor.transform.parent.Find("Security Gate/Left Gate Leaf");
+        hasGate=outerGate!=null;
+        if(!hasGate)return;
+        closedGatePosition=outerGate.position;
+        closedGateRotation=outerGate.rotation;
+        gateHinge=outerGate.TransformPoint(new Vector3(-1.125f,0,0));
+    }
+
+    public void SetPassing(bool value,bool inbound=true){requested=value;entering=inbound;}
 
     void Update()
     {
-        fraction=Mathf.MoveTowards(fraction,requested?1:0,Time.deltaTime*(requested?2.65f:1.7f));
+        bool openGlass=requested&&(!entering||!hasGate||gateFraction>.93f);
+        bool openGate=requested&&(entering||fraction>.93f)||!requested&&fraction>.15f;
+        if(hasGate)
+        {
+            gateFraction=Mathf.MoveTowards(gateFraction,openGate?1:0,Time.deltaTime*(openGate?2.7f:1.8f));
+            var swing=Quaternion.AngleAxis(97*Mathf.SmoothStep(0,1,gateFraction),outerGate.parent.up);
+            outerGate.SetPositionAndRotation(gateHinge+swing*(closedGatePosition-gateHinge),swing*closedGateRotation);
+        }
+        fraction=Mathf.MoveTowards(fraction,openGlass?1:0,Time.deltaTime*(openGlass?2.65f:1.7f));
         float smooth=Mathf.SmoothStep(0,1,fraction);
         movingPane.localRotation=Quaternion.Euler(0,-smooth*openDegrees,0);
         bool open=fraction>.001f;
         if(closedDoor.enabled==open)closedDoor.enabled=!open;
         if(fixedPane.activeSelf!=open)fixedPane.SetActive(open);
         if(movingPane.gameObject.activeSelf!=open)movingPane.gameObject.SetActive(open);
+    }
+
+    void OnDisable()
+    {
+        if(outerGate!=null)outerGate.SetPositionAndRotation(closedGatePosition,closedGateRotation);
     }
 }

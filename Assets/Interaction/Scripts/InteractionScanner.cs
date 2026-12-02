@@ -35,14 +35,15 @@ public sealed class InteractionScanner : MonoBehaviour
     public IInteractionTarget Probe(Ray ray,float maximumDistance=-1)
     {
         float limit=maximumDistance>0?Mathf.Min(maximumDistance,interactionDistance):interactionDistance;
-        int count=Physics.RaycastNonAlloc(ray,buffer,limit,detectionMask,QueryTriggerInteraction.Ignore);
+        int count=Physics.RaycastNonAlloc(ray,buffer,limit,detectionMask,QueryTriggerInteraction.Collide);
         // NonAlloc can return an arbitrary subset when full, so never trust a saturated buffer for occlusion.
-        var hits=count==buffer.Length?Physics.RaycastAll(ray,limit,detectionMask,QueryTriggerInteraction.Ignore):buffer;
+        var hits=count==buffer.Length?Physics.RaycastAll(ray,limit,detectionMask,QueryTriggerInteraction.Collide):buffer;
         if(hits!=buffer)count=hits.Length;
         RaycastHit closest=default;float distance=float.MaxValue;
         for(int i=0;i<count;i++)
         {
             var hit=hits[i];if(hit.collider==null||hit.collider.transform.IsChildOf(transform))continue;
+            if(hit.collider.isTrigger&&(!hit.collider.TryGetComponent<NightTwoInteraction>(out var prompt)||!prompt.CanInteract(this)))continue;
             if(walker!=null&&walker.seated&&hit.collider.GetComponentInParent<ChairSeat>()?.IsOccupied==true)continue;
             if(hit.distance<distance){distance=hit.distance;closest=hit;}
         }

@@ -145,7 +145,7 @@ MonoBehaviour:
       audio: {fileID: 0}
       sequence: {fileID: 0}
     - kind: 4
-      target: N2-305
+      target: N2-306
       completionId: 
       text: Forwarded
       number: 0
@@ -154,7 +154,7 @@ MonoBehaviour:
       audio: {fileID: 0}
       sequence: {fileID: 0}
     - kind: 5
-      target: Room 305 follow-up
+      target: Room 306 follow-up
       completionId: 
       text: The machine ran again after I unplugged it. Leave it disconnected and
         send a technician.

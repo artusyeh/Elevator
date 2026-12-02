@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.UI;
 
-public enum LoadingStyle { Brush, Indicator, Seam, NightMarks }
+public enum LoadingStyle { Brush, Indicator, Seam, NightMarks, Chapter }
 public enum ElevatorGlimpse { Fabric, PartialFace, Face, Lingering }
 
 [CreateAssetMenu(menuName="Elevator/Presentation Theme")]

@@ -23,6 +23,7 @@ internal sealed class HorrorScore : MonoBehaviour
     float level, approach, intensity, proximity, ambience = 1, releaseAt = -1;
     float revealAt = float.NegativeInfinity;
     bool playedImpact;
+    internal float AmbientGain=>ambience;
 
     internal void BindAlley(AlleySoundscape soundscape) => outdoors = soundscape;
     internal void Prepare(float progress) => approach = Mathf.Clamp01(progress);

@@ -19,14 +19,34 @@ public sealed class OfficeRadio : MonoBehaviour
     public PowerCircuit officeCircuit;
 
     OfficeDeskState boundState;
+    Material dialInk;
     OfficeDeskState State => StoryDirector.Active?.state?.officeDesk;
     public int Channel => Mathf.Clamp(State?.radioChannel??0,0,stations.Length-1);
     public int Volume => Mathf.Clamp(State?.radioVolume??2,1,4);
     public bool IsOn => State?.radioOn==true;
     public string StationLabel => stations[Channel].label;
 
-    void OnEnable()=>BuildingPower.Changed+=Apply;
-    void OnDisable()=>BuildingPower.Changed-=Apply;
+    void Awake()
+    {
+        var shader=Shader.Find("Apartment/World Text");
+        if(shader==null)return;
+        foreach(var label in GetComponentsInChildren<TextMesh>(true))
+        {
+            if(label.font==null)continue;
+            dialInk??=new Material(shader){name="Radio faceplate ink"};
+            dialInk.mainTexture=label.font.material.mainTexture;
+            label.GetComponent<Renderer>().sharedMaterial=dialInk;
+        }
+    }
+    void OnEnable(){BuildingPower.Changed+=Apply;Font.textureRebuilt+=RefreshInk;}
+    void OnDisable(){BuildingPower.Changed-=Apply;Font.textureRebuilt-=RefreshInk;}
+    void OnDestroy(){if(dialInk!=null)Destroy(dialInk);}
+    void RefreshInk(Font font)
+    {
+        if(dialInk==null)return;
+        var label=GetComponentInChildren<TextMesh>(true);
+        if(label!=null&&label.font==font)dialInk.mainTexture=font.material.mainTexture;
+    }
     void Update(){if(State!=boundState)Apply();}
 
     public void Operate(RadioControl.Action action)

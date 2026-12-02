@@ -1,0 +1,421 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 078f9375ebdb4d4c87386fc06dd0f05f, type: 3}
+  m_Name: Night 4 Encounters
+  m_EditorClassIdentifier: 
+  encounters:
+  - id: n4.mirror
+    night: 4
+    startArea: 
+    step: work
+    previousEncounter: 
+    safeSpawn: n4.retry.lift
+    restoreBindings: []
+    completedJobs: 0
+    essential: 0
+    requireElevator: 0
+    requireNpcFree: 0
+    requireFreeHands: 1
+    trigger:
+      kind: 0
+      target: n4.mirror.arm
+      value: 
+      checkCurrentStateOnEnter: 0
+    completion:
+      kind: 0
+      target: n4.mirror.end
+      value: 
+      checkCurrentStateOnEnter: 0
+    requireAuthoredEnding: 1
+    retryOnTrigger: 1
+    minimumForwardDistance: 0
+    followingFootsteps: 0
+    footstepsAheadOnReturn: 0
+    duration: 10
+    rules:
+    - id: mirror
+      test: 8
+      target: n4.mirror.breach
+      response: 
+      threshold: 110
+      penalty: 2
+      corruption: -1
+      nonFatal: 0
+      repeatAfter: 0
+      effect: 3
+      intensity: 0.5
+      effectSeconds: 1.7
+      onSuccess: []
+      onViolation:
+      - kind: 6
+        target: n4.mirror.violation
+        completionId: 
+        text: 
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      phoneTime: 
+      freezePhoneUntilEnd: 0
+      phoneChoiceDialogue: 
+      onPhoneLowered: []
+    introduction: []
+    ending: []
+    openingCue: 0
+    openingEffect: 0
+    deathIntroSeconds: 0.7
+    deathIntro: {fileID: 0}
+    deathOpeningActions: []
+  - id: n4.prints
+    night: 4
+    startArea: 
+    step: work
+    previousEncounter: 
+    safeSpawn: n4.retry.stairs
+    restoreBindings: []
+    completedJobs: 0
+    essential: 0
+    requireElevator: 0
+    requireNpcFree: 0
+    requireFreeHands: 1
+    trigger:
+      kind: 0
+      target: n4.prints.arm
+      value: 
+      checkCurrentStateOnEnter: 0
+    completion:
+      kind: 0
+      target: n4.prints.end
+      value: 
+      checkCurrentStateOnEnter: 0
+    requireAuthoredEnding: 1
+    retryOnTrigger: 1
+    minimumForwardDistance: 0
+    followingFootsteps: 0
+    footstepsAheadOnReturn: 0
+    duration: 10
+    rules:
+    - id: prints
+      test: 8
+      target: n4.prints.breach
+      response: 
+      threshold: 110
+      penalty: 2
+      corruption: -1
+      nonFatal: 0
+      repeatAfter: 0
+      effect: 3
+      intensity: 0.5
+      effectSeconds: 1.7
+      onSuccess: []
+      onViolation:
+      - kind: 6
+        target: n4.prints.violation
+        completionId: 
+        text: 
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      phoneTime: 
+      freezePhoneUntilEnd: 0
+      phoneChoiceDialogue: 
+      onPhoneLowered: []
+    introduction: []
+    ending: []
+    openingCue: 0
+    openingEffect: 0
+    deathIntroSeconds: 0.7
+    deathIntro: {fileID: 0}
+    deathOpeningActions: []
+  - id: n4.dark
+    night: 4
+    startArea: 
+    step: work
+    previousEncounter: 
+    safeSpawn: 
+    restoreBindings: []
+    completedJobs: 0
+    essential: 0
+    requireElevator: 0
+    requireNpcFree: 0
+    requireFreeHands: 1
+    trigger:
+      kind: 0
+      target: n4.dark.arm
+      value: 
+      checkCurrentStateOnEnter: 0
+    completion:
+      kind: 0
+      target: n4.dark.end
+      value: 
+      checkCurrentStateOnEnter: 0
+    requireAuthoredEnding: 1
+    retryOnTrigger: 1
+    minimumForwardDistance: 0
+    followingFootsteps: 0
+    footstepsAheadOnReturn: 0
+    duration: 10
+    rules:
+    - id: dark
+      test: 8
+      target: n4.dark.breach
+      response: 
+      threshold: 110
+      penalty: 1
+      corruption: -1
+      nonFatal: 0
+      repeatAfter: 0
+      effect: 3
+      intensity: 0.5
+      effectSeconds: 1.7
+      onSuccess: []
+      onViolation:
+      - kind: 6
+        target: n4.dark.violation
+        completionId: 
+        text: 
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      phoneTime: 
+      freezePhoneUntilEnd: 0
+      phoneChoiceDialogue: 
+      onPhoneLowered: []
+    introduction: []
+    ending: []
+    openingCue: 0
+    openingEffect: 0
+    deathIntroSeconds: 0.7
+    deathIntro: {fileID: 0}
+    deathOpeningActions: []
+  - id: n4.po
+    night: 4
+    startArea: 
+    step: work
+    previousEncounter: 
+    safeSpawn: 
+    restoreBindings: []
+    completedJobs: 0
+    essential: 0
+    requireElevator: 0
+    requireNpcFree: 0
+    requireFreeHands: 1
+    trigger:
+      kind: 0
+      target: n4.po.arm
+      value: 
+      checkCurrentStateOnEnter: 0
+    completion:
+      kind: 0
+      target: n4.po.end
+      value: 
+      checkCurrentStateOnEnter: 0
+    requireAuthoredEnding: 1
+    retryOnTrigger: 1
+    minimumForwardDistance: 0
+    followingFootsteps: 0
+    footstepsAheadOnReturn: 0
+    duration: 10
+    rules:
+    - id: po
+      test: 8
+      target: n4.po.breach
+      response: 
+      threshold: 110
+      penalty: 1
+      corruption: -1
+      nonFatal: 0
+      repeatAfter: 0
+      effect: 3
+      intensity: 0.5
+      effectSeconds: 1.7
+      onSuccess: []
+      onViolation:
+      - kind: 6
+        target: n4.po.violation
+        completionId: 
+        text: 
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      phoneTime: 
+      freezePhoneUntilEnd: 0
+      phoneChoiceDialogue: 
+      onPhoneLowered: []
+    introduction: []
+    ending: []
+    openingCue: 0
+    openingEffect: 0
+    deathIntroSeconds: 0.7
+    deathIntro: {fileID: 0}
+    deathOpeningActions: []
+  - id: n4.candle
+    night: 4
+    startArea: 
+    step: work
+    previousEncounter: 
+    safeSpawn: 
+    restoreBindings: []
+    completedJobs: 0
+    essential: 0
+    requireElevator: 0
+    requireNpcFree: 0
+    requireFreeHands: 1
+    trigger:
+      kind: 0
+      target: n4.candle.arm
+      value: 
+      checkCurrentStateOnEnter: 0
+    completion:
+      kind: 0
+      target: n4.candle.end
+      value: 
+      checkCurrentStateOnEnter: 0
+    requireAuthoredEnding: 1
+    retryOnTrigger: 1
+    minimumForwardDistance: 0
+    followingFootsteps: 0
+    footstepsAheadOnReturn: 0
+    duration: 10
+    rules:
+    - id: candle
+      test: 8
+      target: n4.candle.breach
+      response: 
+      threshold: 110
+      penalty: 1
+      corruption: -1
+      nonFatal: 0
+      repeatAfter: 0
+      effect: 3
+      intensity: 0.5
+      effectSeconds: 1.7
+      onSuccess: []
+      onViolation:
+      - kind: 6
+        target: n4.candle.violation
+        completionId: 
+        text: 
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      phoneTime: 
+      freezePhoneUntilEnd: 0
+      phoneChoiceDialogue: 
+      onPhoneLowered: []
+    introduction: []
+    ending: []
+    openingCue: 0
+    openingEffect: 0
+    deathIntroSeconds: 0.7
+    deathIntro: {fileID: 0}
+    deathOpeningActions: []
+  - id: n4.clean
+    night: 4
+    startArea: 
+    step: work
+    previousEncounter: 
+    safeSpawn: 
+    restoreBindings: []
+    completedJobs: 0
+    essential: 0
+    requireElevator: 0
+    requireNpcFree: 0
+    requireFreeHands: 1
+    trigger:
+      kind: 0
+      target: n4.clean.arm
+      value: 
+      checkCurrentStateOnEnter: 0
+    completion:
+      kind: 0
+      target: n4.clean.end
+      value: 
+      checkCurrentStateOnEnter: 0
+    requireAuthoredEnding: 1
+    retryOnTrigger: 1
+    minimumForwardDistance: 0
+    followingFootsteps: 0
+    footstepsAheadOnReturn: 0
+    duration: 10
+    rules:
+    - id: clean
+      test: 8
+      target: n4.clean.breach
+      response: 
+      threshold: 110
+      penalty: 1
+      corruption: -1
+      nonFatal: 1
+      repeatAfter: 0
+      effect: 3
+      intensity: 0.5
+      effectSeconds: 1.7
+      onSuccess: []
+      onViolation:
+      - kind: 6
+        target: n4.clean.violation
+        completionId: 
+        text: 
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      phoneTime: 
+      freezePhoneUntilEnd: 0
+      phoneChoiceDialogue: 
+      onPhoneLowered: []
+    introduction: []
+    ending: []
+    openingCue: 0
+    openingEffect: 0
+    deathIntroSeconds: 0.7
+    deathIntro: {fileID: 0}
+    deathOpeningActions: []
+  recovery:
+    area: office.zone
+    steps:
+    - work
+    - report
+    unsafeSignal: 
+    pointsPerMinute: 18
+  breathing: {fileID: 8300000, guid: b0452ea29465fb0488aea894d40d44e2, type: 3}
+  distantVocalization: {fileID: 8300000, guid: 6189eca966075644280939a6cfd937c0, type: 3}
+  deathSeconds: 9
+  collapseWindow: {x: 0.14, y: 0.58}
+  darknessWindow: {x: 0.84, y: 0.995}
+  bands:
+  - minimum: 30
+    interval: {x: 18, y: 32}
+    intensity: 0.24
+    seconds: 1.8
+    effects: 0000000001000000
+  - minimum: 60
+    interval: {x: 12, y: 24}
+    intensity: 0.48
+    seconds: 1.8
+    effects: 0200000004000000
+  - minimum: 80
+    interval: {x: 8, y: 16}
+    intensity: 0.68
+    seconds: 2.6
+    effects: 040000000000000002000000

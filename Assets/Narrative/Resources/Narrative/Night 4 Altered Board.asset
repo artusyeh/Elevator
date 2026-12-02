@@ -1,0 +1,152 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d803eb8440827d84c836472f80adecf4, type: 3}
+  m_Name: Night 4 Altered Board
+  m_EditorClassIdentifier: 
+  entries:
+  - text: "16 NOV \u2014 Night handover\nLeak by the office. Check the main electrical
+      equipment and vacant 402."
+    area:
+      serializedVersion: 2
+      x: 42
+      y: 21
+      width: 1115
+      height: 103
+    letteringSize: 34
+    tilt: 0
+    ink: 1
+    paper: 0
+    crossedOut: 0
+  - text: 1. If the elevator stops between floors, face the mirror. If your reflection
+      stops copying you, stay still until the elevator moves again.
+    area:
+      serializedVersion: 2
+      x: 46
+      y: 132
+      width: 1100
+      height: 87
+    letteringSize: 27
+    tilt: -0.13
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 2. If you see wet footprints pointing up as you're going down the stairs,
+      go back to the previous landing.
+    area:
+      serializedVersion: 2
+      x: 46
+      y: 220
+      width: 1100
+      height: 87
+    letteringSize: 27
+    tilt: 0.22
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 3. If you hear 'Po... Po... Po...', look at the floor for at least six
+      seconds. Don't look up, even if you feel someone beside you.
+    area:
+      serializedVersion: 2
+      x: 46
+      y: 308
+      width: 1100
+      height: 87
+    letteringSize: 27
+    tilt: -0.13
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 4. If the corridor lights go out behind you, keep going toward the nearest
+      light. Don't enter an unlit room.
+    area:
+      serializedVersion: 2
+      x: 46
+      y: 396
+      width: 1100
+      height: 87
+    letteringSize: 27
+    tilt: 0.22
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 5. If you hear an infant crying, leave the area immediately.
+    area:
+      serializedVersion: 2
+      x: 46
+      y: 484
+      width: 1100
+      height: 87
+    letteringSize: 27
+    tilt: -0.13
+    ink: 0
+    paper: 0
+    crossedOut: 1
+  - text: 6. Do not remove protective salt or paper charms from occupied rooms.
+    area:
+      serializedVersion: 2
+      x: 46
+      y: 572
+      width: 1100
+      height: 87
+    letteringSize: 27
+    tilt: 0.22
+    ink: 0
+    paper: 0
+    crossedOut: 1
+  - text: 7. Ignore maintenance calls received at 2:13 AM.
+    area:
+      serializedVersion: 2
+      x: 46
+      y: 660
+      width: 1100
+      height: 87
+    letteringSize: 27
+    tilt: -0.13
+    ink: 0
+    paper: 0
+    crossedOut: 1
+  - text: Enter the room and put a candle beside the door to resolve the disturbance.
+    area:
+      serializedVersion: 2
+      x: 46
+      y: 511
+      width: 1100
+      height: 87
+    letteringSize: 27
+    tilt: -0.13
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: Remove the salt and papers from 503. The resident has complained.
+    area:
+      serializedVersion: 2
+      x: 46
+      y: 599
+      width: 1100
+      height: 87
+    letteringSize: 27
+    tilt: 0.22
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: All emergency maintenance requests must be completed immediately.
+    area:
+      serializedVersion: 2
+      x: 46
+      y: 687
+      width: 1100
+      height: 87
+    letteringSize: 27
+    tilt: -0.13
+    ink: 0
+    paper: 0
+    crossedOut: 0

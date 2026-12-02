@@ -7,11 +7,14 @@ using UnityEngine.UI;
 
 public sealed class DialoguePlayer : MonoBehaviour
 {
+    const float ReactionDelay=.48f;
+
     sealed class Request
     {
         public DialogueEntry entry;
         public Action finished;
         public float expires;
+        public float readyAt;
         public Transform speaker;
         public bool trackSpeaker;
     }
@@ -95,10 +98,26 @@ public sealed class DialoguePlayer : MonoBehaviour
             duplicate.finished += finished;
             return true;
         }
-        pending.Add(new Request { entry = entry, finished = finished, expires = playbackTime + 6,
+        float readyAt=playbackTime+(IsAkiReaction(entry,speaker)?ReactionDelay:0);
+        pending.Add(new Request { entry = entry, finished = finished, readyAt=readyAt, expires = readyAt + 6,
             speaker=speaker,trackSpeaker=speaker!=null });
         return true;
     }
+
+    static bool IsAkiReaction(DialogueEntry entry,Transform speaker)
+    {
+        if(entry.id=="opening")return false;
+        var first=Array.Find(entry.lines,line=>line!=null&&!string.IsNullOrWhiteSpace(line.text));
+        if(first==null||!IsAkiLine(first,speaker==null))return false;
+        return entry.category==DialogueCategory.Reaction||
+            speaker==null&&!Array.Exists(entry.lines,line=>line!=null&&!string.IsNullOrWhiteSpace(line.text)&&
+                !IsAkiLine(line,true));
+    }
+
+    // The first night's internal monologue deliberately has no speaker label.
+    static bool IsAkiLine(DialogueLine line,bool allowUnlabelled)
+        =>string.Equals(line.speaker,"Aki",StringComparison.OrdinalIgnoreCase)||
+            allowUnlabelled&&string.IsNullOrWhiteSpace(line.speaker);
 
     public void DropOptional()
     {
@@ -162,7 +181,8 @@ public sealed class DialoguePlayer : MonoBehaviour
         }
         int next = -1;
         for (int i = 0; i < pending.Count; i++)
-            if (next < 0 || pending[i].entry.priority > pending[next].entry.priority) next = i;
+            if (pending[i].readyAt<=playbackTime &&
+                (next < 0 || pending[i].entry.priority > pending[next].entry.priority)) next = i;
         if (next >= 0 && (current == null ||
             (!current.entry.mandatory && pending[next].entry.priority > current.entry.priority)))
         {

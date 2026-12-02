@@ -169,7 +169,7 @@ MonoBehaviour:
         target: door.slam
         completionId: door.slam.done
         text:
-        number: 0.55
+        number: 1
         value: 0
         circuit: {fileID: 0}
         audio: {fileID: 8300000, guid: b56641c0fa443474f9d95496def901ff, type: 3}

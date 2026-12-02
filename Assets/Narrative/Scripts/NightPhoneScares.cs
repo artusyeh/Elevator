@@ -113,6 +113,7 @@ internal sealed partial class NightThreeScene
         root.SetActive(true);
         var animator=art.GetComponentInChildren<Animator>();
         if(animator!=null){animator.applyRootMotion=false;animator.Play("Idle",0,.27f);animator.Update(0);animator.speed=0;}
+        HasshakuPlacement.Fit(art,2.76f).Place(CameraWomanStart);
         phoneFigure=root;
         lookedThroughPhone=false;loweredCamera=false;shiftedCamera=false;
         cameraUntil=Time.time+36;

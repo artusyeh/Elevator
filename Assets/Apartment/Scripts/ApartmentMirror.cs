@@ -22,6 +22,7 @@ public sealed class ApartmentMirror : MonoBehaviour
     readonly RaycastHit[] visibilityHits=new RaycastHit[16];
     float nextFrame;
     bool rendering;
+    internal System.Func<System.Action> StageReflection;
     void LateUpdate()
     {
         var source=Camera.main;if(source==null||Time.unscaledTime<nextFrame)return;
@@ -34,6 +35,7 @@ public sealed class ApartmentMirror : MonoBehaviour
         if(rendering||reflectionCamera==null||texture==null||mirrorSurface==null)return;
         if(Vector3.Distance(source.transform.position,transform.position)>8)return;
         rendering=true;bool visible=mirrorSurface.enabled;bool previous=GL.invertCulling;
+        System.Action restorePose=null;
         try
         {
             Vector3 normal=-transform.forward,position=transform.position;
@@ -47,12 +49,13 @@ public sealed class ApartmentMirror : MonoBehaviour
             var point=worldToView.MultiplyPoint(position+normal*.005f);var n=worldToView.MultiplyVector(normal).normalized;
             reflectionCamera.projectionMatrix=source.CalculateObliqueMatrix(new Vector4(n.x,n.y,n.z,-Vector3.Dot(point,n)));
             mirrorSurface.enabled=false;GL.invertCulling=!previous;
+            restorePose=StageReflection?.Invoke();
             LimitReflectionShadows();
             RenderPipeline.SubmitRenderRequest(reflectionCamera,new UniversalRenderPipeline.SingleCameraRequest{destination=texture});
             mirrorSurface.sharedMaterial.SetTexture("_BaseMap",texture);
             mirrorSurface.sharedMaterial.SetMatrix("_ReflectionVP",GL.GetGPUProjectionMatrix(reflectionCamera.projectionMatrix,true)*worldToView);
         }
-        finally{foreach(var entry in suppressedShadows)if(entry.light!=null)entry.light.shadows=entry.shadows;suppressedShadows.Clear();GL.invertCulling=previous;mirrorSurface.enabled=visible;rendering=false;}
+        finally{restorePose?.Invoke();foreach(var entry in suppressedShadows)if(entry.light!=null)entry.light.shadows=entry.shadows;suppressedShadows.Clear();GL.invertCulling=previous;mirrorSurface.enabled=visible;rendering=false;}
     }
     void LimitReflectionShadows()
     {

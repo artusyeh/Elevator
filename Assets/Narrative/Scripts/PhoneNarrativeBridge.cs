@@ -28,17 +28,54 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
     string currentContact="Supervisor";
     float readingTime;
     bool refreshing;
+    GameObject yuriRow;
+    Text yuriPreview,yuriTime,yuriUnread;
+    GameObject yuriBadge;
+    bool renderedTyping;
     public bool StoryActive=>StoryDirector.Active!=null&&StoryDirector.Active.state!=null;
-    void Awake(){apps=GetComponent<PhoneApplications>();controls=GetComponent<PhoneControls>();manager=GetComponent<PhoneManagement>();}
+    void Awake()
+    {
+        apps=GetComponent<PhoneApplications>();controls=GetComponent<PhoneControls>();manager=GetComponent<PhoneManagement>();
+        if(beginButton!=null)StyleShiftButton(beginButton);
+    }
+
+    public static void StyleShiftButton(GameObject button)
+    {
+        var border=button.GetComponent<PhoneIcon>();
+        var label=button.GetComponentInChildren<Text>(true);
+        if(border==null||label==null)return;
+        border.color=new Color(.55f,.58f,.61f);
+        border.cornerRadius=.09f;
+        border.rectTransform.sizeDelta=new Vector2(248,58);
+        var frame=new GameObject("Shift button face",typeof(RectTransform),typeof(PhoneIcon));
+        frame.transform.SetParent(button.transform,false);
+        frame.transform.SetAsFirstSibling();
+        var fill=frame.GetComponent<PhoneIcon>();
+        fill.rectTransform.anchorMin=Vector2.zero;
+        fill.rectTransform.anchorMax=Vector2.one;
+        fill.rectTransform.offsetMin=new Vector2(2,2);
+        fill.rectTransform.offsetMax=new Vector2(-2,-2);
+        fill.color=new Color(.15f,.18f,.20f);
+        fill.cornerRadius=.075f;
+        var selectable=button.GetComponent<Button>();
+        var colors=selectable.colors;
+        colors.highlightedColor=new Color(.94f,.95f,.96f);
+        colors.pressedColor=new Color(.63f,.65f,.70f);
+        selectable.colors=colors;
+        fill.raycastTarget=false;
+        label.color=new Color(.91f,.92f,.93f);
+        label.fontStyle=FontStyle.Normal;
+    }
     void OnEnable(){StoryDirector.Changed+=Refresh;}
     void OnDisable(){StoryDirector.Changed-=Refresh;}
     void Start(){Refresh();}
-    public static string Contact(int index)=>index==1?"Landlord":index==2?"Maintenance":"Supervisor";
+    public static string Contact(int index)=>index==3?"Yuri":index==1?"Landlord":index==2?"Maintenance":"Supervisor";
     public void Refresh()
     {
         if(!StoryActive||apps==null)return;
         RefreshManagement();var director=StoryDirector.Active;
         RefreshRegulations(director.state.night);
+        RefreshYuriContact(director);
         if(dashboardNight!=null)dashboardNight.text="Night "+director.state.night.ToString("00")+" · "+director.definition.shiftLabel;
         if(dashboardStatus!=null)dashboardStatus.text=director.ShiftStatus;
         if(dashboardNoticeTitle!=null)dashboardNoticeTitle.text=director.ManagementNoticeTitle;
@@ -52,6 +89,35 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
             contactTimes[i].text=last==null?"":last.time.Substring(Math.Max(0,last.time.Length-5));unreadBadges[i].SetActive(unread>0);unreadCounts[i].text=unread.ToString();
         }
     }
+    void RefreshYuriContact(StoryDirector director)
+    {
+        bool available=director.state.night==4&&director.Has("n4.yuri.done");
+        if(!available){if(yuriRow!=null)yuriRow.SetActive(false);return;}
+        if(yuriRow==null)
+        {
+            var original=contactNames[contactNames.Length-1].transform.parent;
+            yuriRow=Instantiate(original.gameObject,original.parent);
+            yuriRow.name="Yuri conversation";
+            var row=(RectTransform)yuriRow.transform;
+            var source=(RectTransform)original;
+            row.anchoredPosition=source.anchoredPosition-Vector2.up*(source.rect.height+16);
+            yuriRow.GetComponent<PhoneNavigationButton>().index=3;
+            row.Find("Contact").GetComponent<Text>().text="Yuri";
+            yuriPreview=row.Find("Preview").GetComponent<Text>();
+            yuriTime=row.Find("Time").GetComponent<Text>();
+            yuriBadge=row.Find("Unread").gameObject;
+            yuriUnread=yuriBadge.transform.Find("Count").GetComponent<Text>();
+        }
+        yuriRow.SetActive(true);
+        var messages=director.state.messages.Where(message=>message.contact=="Yuri").ToArray();
+        var last=messages.LastOrDefault();
+        int unread=messages.Count(message=>!message.outgoing&&!message.read);
+        yuriPreview.text=YuriTyping(director)?"typing…":last?.body??"No messages";
+        yuriTime.text=last==null?"":last.time.Substring(Math.Max(0,last.time.Length-5));
+        yuriBadge.SetActive(unread>0);
+        yuriUnread.text=unread.ToString();
+    }
+    static bool YuriTyping(StoryDirector director)=>director.Has("n4.yuri.typing")&&!director.Has("n4.yuri.texted");
     void RefreshRegulations(int night)
     {
         if(rulesChapter==night)return;
@@ -71,8 +137,9 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
         int offset=0;
         string[][] titles={
             new[]{"Following footsteps","Protective materials","Reception knocks","Time checks","Woman at the office window","Disconnected washer"},
-            new[]{"Vacant Room 502","Woman in white on CCTV","Banging elevator","Office camera","Infant crying","Register entry","Unfamiliar maintenance record"}};
-        for(int i=2;i<=Mathf.Min(night,3);i++)
+            new[]{"Vacant Room 502","Woman in white on CCTV","Banging elevator","Office camera","Infant crying","Register entry","Unfamiliar maintenance record"},
+            new[]{"Elevator mirror","Wet footprints","Vocalization","Corridor blackout","Infant crying","Protective materials","Maintenance calls"}};
+        for(int i=2;i<=Mathf.Min(night,4);i++)
         {
             var data=Resources.Load<NightDefinition>("Narrative/Night "+i);
             var entries=data?.environment?.phases.FirstOrDefault()?.board?.entries;
@@ -199,9 +266,11 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
     void RenderMessages(StoryDirector director)
     {
         var messages=director.state.messages.Where(m=>m.contact==currentContact).ToArray();
+        bool typing=currentContact=="Yuri"&&YuriTyping(director);
         bool opening=renderedMessages==null;
-        if(!opening&&renderedMessages.SequenceEqual(messages))return;
+        if(!opening&&renderedMessages.SequenceEqual(messages)&&typing==renderedTyping)return;
         renderedMessages=messages;
+        renderedTyping=typing;
         if(Array.IndexOf(messages,firstUnreadMessage)<0)firstUnreadMessage=null;
         // Preserve the boundary while this view is open, after the messages are marked read.
         bool hadDivider=firstUnreadMessage!=null;
@@ -233,6 +302,7 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
             float height=Mathf.Max(95,body.preferredHeight+63);var rect=(RectTransform)bubble.transform;rect.anchorMin=rect.anchorMax=new Vector2(.5f,1);rect.sizeDelta=new Vector2(570,height);rect.anchoredPosition=new Vector2(message.outgoing?65:-65,-y-height*.5f);
             body.rectTransform.sizeDelta=new Vector2(510,height-55);body.rectTransform.anchoredPosition=new Vector2(0,12);var time=bubble.transform.Find("Time").GetComponent<Text>();time.text=message.time.Substring(Math.Max(0,message.time.Length-5));time.rectTransform.anchoredPosition=new Vector2(0,-height*.5f+22);y+=height+24;
         }
+        if(typing){AddMessageSeparator("Yuri is typing…",y);y+=64;}
         messageContent.sizeDelta=new Vector2(720,Mathf.Max(920,y+20));
         Canvas.ForceUpdateCanvases();
         scroll.StopMovement();

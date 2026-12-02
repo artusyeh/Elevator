@@ -4,6 +4,12 @@ Vinish - CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 - Tuxedo Cat model and animations: https://vinish.dev/free-3d-models/cats
 - Grandmother With Glasses model and animations: https://vinish.dev/free-3d-models/older-people
 - Woman in Puffer Jacket model and animations: https://vinish.dev/free-3d-models/casual-people
+- Yuri's replacement uses the Woman in Oversized Sweater mesh and animations and hair from Woman in Denim Jacket:
+  https://vinish.dev/free-3d-models/casual-people
+  Combined the meshes on the sweater character's skeleton. Fitted and darkened the hair, recolored the knitwear,
+  shoes and trousers, and imported separate Unity URP materials. Source GLB SHA-256:
+  401AED87943B48999169E5A1245A52AEC52C73E0469226336BEAD35599B63A3C (sweater)
+  873EF1D415080B21D52231C71D3CBB87865D349397295D86DB5FD6669F8FEBE5 (hair donor)
 - School Backpack: https://vinish.dev/free-3d-models/bags-and-backpacks
 Changes: converted from GLB to FBX, set Unity URP materials, scaled scene instances,
 attached and positioned the backpack, and adjusted Yuri's beanie color.

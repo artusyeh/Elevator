@@ -1,0 +1,352 @@
+using System;
+using System.Collections;
+using System.Linq;
+using UnityEngine;
+
+internal sealed partial class NightFourScene
+{
+    bool cabinetScare;
+    float stairCameraUntil;
+    GameObject stairCameraPrints;
+    readonly Vector3 corridorStart=new(0,5.84f,6.0f);
+    readonly Vector3 poStart=new(0,11.64f,7.35f);
+
+    void TickElectricalScares()
+    {
+        if(!Has("power.restored")&&Has("outage"))
+        {
+            if(!Has("prints.done")&&Feet.x< -2.54f&&Feet.z>10.23f&&Feet.y<-.09f&&Feet.y>-.76f)
+                StartEvent("N4-09",UpwardFootprints());
+            else if(mainPanel!=null&&!Has("cabinet.done")&&Near(mainPanel.position,2.7f))
+                StartEvent("N4-08",CabinetImpact());
+            else if(Feet.x< -2.54f&&Feet.z>9.0f&&Feet.y>-.12f&&!Has("stair.camera.seen"))
+                ArmStairCamera();
+        }
+        if(!Has("power.restored"))return;
+        if(stairCameraPrints!=null&&Time.time>stairCameraUntil)Destroy(stairCameraPrints);
+        if(!Has("dark.done")&&Near(corridorStart,1.55f))StartEvent("N4-10",CorridorBlackout());
+        else if(Has("dark.done")&&!Has("po.done")&&Near(poStart,2.1f))StartEvent("N4-11",Vocalization());
+        else if(!Has("firedoor.done"))
+        {
+            var door=SceneComponents<StairAccessDoor>().FirstOrDefault(item=>item.name=="Stairwell Door"&&item.open&&
+                item.transform.position.y>1&&item.transform.position.y<10&&Near(item.transform.position,1.65f));
+            if(door!=null)StartEvent("N4-12",SlamStairDoor(door));
+        }
+        if(Has("board.altered")&&!Has("candle.done")&&Near(CandlePoint,2.2f)&&sequence==null)
+            StartEvent("N4-17",InfantCry());
+    }
+
+    IEnumerator Instability()
+    {
+        Stage="Incoming power fluctuates";
+        var lamp=SceneComponents<Light>().Where(light=>light.enabled&&light.type!=LightType.Directional)
+            .OrderBy(light=>(light.transform.position-Feet).sqrMagnitude).FirstOrDefault();
+        var monitor=SceneComponents<CctvMonitor>().FirstOrDefault();
+        if(monitor!=null)undo.Add(()=>{if(monitor!=null)monitor.SetTemporaryPowerOff(false);});
+        if(lamp!=null)StartCoroutine(Flicker(lamp,.8f,.12f));
+        Sound("Electrical interference",supply!=null?supply.position:Feet,Metal,.46f,8);
+        yield return new WaitForSeconds(.40f);
+        if(monitor!=null)monitor.SetTemporaryPowerOff(true);
+        yield return new WaitForSeconds(.67f);
+        if(monitor!=null)monitor.SetTemporaryPowerOff(false);
+        Mark("instability.done");
+    }
+
+    IEnumerator MirrorFailure(int previewStage=0)
+    {
+        if(lift==null||!lift.Moving||!lift.IsInside(scan.transform)||!Arm("mirror"))yield break;
+        Stage="Emergency lighting";
+        lift.HoldForPowerFailure();
+        BuildingPower.SetMain(false);
+        Mark("outage");
+        ReleaseEmergencyStairs();
+        story.SetManagementNotice("Power failure","Take the stairs to B1. Reset the main breaker in the electrical room.");
+        var mirror=lift.cabin.GetComponentInChildren<ApartmentMirror>(true);
+        var emergency=MakeLight("Cabin emergency lamp",lift.cabin.TransformPoint(new Vector3(0,2.05f,.82f)),new Color(1,.59f,.33f),.38f,2.55f);
+        emergency.transform.SetParent(lift.cabin,true);
+        var displayBits=lift.displays.Where(display=>display!=null)
+            .SelectMany(display=>display.segments.Concat(new[]{display.upArrow,display.downArrow,display.basementPrefix}))
+            .Where(renderer=>renderer!=null&&renderer.enabled).Distinct().ToArray();
+        foreach(var renderer in displayBits)renderer.enabled=false;
+        undo.Add(()=>{foreach(var renderer in displayBits)if(renderer!=null)renderer.enabled=true;});
+        Sound("Mechanical brake",lift.cabin.position+Vector3.up*2.2f,
+            Resources.Load<AudioClip>("Audio/Entity/Window Pressure"),.73f,7);
+        StartCoroutine(InterfereFlashlight());
+        if(previewStage<4)Say("stop");
+        yield return new WaitForSeconds(previewStage>=4?.3f:4.8f);
+        if(mirror!=null&&lift!=null&&previewStage<6)
+        {
+            Stage="The reflection stops following";
+            yield return MirrorAnomaly(mirror,previewStage);
+        }
+        if(story.FatalSequenceActive)yield break;
+        Stage="Emergency recovery";
+        EndRule("mirror");
+        foreach(var renderer in displayBits)if(renderer!=null)renderer.enabled=true;
+        lift.ResumeAtNearestLanding();
+        while(lift.Moving||lift.DoorAmount<.8f)yield return null;
+        Destroy(emergency.gameObject,3);
+        story.Send("Supervisor","Looks like we've lost power.");
+        story.Send("Supervisor","Check the main breaker downstairs.");
+        story.Send("Supervisor","You'll need to use the stairs for now.");
+        story.Presentation.Objective("Restore main power","B1 · Electrical room. Take the stairs.");
+        Say("outage");
+    }
+
+    void ReleaseEmergencyStairs()
+    {
+        foreach(var door in SceneComponents<StairAccessDoor>().Where(item=>item.name=="Stairwell Door"&&item.basementAccess==null))
+        {
+            bool locked=door.locked;
+            door.locked=false;
+            undo.Add(()=>{if(door!=null)door.locked=locked;});
+        }
+    }
+
+    IEnumerator MirrorAnomaly(ApartmentMirror mirror,int previewStage)
+    {
+        var animator=scan.GetComponentsInChildren<Animator>(true)
+            .FirstOrDefault(item=>item.isHuman&&item.avatar!=null);
+        var head=animator!=null?animator.GetBoneTransform(HumanBodyBones.Head):null;
+        var chest=animator!=null?animator.GetBoneTransform(HumanBodyBones.Chest):null;
+        var reflectionPoint=mirror.transform.position;
+        var towardsCabin=Vector3.ProjectOnPlane(lift.cabin.TransformPoint(new Vector3(0,1.2f,.80f))-reflectionPoint,Vector3.up).normalized;
+        if(towardsCabin.sqrMagnitude<.1f)towardsCabin=-mirror.transform.forward;
+        var right=Vector3.Cross(Vector3.up,towardsCabin);
+        float ground=lift.cabin.position.y;
+        var whiteAt=new Vector3(reflectionPoint.x,ground,reflectionPoint.z)+towardsCabin*.86f+right*.39f;
+        var apparition=SpawnPartialFigure(whiteAt,towardsCabin,2.58f,mirror.reflectionCamera,true,bend:true);
+        if(apparition!=null)apparition.SetActive(false);
+        Quaternion delayedHead=head!=null?head.localRotation:Quaternion.identity;
+        Quaternion delayedChest=chest!=null?chest.localRotation:Quaternion.identity;
+        float turn=0,away=0;
+        mirror.StageReflection=()=>
+        {
+            Quaternion liveHead=head!=null?head.localRotation:Quaternion.identity;
+            Quaternion liveChest=chest!=null?chest.localRotation:Quaternion.identity;
+            if(head!=null)head.localRotation=delayedHead*Quaternion.Euler(6,turn,turn*.23f);
+            if(chest!=null)chest.localRotation=delayedChest;
+            return ()=>{if(head!=null)head.localRotation=liveHead;if(chest!=null)chest.localRotation=liveChest;};
+        };
+        undo.Add(()=>{if(mirror!=null)mirror.StageReflection=null;});
+        BeginScore(.85f);
+        StartCoroutine(Flicker(mirror.GetComponentInChildren<Light>(),.2f,.62f));
+        for(float time=0;time<9.2f&&!story.FatalSequenceActive;time+=Time.deltaTime)
+        {
+            if(time<2.2f)
+            {
+                if(head!=null)delayedHead=Quaternion.Slerp(delayedHead,head.localRotation,Time.deltaTime*2);
+                if(chest!=null)delayedChest=Quaternion.Slerp(delayedChest,chest.localRotation,Time.deltaTime*2);
+            }
+            turn=Mathf.Lerp(0,Has("mirror.violation")?-23:28,Mathf.InverseLerp(2,6.4f,time));
+            if(apparition!=null)apparition.SetActive(time>3.3f&&time<8.1f);
+            score.SetProximity(Mathf.InverseLerp(1,7,time));
+            if(time>2.8f)
+            {
+                Vector3 toMirror=Vector3.ProjectOnPlane(reflectionPoint-Eyes.position,Vector3.up);
+                Vector3 look=Vector3.ProjectOnPlane(Eyes.forward,Vector3.up);
+                bool facing=Vector3.Angle(look,toMirror)<72;
+                away=facing?0:away+Time.deltaTime;
+                if(away>.65f&&!Has("mirror.violation"))
+                {
+                    Sound("Something at the cabin doors",Eyes.position+towardsCabin*.65f,
+                        Resources.Load<AudioClip>("Audio/Entity/CRT Presence"),.76f,5);
+                    if(apparition!=null)apparition.transform.position-=right*.48f;
+                    Breach("mirror");
+                }
+            }
+            yield return null;
+        }
+        mirror.StageReflection=null;
+        if(apparition!=null)Destroy(apparition);
+        score.Release();
+    }
+
+    IEnumerator CabinetImpact()
+    {
+        Stage="Electrical cabinet";
+        cabinetScare=true;
+        Mark("cabinet.done");
+        Vector3 panelFace=breaker.transform.position+new Vector3(.10f,-.15f,-.17f);
+        var sound=Sound("Cabinet buzz",panelFace,ElectricalBuzz,NarrativeSfx.Level(.58f),6,true);
+        yield return new WaitForSeconds(.56f);
+        if(sound!=null)Destroy(sound.gameObject);
+        EmitBurst(panelFace,true);
+        Sound("Cabinet impact",panelFace,Metal,.78f,10);
+        Quaternion stable=mainPanel.localRotation;
+        undo.Add(()=>{if(mainPanel!=null)mainPanel.localRotation=stable;});
+        for(float t=0;t<.48f;t+=Time.deltaTime)
+        {
+            mainPanel.localRotation=stable*Quaternion.Euler(0,Mathf.Sin(t*85)*Mathf.Exp(-8*t)*1.2f,0);
+            yield return null;
+        }
+        mainPanel.localRotation=stable;
+        cabinetScare=false;
+        Say("cabinet");
+    }
+
+    IEnumerator UpwardFootprints()
+    {
+        if(!Arm("prints"))yield break;
+        Stage="Footprints point upward";
+        var marks=MakeTracks(StairTurn,new Vector3(-3.0f,-.25f,10.45f),false);
+        Say("prints");
+        Sound("Water on concrete",StairTurn,Drip,.42f,8);
+        yield return new WaitForSeconds(1.2f);
+        for(float t=0;t<24;t+=Time.deltaTime)
+        {
+            if(Feet.y>-.08f||Feet.x> -2.29f)break;
+            if(Feet.y< -1.30f||Feet.z>12.80f)
+            {
+                Stage="Footsteps coming down";
+                Breach("prints");
+                if(story.FatalSequenceActive)yield break;
+                for(int step=0;step<4;step++)
+                {
+                    var at=Vector3.Lerp(StairLanding,StairTurn,step*.22f);
+                    Footstep(at+Vector3.up*.6f,step,.86f);
+                    MakeTracks(at,at+Vector3.right*.09f,false,marks,1);
+                    yield return new WaitForSeconds(.78f);
+                }
+                break;
+            }
+            yield return null;
+        }
+        Destroy(marks);
+        EndRule("prints");
+    }
+
+    IEnumerator SlamStairDoor(StairAccessDoor door)
+    {
+        Mark("firedoor.done");
+        Stage="Fire door impact";
+        yield return new WaitForSeconds(.28f);
+        float speed=door.degreesPerSecond;
+        undo.Add(()=>{if(door!=null)door.degreesPerSecond=speed;});
+        door.degreesPerSecond=610;
+        door.open=false;
+        Sound("Stairwell metal slam",door.transform.position+Vector3.up,media?.impact,.86f,12);
+        yield return new WaitForSeconds(.40f);
+        door.degreesPerSecond=speed;
+    }
+
+    IEnumerator RestorePower()
+    {
+        Stage="Main breaker reset";
+        var lights=SceneComponents<LightCircuit>().SelectMany(circuit=>circuit.lights??Array.Empty<Light>())
+            .Where(light=>light!=null&&light.enabled&&Vector3.Distance(light.transform.position,Feet)<15).Distinct().Take(24).ToArray();
+        var intensity=lights.Select(light=>light.intensity).ToArray();
+        undo.Add(()=>{for(int i=0;i<lights.Length;i++)if(lights[i]!=null)lights[i].intensity=intensity[i];});
+        for(int i=0;i<lights.Length;i++)lights[i].intensity=0;
+        Sound("Electrical service restored",mainPanel!=null?mainPanel.position:Feet,Metal,.42f,10);
+        for(float t=.0f;t<1.6f;t+=Time.deltaTime)
+        {
+            for(int i=0;i<lights.Length;i++)lights[i].intensity=intensity[i]*Mathf.Clamp01((t-i*.035f)*2.7f);
+            yield return null;
+        }
+        for(int i=0;i<lights.Length;i++)lights[i].intensity=intensity[i];
+        Say("restored");
+        story.SetMaintenance("N4-SUPPLY","Main supply restored");
+        story.SetManagementNotice("Power restored","Check the isolated circuit in 402, then make the welfare checks.");
+        story.Presentation.Objective("Check the building","Inspect Room 402 and finish your residential rounds.");
+        Mark("power.restored");
+    }
+
+    IEnumerator CorridorBlackout()
+    {
+        if(!Arm("dark"))yield break;
+        Stage="The darkness is advancing";
+        float start=Feet.z;
+        var direction=Vector3.Dot(Eyes.forward,Vector3.forward)>=0?1f:-1f;
+        if(start>7.3f)direction=-1;
+        if(start<4.7f)direction=1;
+        var candidates=SceneComponents<Light>().Where(light=>light.enabled&&light.type!=LightType.Directional&&
+            Mathf.Abs(light.transform.position.y-8.0f)<.8f&&Mathf.Abs(light.transform.position.x)<1.45f)
+            .OrderBy(light=>Mathf.Abs(light.transform.position.z-start)).ToArray();
+        var extinguished=candidates.Where(light=>(light.transform.position.z-start)*direction<1.05f).Take(3).ToArray();
+        if(extinguished.Length==0)extinguished=candidates.Take(Mathf.Min(2,Mathf.Max(0,candidates.Length-1))).ToArray();
+        undo.Add(()=>{foreach(var light in extinguished)if(light!=null)light.enabled=true;});
+        for(int i=extinguished.Length-1;i>=0;i--)
+        {
+            extinguished[i].enabled=false;
+            Sound("Corridor light relay",extinguished[i].transform.position,Metal,.37f,8);
+            yield return new WaitForSeconds(.52f);
+        }
+        float linger=0;
+        for(float t=0;t<12;t+=Time.deltaTime)
+        {
+            float progress=(Feet.z-start)*direction;
+            if(progress>2.35f||Mathf.Abs(Feet.y-corridorStart.y)>.8f)break;
+            linger=progress<.30f?linger+Time.deltaTime:0;
+            if(t>1.8f&&(progress< -1.55f||linger>6.2f))
+            {
+                Sound("Something close in the dark",Eyes.position-Eyes.forward*.8f,media?.breathing,.68f,7);
+                Breach("dark");
+                yield return new WaitForSeconds(1.1f);
+                break;
+            }
+            yield return null;
+        }
+        foreach(var light in extinguished)if(light!=null)light.enabled=true;
+        if(!story.FatalSequenceActive)EndRule("dark");
+    }
+
+    IEnumerator Vocalization(float startDelay=1.4f)
+    {
+        if(!Arm("po"))yield break;
+        Stage="Distant vocalization";
+        Vector3 along=Vector3.ProjectOnPlane(Eyes.forward,Vector3.up).normalized;
+        if(along.sqrMagnitude<.1f)along=Vector3.forward;
+        Vector3 side=Vector3.Cross(Vector3.up,along);
+        Vector3 entry=Feet+along*3.1f+side*.47f;
+        Sound("Distant Po",entry+Vector3.up*1.8f,media?.po,.49f,14);
+        BeginScore(.68f);
+        yield return new WaitForSeconds(startDelay);
+        Sound("Second Po",entry+Vector3.up*1.8f,media?.po,.62f,12);
+        Stage="The presence passes";
+        var figure=SpawnPartialFigure(entry,along,HasshakuPlacement.IndoorHeight,null,true,bend:true);
+        float downTime=0,upTime=0;
+        bool lowered=false,covered=false;
+        int step=0;
+        for(float time=0;time<13&&!story.FatalSequenceActive;time+=Time.deltaTime)
+        {
+            var point=entry-along*Mathf.SmoothStep(0,5.6f,Mathf.InverseLerp(0,9,time));
+            if(figure!=null)figure.transform.position=point;
+            if(time>step*.99f&&step<9){Footstep(point,step,.85f);step++;}
+            if(step==4){Sound("Po beside Aki",point+Vector3.up*1.38f,media?.po,.77f,8);step++;}
+            score.SetProximity(1-Mathf.Clamp01(Vector3.Distance(point,Feet)/4));
+            bool down=Vector3.Dot(Eyes.forward,Vector3.down)>.58f;
+            lowered|=down;
+            downTime=down?downTime+Time.deltaTime:0;
+            upTime=down?0:upTime+Time.deltaTime;
+            covered|=downTime>=6;
+            if(covered&&time>8.1f)break;
+            if(!Has("po.violation")&&time>2.1f&&upTime>(lowered?.62f:3.0f)&&!covered)
+            {
+                Breach("po");
+                score.Reveal(.87f);
+            }
+            yield return null;
+        }
+        if(figure!=null)Destroy(figure);
+        score.Release();
+        if(!story.FatalSequenceActive){EndRule("po");Say("po");}
+    }
+
+    IEnumerator InterfereFlashlight()
+    {
+        var light=phone!=null?phone.flashlight:null;
+        if(light==null)yield break;
+        for(int pulse=0;pulse<4;pulse++)
+        {
+            if(!light.IsOn)break;
+            if(light.beam!=null)light.beam.enabled=false;
+            if(light.softBeam!=null)light.softBeam.enabled=false;
+            yield return new WaitForSeconds(.065f+pulse*.009f);
+            light.SetEnabled(light.IsOn);
+            yield return new WaitForSeconds(.13f);
+        }
+        light.SetEnabled(light.IsOn);
+        Mark("flashlight.done");
+    }
+}

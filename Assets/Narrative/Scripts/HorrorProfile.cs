@@ -24,6 +24,7 @@ public enum HorrorSensoryStyle { Breath, Tinnitus, Footsteps, Distortion, Periph
     public HorrorPenalty penalty;
     [Tooltip("Use -1 for the default consequence strength.")]
     [Range(-1,100)] public float corruption = -1;
+    public bool nonFatal;
     [Tooltip("Zero applies once. Positive values allow another violation after this cooldown and a new action.")]
     [Min(0)] public float repeatAfter;
     public HorrorSensoryStyle effect;
@@ -54,6 +55,8 @@ public enum HorrorSensoryStyle { Breath, Tinnitus, Footsteps, Distortion, Periph
     public StoryCondition completion;
     [Tooltip("Allow completion only through the configured story event.")]
     public bool requireAuthoredEnding;
+    [Tooltip("On retry, wait for the authored gameplay trigger to happen again.")]
+    public bool retryOnTrigger;
     [Min(0)] public float minimumForwardDistance;
     public bool followingFootsteps;
     public bool footstepsAheadOnReturn;

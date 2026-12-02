@@ -130,11 +130,16 @@ public static class GameOptions
         }
     }
 
-    public static void Route(AudioSource source,string bus)
+    public static void Route(AudioSource source,string bus,string fallback=null)
     {
         var mixer=(theme!=null?theme:PresentationTheme.Current)?.mixer;
         if(source==null||mixer==null)return;
         AudioMixerGroup[] groups=mixer.FindMatchingGroups(bus);
-        if(groups.Length>0)source.outputAudioMixerGroup=groups[0];
+        if(groups.Length==0&&fallback!=null)
+        {
+            bus=fallback;
+            groups=mixer.FindMatchingGroups(bus);
+        }
+        if(groups.Length>0)source.outputAudioMixerGroup=Array.Find(groups,group=>group.name==bus)??groups[0];
     }
 }

@@ -102,11 +102,11 @@ MonoBehaviour:
   - id: n2.laundry
     time: 
     title: Investigate the washing machine
-    location: "3F \xB7 Room 305"
+    location: "3F \xB7 Room 306"
     description: The communal machine is knocking. Inspect it and disconnect the
       plug if it sounds unsafe.
     status: 3
-    reportReference: N2-305
+    reportReference: N2-306
     reportSource: Resident complaint
     requiredForCloseout: 1
     checksInAnyOrder: 0
@@ -133,7 +133,7 @@ MonoBehaviour:
     completionStatus: 2
     onCompletion:
     - kind: 4
-      target: N2-305
+      target: N2-306
       completionId: 
       text: Isolated
       number: 0
@@ -142,7 +142,7 @@ MonoBehaviour:
       audio: {fileID: 0}
       sequence: {fileID: 0}
     - kind: 5
-      target: Room 305 washing machine
+      target: Room 306 washing machine
       completionId: 
       text: Inspected the machine and disconnected its plug.
       number: 0
@@ -307,9 +307,9 @@ MonoBehaviour:
     postedAtHandover: 1
     description: Following up yesterday's call. Check if the tube still cuts in and
       out after dark.
-  - reference: N2-305
+  - reference: N2-306
     time: 17:40
-    location: Room 305
+    location: Room 306
     title: Washer knocking
     status: Reported
     postedAtHandover: 1

@@ -182,7 +182,7 @@ internal sealed class HorrorRuntime
         if (active == null)
         {
             foreach (var entry in profile.encounters)
-                if (entry != null && (entry.id==pendingRetry || !HasTrigger(entry)) && CanStart(entry)) { Activate(entry); break; }
+                if (entry != null && (entry.id==pendingRetry&&!entry.retryOnTrigger || !HasTrigger(entry)) && CanStart(entry)) { Activate(entry); break; }
         }
         if (active != null)
         {
@@ -273,7 +273,7 @@ internal sealed class HorrorRuntime
         item.count++;
         item.next = elapsed + rule.repeatAfter;
         float points = rule.corruption < 0 ? DefaultPenalty(rule.penalty) : rule.corruption;
-        story.state.corruption = Mathf.Clamp(story.state.corruption + points,0,100);
+        story.state.corruption = Mathf.Clamp(story.state.corruption + points,0,rule.nonFatal?99:100);
 #if UNITY_EDITOR
         if(story.IsDevelopmentPreview&&!story.Has("development.rule.violation"))
             story.state.signals.Add("development.rule.violation");

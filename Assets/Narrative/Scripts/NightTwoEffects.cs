@@ -58,7 +58,7 @@ internal sealed partial class NightTwoScene
 
     GameObject Model(string asset,Transform parent,string name)
     {
-        var prefab=Resources.Load<GameObject>(media+asset);
+        var prefab=ResidentAsset(asset);
         if(prefab==null)return null;
         var model=Instantiate(prefab,parent,false);
         model.name=name;
@@ -67,6 +67,9 @@ internal sealed partial class NightTwoScene
         if(animation!=null){animation.playAutomatically=false;animation.cullingType=AnimationCullingType.BasedOnRenderers;}
         return model;
     }
+
+    internal static GameObject ResidentAsset(string asset) =>
+        (asset=="Yuri"?Resources.Load<GameObject>(media+"Yuri University"):null)??Resources.Load<GameObject>(media+asset);
 
     static Bounds RenderBounds(GameObject model)
     {
@@ -112,7 +115,7 @@ internal sealed partial class NightTwoScene
         bag.transform.position+=target-bagBounds.center;
     }
 
-    static bool PlayClip(GameObject model,params string[] desired)
+    internal static bool PlayClip(GameObject model,params string[] desired)
     {
         if(model==null)return false;
         var player=model.GetComponentInChildren<Animation>(true);
@@ -160,21 +163,22 @@ internal sealed partial class NightTwoScene
         var speaker=source.gameObject.AddComponent<AudioSource>();
         speaker.playOnAwake=false;speaker.spatialBlend=1;speaker.dopplerLevel=0;
         speaker.rolloffMode=AudioRolloffMode.Logarithmic;speaker.minDistance=1;speaker.maxDistance=distance;
-        GameOptions.Route(speaker,"Effects");
+        NarrativeSfx.Route(speaker);
         return speaker;
     }
 
-    void Cue(NightSound sound,Vector3 position,float gain,float distance=13)
+    void Cue(NightSound sound,Vector3 position,float gain,float distance=13,float near=2.15f)
     {
         if(!sounds.TryGetValue(sound,out var clip))sounds[sound]=clip=MakeSound(sound);
-        Cue(clip,position,gain,distance);
+        Cue(clip,position,gain,distance,near);
     }
 
-    void Cue(AudioClip clip,Vector3 position,float gain,float distance=13)
+    void Cue(AudioClip clip,Vector3 position,float gain,float distance=13,float near=2.15f)
     {
         if(clip==null)return;
         var source=Emitter(clip.name,position,distance);
-        source.PlayOneShot(clip,gain);
+        source.minDistance=near;
+        source.PlayOneShot(clip,NarrativeSfx.Level(gain));
         Destroy(source.gameObject,clip.length+.15f);
     }
 
@@ -247,7 +251,7 @@ internal sealed partial class NightTwoScene
                 Cue(NightSound.Shutter,sushiShutter.position+sushiShutter.parent.forward*.16f-Vector3.up*.48f,.55f,7);
                 quietUntil=Time.time+3;
             }
-            else if(!Has("n1.cat.done")&&Near(catCross,3.4f))StartScare(CatRush(false));
+            else if(!Has("n1.cat.done")&&AtCatApproach())StartScare(CatRush(false));
         }
         else
         {
@@ -255,9 +259,15 @@ internal sealed partial class NightTwoScene
                 StartScare(VendingRun());
             else if(bike!=null&&!Has("n2.bicycle.done")&&Near(new Vector3(1.20f,0,20),2.6f))
                 StartScare(BicycleBell());
-            else if(!Has("n2.cat.done")&&Near(catCross,3.4f))
+            else if(!Has("n2.cat.done")&&AtCatApproach())
                 StartScare(CatRush(true));
         }
+    }
+
+    bool AtCatApproach()
+    {
+        var feet=WorkPosition;
+        return feet.z>=catCross.z-6.9f&&feet.z<=catCross.z+.8f&&Mathf.Abs(feet.x)<2.25f;
     }
 
     IEnumerator VendingRun()
@@ -346,7 +356,7 @@ internal sealed partial class NightTwoScene
     IEnumerator BicycleBell()
     {
         Mark("n2.bicycle.done");
-        Cue(NightSound.Bell,bike.position+Vector3.up*.88f,.73f);
+        Cue(NightSound.Bell,bike.position+Vector3.up*.88f,.82f,16,2.55f);
         yield return new WaitForSeconds(.14f);
         if(wheels.Length==0)yield break;
         Vector3 axle=wheels[0].position;
@@ -363,25 +373,34 @@ internal sealed partial class NightTwoScene
         Mark(wary?"n2.cat.done":"n1.cat.done");
         cat=Model("Cat",transform,"Tuxedo cat");
         if(cat==null)yield break;
-        cat.transform.localScale*=.49f/Mathf.Max(.01f,RenderBounds(cat).size.y);
+        cat.transform.localScale*=.71f/Mathf.Max(.01f,RenderBounds(cat).size.y);
         float groundOffset=cat.transform.position.y-RenderBounds(cat).min.y;
         cat.transform.position=catWatch+Vector3.up*groundOffset;
+        var bounce=new GameObject("Light spilling onto the crossing").AddComponent<Light>();
+        bounce.transform.SetParent(transform,false);
+        bounce.transform.position=catCross+new Vector3(.3f,1.4f,-.65f);
+        bounce.color=new Color(.94f,.88f,.74f);
+        bounce.intensity=.58f;
+        bounce.range=3.2f;
+        Destroy(bounce.gameObject,5f);
         Cue(NightSound.Rustle,cat.transform.position,.74f,12);
-        yield return new WaitForSeconds(.48f);
+        yield return new WaitForSeconds(.22f);
         PlayClip(cat,"Run","Trot","Walk");
         Vector3 start=cat.transform.position, end=new Vector3(-1.73f,.012f+groundOffset,25.75f);
         cat.transform.rotation=Quaternion.LookRotation(end-start);
-        for(float t=0;t<1.15f;t+=Time.deltaTime)
+        const float crossingSeconds=1.77f;
+        for(float t=0;t<crossingSeconds;t+=Time.deltaTime)
         {
-            cat.transform.position=Vector3.Lerp(start,end,t/1.15f);
-            if(t>.50f&&t-Time.deltaTime<=.50f)
+            cat.transform.position=Vector3.Lerp(start,end,t/crossingSeconds);
+            if(t>.92f&&t-Time.deltaTime<=.92f)
             {
-                Cue(Resources.Load<AudioClip>(media+"Cat Meow"),cat.transform.position,.57f,11);
+                Cue(Resources.Load<AudioClip>(media+"Cat Meow"),cat.transform.position,.70f,15,2.25f);
                 Cue(NightSound.Rustle,cat.transform.position,.40f,8);
             }
             yield return null;
         }
-        if(Near(catCross,5.8f))story.PlayDialogue(wary?"n2.cat":"n1.alley.cat");
+        if(Seen(end+Vector3.up*.28f,9.5f)||Seen(catCross+Vector3.up*.34f,9.5f))
+            story.PlayDialogue(wary?"n2.cat":"n1.alley.cat");
         cat.transform.position=end;
         if(wary)
         {
@@ -390,10 +409,11 @@ internal sealed partial class NightTwoScene
             cat.transform.rotation=Quaternion.LookRotation(behind-end);
             PlayClip(cat,"Idle","Sit");
             yield return new WaitForSeconds(.85f);
-            Cue(Resources.Load<AudioClip>(media+"Cat Hiss"),end,.74f,11);
+            Cue(Resources.Load<AudioClip>(media+"Cat Hiss"),end,.74f,15,2.10f);
             BeginCatPhotograph(behind);
             yield return new WaitForSeconds(1.65f);
             if(Seen(end+Vector3.up*.16f,6.5f))story.PlayDialogue("n2.cat.watch");
+            yield return new WaitForSeconds(2.45f);
         }
         PlayClip(cat,"Trot","Run","Walk");
         var exit=new Vector3(-2.85f,.01f+groundOffset,29.4f);

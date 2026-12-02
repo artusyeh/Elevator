@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -41,15 +42,15 @@ public sealed class NarrativePresentation : MonoBehaviour
         var scan=InteractionScanner.Active;if(scan!=null)scan.cutscenePlaying=true;
         blackout.gameObject.SetActive(true);blackout.alpha=1;
         bool finished=false;
-        if(StoryDirector.Active.PlayDialogue("opening",()=>finished=true))
+        var director=StoryDirector.Active;
+        var entry=night.dialogue?.Find("opening");
+        if(entry==null&&night.openingLines?.Length>0)
         {
+            entry=new DialogueEntry{id="opening",category=DialogueCategory.Narrative,mandatory=true,
+                lines=night.openingLines.Select(text=>new DialogueLine{text=text,seconds=night.openingLineSeconds,pauseAfter=.22f}).ToArray()};
+        }
+        if(entry!=null&&director.PlayOfficeDialogue(entry,()=>finished=true))
             while(!finished)yield return null;
-        }
-        else foreach(string line in night.openingLines)
-        {
-            monologue.text=line;float elapsed=0;
-            while(elapsed<night.openingLineSeconds){elapsed+=Time.deltaTime;float fade=Mathf.Min(elapsed/.3f,(night.openingLineSeconds-elapsed)/.3f);monologue.color=new Color(.88f,.89f,.88f,Mathf.Clamp01(fade));yield return null;}
-        }
         monologue.text="";
         float t=0;while(t<night.fadeSeconds){t+=Time.deltaTime;blackout.alpha=1-Mathf.SmoothStep(0,1,t/night.fadeSeconds);yield return null;}
         blackout.alpha=0;blackout.gameObject.SetActive(false);if(scan!=null)scan.cutscenePlaying=false;

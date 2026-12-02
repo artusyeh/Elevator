@@ -117,7 +117,8 @@ internal sealed class NarrativeWork
             return;
         }
         if(State.pendingWorkEncounters.Count==0&&Assignments.All(task=>!task.requiredForCloseout||Finished(State,task.id))&&
-            Encounters.All(item=>!item.requiredForCloseout||State.completedWorkEncounters.Contains(item.id)))
+            Encounters.All(item=>!item.requiredForCloseout||State.completedWorkEncounters.Contains(item.id))&&
+            (State.night!=1||!State.officeDesk.VisitorNeedsRegister))
             director.Emit(NightDefinition.WorkCompleteSignal);
     }
 

@@ -5,6 +5,12 @@ public sealed class ElevatorNarrativeAudio : MonoBehaviour
     public AudioSource motor,sliding,bell;
     float previousDoor;
     bool moving,doorsMoving,wasOpened,wasClosed;
+    void Awake()
+    {
+        NarrativeSfx.RouteIfSpatial(motor);
+        NarrativeSfx.RouteIfSpatial(sliding);
+        NarrativeSfx.RouteIfSpatial(bell);
+    }
     public void Tick()
     {
         if(elevator==null)return;

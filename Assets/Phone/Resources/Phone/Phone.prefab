@@ -22244,7 +22244,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Submit nightly report
+  m_Text: Submit report
 --- !u!1 &6264101656530890943
 GameObject:
   m_ObjectHideFlags: 0

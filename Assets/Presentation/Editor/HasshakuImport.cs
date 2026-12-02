@@ -148,6 +148,7 @@ public static class HasshakuImport
             AnimationUtility.SetEditorCurve(clip,binding,null);
             AnimationUtility.SetEditorCurve(clip,fixedBinding,AnimationUtility.GetEditorCurve(source,binding));
         }
+        if(action=="SlowWalk")MakeWalkInPlace(clip);
         var data=corrections?.clips.FirstOrDefault(item=>item.name==action);
         if(data==null||data.samples.Length==0||dress==null||dress.sharedMesh.blendShapeCount==0)
         {
@@ -174,6 +175,16 @@ public static class HasshakuImport
         }
         AssetDatabase.CreateAsset(clip,Folder+action+".anim");
         return clip;
+    }
+
+    internal static void MakeWalkInPlace(AnimationClip clip)
+    {
+        // The FBX rig is rotated 90 degrees. This local Y channel advances the
+        // model along the floor, then jumps back when SlowWalk loops.
+        var travel=EditorCurveBinding.FloatCurve("Hasshaku_Rig/Root",typeof(Transform),"m_LocalPosition.y");
+        var curve=AnimationUtility.GetEditorCurve(clip,travel);
+        if(curve==null)return;
+        AnimationUtility.SetEditorCurve(clip,travel,AnimationCurve.Constant(0,clip.length,curve.Evaluate(0)));
     }
 
     static Material ConvertMaterial(Material original,MaterialSource[] sources)

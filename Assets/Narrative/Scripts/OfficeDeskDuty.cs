@@ -59,7 +59,7 @@ public sealed class OfficeDeskDuty : MonoBehaviour
 
     public void Ring()
     {
-        if(bell!=null&&bell.clip!=null)bell.PlayOneShot(bell.clip);
+        if(bell!=null&&bell.clip!=null){NarrativeSfx.RouteIfSpatial(bell);bell.PlayOneShot(bell.clip);}
     }
 
     public void Answer()

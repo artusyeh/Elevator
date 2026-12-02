@@ -43,7 +43,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
     Scenario active;
     Transform head, shoulder, elbow, hand;
     float attentionTime, nextSpawnCheck, phaseTime;
-    bool liftJourneyActive;
+    bool liftJourneyActive,waitingForEntrance,entranceColliderIgnored;
 
     void OnEnable()
     {
@@ -84,9 +84,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         }
         if(Actor==null)return;
         phaseTime+=Time.deltaTime;
-        var position=Actor.transform.position;
-        entrance.SetPassing((Current.phase==OfficeNpcPhase.Entering||Current.phase==OfficeNpcPhase.Leaving)&&
-            Mathf.Abs(position.z)<1.24f&&Mathf.Abs(position.x)<2.2f);
+        UpdateEntrance();
         CaptureProgress();
         if(!Story.Working&&(Current.phase==OfficeNpcPhase.Entering||Current.phase==OfficeNpcPhase.Attention||
             Current.phase==OfficeNpcPhase.Waiting||Current.phase==OfficeNpcPhase.ToElevator))
@@ -106,6 +104,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         }
         if(Current.phase==OfficeNpcPhase.Waiting&&desk.Waiting?.id!=Current.id)
         {
+            if(active.visit.RequiresSignIn&&!DeskState.signedIn.Exists(row=>row.id==Current.id&&!row.left))return;
             ChangePhase(OfficeNpcPhase.ToElevator);
             if(active.escortRequest!=null)
                 Story.PlayOfficeDialogue(active.escortRequest,null);
@@ -120,7 +119,34 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         {
             var visit=DeskState.signedIn.Find(row=>row.id==Current.id);
             if(visit?.left==true)Leave();
-            else if(phaseTime>22||!Story.Working){desk.Depart(Current.id);Leave();}
+            else if(!Story.Working){desk.Depart(Current.id);Leave();}
+        }
+    }
+
+    void UpdateEntrance()
+    {
+        if(entrance==null)return;
+        bool inbound=Current.phase==OfficeNpcPhase.Entering;
+        bool outbound=Current.phase==OfficeNpcPhase.Leaving;
+        var p=Actor.transform.position;
+        bool inApproach=(outbound||inbound&&(Actor.Waypoint>0||p.z>=0))&&
+            p.z>=-1.54f&&p.z<=1.50f&&Mathf.Abs(p.x)<2.2f;
+        entrance.SetPassing(inApproach,inbound);
+        bool open=inApproach&&entrance.IsOpen;
+        if(open!=entranceColliderIgnored&&entrance.playerTravelCollider!=null)
+        {
+            Physics.IgnoreCollision(Actor.Body,entrance.playerTravelCollider,open);
+            entranceColliderIgnored=open;
+        }
+        if(inApproach&&!open)
+        {
+            Actor.StopWalking();
+            waitingForEntrance=true;
+        }
+        else if(waitingForEntrance)
+        {
+            waitingForEntrance=false;
+            if(inbound||outbound)Follow(inbound?entryRoute:exitRoute,Actor.Waypoint);
         }
     }
 
@@ -177,8 +203,8 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         Actor=Instantiate(active.prefab,Current.position,Quaternion.Euler(0,Current.yaw,0),transform);
         Actor.gameObject.name=active.visit.name;
         Actor.gameObject.SetActive(true);
-        var body=Actor.GetComponent<CharacterController>();
-        Physics.IgnoreCollision(body,entrance.playerTravelCollider);
+        waitingForEntrance=false;
+        entranceColliderIgnored=false;
         Actor.RouteFinished+=RouteFinished;
         var bones=Actor.GetComponentsInChildren<Transform>(true);
         head=Array.Find(bones,bone=>bone.name=="Head");
@@ -340,6 +366,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         int expected=active.visit.kind==OfficeVisitorKind.Resident&&active.knocks>0?3:active.knocks;
         if(KnocksPlayed<expected&&attentionTime>=first+KnocksPlayed*.22f)
         {
+            NarrativeSfx.RouteIfSpatial(glassSound);
             glassSound.PlayOneShot(glassSound.clip);
             KnocksPlayed++;
         }

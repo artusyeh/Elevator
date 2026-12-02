@@ -6,6 +6,7 @@ using UnityEditor.SceneManagement;
 public sealed partial class NightDevelopmentWindow : EditorWindow
 {
     int night=1,index;
+    bool generalTools;
     string testMessage="Please check the entrance when you get a moment.";
     float battery=100;
     string horrorStatus;
@@ -23,8 +24,9 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
     void DrawControls()
     {
         EditorGUILayout.LabelField("Night authoring / development only",EditorStyles.boldLabel);
-        int selectedNight=GUILayout.Toolbar(night-1,new[]{"Night 1","Night 2","Night 3"})+1;
-        if(selectedNight!=night){night=selectedNight;eventIndex=eventStage=index=0;}
+        int tab=GUILayout.Toolbar(generalTools?4:night-1,new[]{"Night 1","Night 2","Night 3","Night 4","General Tools"});
+        generalTools=tab==4;
+        if(!generalTools&&tab+1!=night){night=tab+1;eventIndex=eventStage=index=0;}
         var director=StoryDirector.Active;
         if(!Application.isPlaying)
         {
@@ -34,8 +36,7 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
             {EditorSceneManager.OpenScene("Assets/Scenes/Alley.unity");EditorApplication.isPlaying=true;}
             return;
         }
-        if(night>1)DrawEventBrowser(director);
-        if(night>1&&!showLegacyControls)return;
+        if(!generalTools){DrawEventBrowser(director);return;}
         if(director==null){EditorGUILayout.HelpBox("Story runtime is not loaded.",MessageType.Warning);return;}
         EditorGUILayout.LabelField("Current",director.state==null?"Starting…":"Night "+director.state.night+" · "+director.CurrentId+" · "+director.ClockText);
         if(GUILayout.Button("Start / reset selected night"))director.StartDevelopmentPreview(night,null,0,0,"arrival");
@@ -49,10 +50,6 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
         testMessage=EditorGUILayout.TextField("Supervisor text",testMessage);if(GUILayout.Button("Send test message"))director.Send("Supervisor",testMessage);
         battery=EditorGUILayout.Slider("Battery %",battery,0,100);if(GUILayout.Button("Apply battery")){var phone=Object.FindFirstObjectByType<PhoneBattery>();if(phone!=null)phone.SetCharge(battery);}
         if(GUILayout.Button("Save checkpoint"))director.SaveCheckpoint();if(GUILayout.Button("Load checkpoint"))director.LoadCheckpoint();
-        EditorGUILayout.Space();EditorGUILayout.LabelField("Night 1 encounters",EditorStyles.boldLabel);
-        string[] labels={"Guard's belongings","Open work phase","Silent call","Office closeout / empty elevator","Distant voice"};string[] ids={"begin","work","telephone","returnkey","alley.trigger"};
-        for(int i=0;i<labels.Length;i++)if(GUILayout.Button(labels[i]))director.JumpToBeat(System.Array.FindIndex(director.definition.beats,b=>b.id==ids[i]));
-        if(GUILayout.Button("Replay silent call sequence"))director.TestSequence(Resources.Load<NarrativeSequence>("Narrative/Silent Call"));
         if(GUILayout.Button("Test NPC waypoint movement"))SpawnTestActor();
         DrawHorrorTools(director);
         var reception=Object.FindFirstObjectByType<OfficeDeskDuty>();

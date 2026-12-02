@@ -1,0 +1,317 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f4d3c9536362f04d9111f257588a5ad, type: 3}
+  m_Name: Night 4
+  m_EditorClassIdentifier: 
+  nightNumber: 4
+  title: Power Failure
+  protagonist: Aki
+  date: 2017-11-16
+  startSeconds: 78600
+  startingBattery: 100
+  openingLines:
+  - Of course it's fucking raining.
+  - Four nights down after tonight.
+  - Just get through the shift.
+  openingLineSeconds: 3.1
+  fadeSeconds: 1.4
+  history: []
+  approachSignal: approach.apartment
+  approachMessages: []
+  management: {fileID: 11400000, guid: c847a32fbd5205b4db5ed8c8a3fb0e4e, type: 2}
+  dialogue: {fileID: 11400000, guid: 5a3acf9c48f6c384bb41b4f1c5753fbb, type: 2}
+  environment: {fileID: 11400000, guid: 5ff9f7b3354a2994db917fcf840151df, type: 2}
+  workBeatId: work
+  workEncounters: []
+  unattendedOfficeLift: 0
+  horror: {fileID: 11400000, guid: 37c28a4e5c22e9744b090f263aeea79f, type: 2}
+  shiftLabel: Overnight security
+  staffPortalName: Aoba Property Management
+  managementNoticeTitle: Day crew handover
+  managementNotice: Check the leak by the office, then look at the electrical equipment.
+    We had another call about vacant 402.
+  beats:
+  - id: arrival
+    title: Return to Aoba Apartments
+    objective: Return to Aoba Apartments
+    guidance: 
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: begin
+    conditions:
+    - kind: 1
+      target: Apartment
+      value: 
+      checkCurrentStateOnEnter: 1
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Alley
+    spawnBinding: spawn.alley
+    waitForSignals: []
+    freshSignals: 0
+    enter: []
+    exit: []
+  - id: begin
+    title: Start your shift
+    objective: Start your shift
+    guidance: Sign in from the security office. The office key is in the utility
+      room.
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: work
+    conditions:
+    - kind: 0
+      target: shift.begin
+      value: 
+      checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter: []
+    exit: []
+  - id: work
+    title: Check the building
+    objective: Check the building
+    guidance: The work list is in Apartment Management.
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: report
+    conditions:
+    - kind: 0
+      target: work.complete
+      value: 
+      checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter:
+    - kind: 0
+      target: Supervisor
+      completionId: 
+      text: Evening. Weather's pretty bad tonight.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 0
+      target: Supervisor
+      completionId: 
+      text: We've had a few reports of unstable lights and water leaking into the
+        building.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 0
+      target: Supervisor
+      completionId: 
+      text: Check the electrical equipment when you get a chance.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 0
+      target: Supervisor
+      completionId: 
+      text: Room 402 has also reported an electrical problem.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 0
+      target: Supervisor
+      completionId: 
+      text: If the power goes out, the main breakers are downstairs.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 0
+      target: Supervisor
+      completionId: n4.protection.message
+      text: Leave the salt and papers at occupied rooms where they are.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 6
+      target: n4.protection.sent
+      completionId: 
+      text: 
+      number: 0
+      value: 1
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 34
+      target: n4.handover
+      completionId: 
+      text: 
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    exit: []
+  - id: report
+    title: Write up what happened
+    objective: Write up what happened
+    guidance: Use the report on the desk or Records in Apartment Management.
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: leave
+    conditions:
+    - kind: 0
+      target: report.submitted
+      value: 
+      checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter:
+    - kind: 6
+      target: n4.report.ready
+      completionId: 
+      text: 
+      number: 0
+      value: 1
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 3
+      target: n4.report
+      completionId: 
+      text: InProgress
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    exit: []
+  - id: leave
+    title: 
+    objective: 
+    guidance: 
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: home
+    conditions:
+    - kind: 1
+      target: Alley
+      value: 
+      checkCurrentStateOnEnter: 1
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter:
+    - kind: 6
+      target: leave.allowed
+      completionId: 
+      text: 
+      number: 0
+      value: 1
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 3
+      target: n4.report
+      completionId: 
+      text: Completed
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 0
+      target: Supervisor
+      completionId: 
+      text: That's enough for tonight.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 0
+      target: Supervisor
+      completionId: 
+      text: Go home.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 34
+      target: n4.end
+      completionId: 
+      text: 
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    exit: []
+  - id: home
+    title: 
+    objective: 
+    guidance: 
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: 
+    conditions:
+    - kind: 1
+      target: alley.exit
+      value: 
+      checkCurrentStateOnEnter: 1
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Alley
+    spawnBinding: spawn.voice
+    waitForSignals: []
+    freshSignals: 0
+    enter: []
+    exit: []

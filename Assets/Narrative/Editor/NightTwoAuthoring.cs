@@ -115,10 +115,10 @@ public static partial class ApartmentBuilder
             Job("n2.lights","Check the second-floor lights","2F · Middle of the corridor","Check the fluorescent fixture in the middle of the corridor. Day staff want to know whether it still flickers after dark.",
                 "N2-LIGHTS","Day shift",new[]{SignalCheck("inspect","n2.light2.checked")},
                 new[]{Action(NarrativeActionKind.MaintenanceStatus,"N2-LIGHTS","Inspected")}),
-            Job("n2.laundry","Investigate the washing machine","3F · Room 305","The communal machine is knocking. Inspect it and disconnect the plug if it sounds unsafe.",
-                "N2-305","Resident complaint",new[]{SignalCheck("inspect","n2.washer.checked"),SignalCheck("unplug","n2.washer.unplugged")},
-                new[]{Action(NarrativeActionKind.MaintenanceStatus,"N2-305","Isolated"),
-                    Action(NarrativeActionKind.Record,"Room 305 washing machine","Inspected the machine and disconnected its plug.")}),
+            Job("n2.laundry","Investigate the washing machine","3F · Room 306","Take the Room 306 key from the office key board. Inspect the washer and disconnect it if it sounds unsafe.",
+                "N2-306","Resident complaint",new[]{SignalCheck("inspect","n2.washer.checked"),SignalCheck("unplug","n2.washer.unplugged")},
+                new[]{Action(NarrativeActionKind.MaintenanceStatus,"N2-306","Isolated"),
+                    Action(NarrativeActionKind.Record,"Room 306 washing machine","Inspected the machine and disconnected its plug.")}),
             Job("n2.protection","Check the salt and paper charms","2F · Room 201 doorway","Check the salt line and paper charm at Mrs. Sato's door once the latch is repaired. Leave the arrangement in place.",
                 "N2-PROTECT","Night handover",new[]{SignalCheck("salt","n2.salt.checked"),SignalCheck("paper","n2.charm.checked")},
                 Array.Empty<NarrativeAction>()),
@@ -137,7 +137,7 @@ public static partial class ApartmentBuilder
         {
             DayReport("N2-201","15:50","Latch fails to catch","Room 201","Mrs. Sato says the latch sounds as though it closes, but she can pull the door open. Check the strike plate."),
             DayReport("N2-LIGHTS","16:25","Second-floor corridor lights","2F corridor","Following up yesterday's call. Check if the tube still cuts in and out after dark."),
-            DayReport("N2-305","17:40","Washer knocking","Room 305","Someone left a message about the communal washer. It was quiet when the day staff passed by."),
+            DayReport("N2-306","17:40","Washer knocking","Room 306","Someone left a message about the communal washer. It was quiet when the day staff passed by."),
             new PhoneManagementData.Request{reference="N2-502",title="Noise beside Room 503",location="5F · Room 502",status="Open",description="Yuri reported voices from the direction of the vacant apartment. Check the occupancy list before forwarding the complaint."},
             new PhoneManagementData.Request{reference="N2-TUBE",title="Broken fluorescent tube",location="5F corridor",status="Open",description="Ceiling tube blew during night rounds. Adjacent fixtures are working."}
         };
@@ -156,7 +156,7 @@ public static partial class ApartmentBuilder
         };
         var entries=new List<ShiftBoardContent.Entry>{
             new ShiftBoardContent.Entry{text="14 NOV   /   NIGHT HANDOVER",area=new Rect(45,19,1090,58),letteringSize=52,ink=ShiftBoardContent.Ink.Blue},
-            new ShiftBoardContent.Entry{text="201 latch · 2F lights · Washer in 305. See Maintenance for the calls.",area=new Rect(45,83,1100,70),letteringSize=35}
+            new ShiftBoardContent.Entry{text="201 latch · 2F lights · Washer in 306. See Maintenance for the calls.",area=new Rect(45,83,1100,70),letteringSize=35}
         };
         for(int i=0;i<notes.Length;i++)
             entries.Add(new ShiftBoardContent.Entry{text=notes[i],area=new Rect(45,171+i*96,1105,92),letteringSize=32,
@@ -183,8 +183,8 @@ public static partial class ApartmentBuilder
                 completion=Condition(StoryEventKind.Signal,"n2.laundry.exit"),
                 introduction=new[]{Action(NarrativeActionKind.Dialogue,"n2.restart")},
                 ending=new[]{Action(NarrativeActionKind.SetFlag,"n2.laundry.finished",value:true),
-                    Action(NarrativeActionKind.MaintenanceStatus,"N2-305","Forwarded"),
-                    Action(NarrativeActionKind.Record,"Room 305 follow-up","The machine ran again after I unplugged it. Leave it disconnected and send a technician.")},
+                    Action(NarrativeActionKind.MaintenanceStatus,"N2-306","Forwarded"),
+                    Action(NarrativeActionKind.Record,"Room 306 follow-up","The machine ran again after I unplugged it. Leave it disconnected and send a technician.")},
                 rules=new[]{new HorrorRule{id="open-lid",test=HorrorRuleTest.OpenDoor,target="n2.washer.lid",
                     penalty=HorrorPenalty.Moderate,effect=HorrorSensoryStyle.Distortion,intensity=.36f,effectSeconds=1.7f}}}
         };

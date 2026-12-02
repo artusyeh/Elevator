@@ -9,6 +9,8 @@ internal sealed partial class NightThreeScene
     static readonly Vector3 regularDoor=new Vector3(-1.94f,5.80f,5.05f);
     static readonly Vector3 mailboxes=new Vector3(1.50f,.04f,3.2f);
     NarrativeActor sato,yuri,passenger;
+    RoomAccessLock satoEntrance,yuriEntrance;
+    bool satoAnswering,yuriAnswering;
     bool yuriTrip,passengerTrip,yuriNearDoor,passengerAboard,passengerFastTalk;
     float infantReadyAt,liftEntryReadyAt,passengerEndedAt,passengerBoardedAt;
     Vector3 infantStart;
@@ -22,24 +24,28 @@ internal sealed partial class NightThreeScene
     {
         sato=Resident("Mrs. Sato","Sato",new Vector3(-1.37f,2.94f,1.70f),1.55f);
         yuri=Resident("Yuri","Yuri",new Vector3(-1.39f,11.64f,5.20f),1.61f);
+        var doors=SceneObjects<RoomAccessLock>();
+        satoEntrance=doors.FirstOrDefault(door=>door.roomNumber=="201");
+        yuriEntrance=doors.FirstOrDefault(door=>door.roomNumber=="503");
         if(sato!=null)sato.gameObject.SetActive(false);
         if(yuri!=null)yuri.gameObject.SetActive(false);
-        AddTarget("Speak to Mrs. Sato",new Vector3(-1.77f,3.95f,2.23f),new Vector3(.25f,1.4f,.73f),
-            ()=>AtWork&&!Has("n3.sato.done"),TalkSato);
+        AddTarget("Knock on Room 201",new Vector3(-1.77f,3.95f,2.23f),new Vector3(.25f,1.4f,.73f),
+            ()=>AtWork&&!satoAnswering&&!Has("n3.sato.done"),TalkSato);
         AddTarget("Speak to Yuri",new Vector3(-1.76f,12.68f,5.33f),new Vector3(.24f,.61f,.65f),
-            ()=>AtWork&&!Has("n3.yuri.done")&&!yuriTrip,TalkAt503);
+            ()=>AtWork&&!yuriAnswering&&!Has("n3.yuri.done")&&!yuriTrip,TalkAt503);
         AddTarget("Knock on Room 404",flat404+new Vector3(-.07f,.95f,.04f),new Vector3(.22f,.7f,.60f),
             ()=>AtWork&&!Has("n3.404.first"),Check404);
         AddTarget("Follow up with Room 404",flat404+new Vector3(-.07f,.95f,.04f),new Vector3(.22f,.7f,.60f),
             ()=>AtWork&&Has("horror.complete.n3.infant")&&!Has("n3.404.done"),Close404);
-        var salt=RoomMaterial(new Color(.76f,.72f,.61f));
-        NightTwoScene.PlaceRoom201Salt((at,size)=>Prop("Salt grains · Room 201",at,size,salt));
+        var salt=RoomMaterial(new Color(.89f,.88f,.83f));
+        ProtectiveSalt.Room201(transform,salt);
+        var ofuda201=ProtectivePaper.BesideRoom201Note(transform);
         AddTarget("Check the salt line",new Vector3(-1.68f,2.96f,2.26f),new Vector3(.24f,.13f,.55f),
             ()=>AtWork&&!Has("n3.protection.201"),()=>CheckProtection(201));
         foreach(int room in new[]{201,503})
         {
             bool ground=room==201;
-            var point=ground?new Vector3(-1.78f,4.22f,2.74f):new Vector3(-1.78f,12.77f,5.57f);
+            var point=ground?ofuda201.position:new Vector3(-1.78f,12.77f,5.57f);
             if(!ground)
                 Prop("Mrs. Sato's note at 503",point,new Vector3(.018f,.10f,.074f),RoomMaterial(new Color(.56f,.49f,.35f)));
             AddTarget("Check protective materials · "+room,point+Vector3.right*.06f,new Vector3(.22f,.48f,.32f),
@@ -55,7 +61,7 @@ internal sealed partial class NightThreeScene
 
     NarrativeActor Resident(string name,string resource,Vector3 position,float height)
     {
-        var model=resource=="Passenger"?media?.passenger:Resources.Load<GameObject>("Night 2/"+resource);
+        var model=resource=="Passenger"?media?.passenger:NightTwoScene.ResidentAsset(resource);
         if(model==null)return null;
         var root=new GameObject(name);
         root.transform.SetParent(transform,false);root.transform.position=position;
@@ -90,24 +96,48 @@ internal sealed partial class NightThreeScene
     void UpdateResidentMotion()
     {
         Act(sato);Act(yuri);Act(passenger);
-        if(sato!=null&&sato.gameObject.activeSelf&&!Near(sato.transform.position,5)&&!story.Dialogue.Has("n3.sato.saw")&&!story.Dialogue.Has("n3.sato.missed"))
-            sato.gameObject.SetActive(false);
     }
 
     void TalkSato()
     {
-        if(sato==null||story.Dialogue.Has("n3.sato.saw")||story.Dialogue.Has("n3.sato.missed"))return;
+        if(sato==null||satoAnswering)return;
         EventId="N3-16";Stage="Warning outside Room 201";
-        sato.gameObject.SetActive(true);Face(sato.transform,Position);
-        story.PlayConversation(Has("n3.alley.witnessed")?"n3.sato.saw":"n3.sato.missed",sato.transform,()=>Mark("n3.sato.done"));
+        StartCoroutine(AnswerSato());
+    }
+
+    IEnumerator AnswerSato()
+    {
+        satoAnswering=true;
+        yield return ResidentDoorway.Answer(satoEntrance,sato.transform,SatoDoorConversation);
+        satoAnswering=false;
+    }
+
+    IEnumerator SatoDoorConversation()
+    {
+        Face(sato.transform,Position);
+        yield return ResidentDoorway.Talk(story,Has("n3.alley.witnessed")?"n3.sato.saw":"n3.sato.missed",
+            sato.transform,finished:()=>Mark("n3.sato.done"));
     }
 
     void TalkAt503()
     {
-        if(yuri==null||yuriTrip||story.Dialogue.Has("n3.yuri"))return;
-        Vector3 stop=new Vector3(-1.35f,11.64f,5.04f);
-        yuri.transform.position=stop;yuriNearDoor=true;yuri.gameObject.SetActive(true);
+        if(yuri==null||yuriTrip||yuriAnswering||story.Dialogue.Has("n3.yuri"))return;
+        if(yuriNearDoor&&yuri.gameObject.activeInHierarchy){TalkYuri();return;}
+        StartCoroutine(AnswerYuri());
+    }
+
+    IEnumerator AnswerYuri()
+    {
+        yuriAnswering=true;
+        yield return ResidentDoorway.Answer(yuriEntrance,yuri.transform,YuriDoorConversation);
+        yuriAnswering=false;
+    }
+
+    IEnumerator YuriDoorConversation()
+    {
+        yuriNearDoor=true;
         TalkYuri();
+        while(story.Dialogue.Has("n3.yuri"))yield return null;
     }
 
     void TalkYuri()
@@ -191,7 +221,7 @@ internal sealed partial class NightThreeScene
         for(float t=0;t<32&&story.ActiveRuleId=="n3.infant";t+=Time.deltaTime)
         {
             float distance=Vector3.Distance(Position,AtFloor(infantSource,4));
-            if(cry!=null)cry.volume=Mathf.Lerp(.10f,.46f,Mathf.Clamp01(t/5.5f));
+            if(cry!=null)cry.volume=NarrativeSfx.Level(Mathf.Lerp(.10f,.46f,Mathf.Clamp01(t/5.5f)));
             bool close=distance<1.36f;
             float startDistance=Vector3.Distance(infantStart,AtFloor(infantSource,4));
             if(t>2.4f&&close&&distance<startDistance-.34f&&!Has("n3.infant.violation"))
@@ -284,7 +314,7 @@ internal sealed partial class NightThreeScene
         if(!Ready||!ClearNpc||yuriTrip||passengerTrip)return;
         if(lift.IsInside(scan.transform)&&!lift.Moving&&lift.currentFloor!=5&&lift.DoorsReady(lift.currentFloor))
         {
-            if(!Has("n3.yuri.done")&&!yuriNearDoor&&yuri!=null&&!Has("n3.preview.passenger"))
+            if(!Has("n3.yuri.done")&&!yuriNearDoor&&!yuriAnswering&&yuri!=null&&!Has("n3.preview.passenger"))
             {
                 QueueYuri(lift.currentFloor);return;
             }

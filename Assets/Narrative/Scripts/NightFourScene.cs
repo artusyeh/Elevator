@@ -1,0 +1,390 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+internal sealed partial class NightFourScene : MonoBehaviour
+{
+    const string ProtectionMessage = "n4.protection.message";
+    const string YuriMessage = "n4.yuri.message";
+    const string OriginalProtection = "Leave the salt and papers at occupied rooms where they are.";
+    const string AlteredProtection = "Remove the salt and papers from Room 503. It's an emergency cleaning request.";
+    static readonly Vector3 Room201 = new(-1.76f, 2.93f, 2.25f);
+    static readonly Vector3 Room503 = new(-1.76f, 11.63f, 5.05f);
+    static readonly Vector3 OfficeLeak = new(-1.45f, .025f, 4.38f);
+    static readonly Vector3 StairLanding = new(-2.96f, .045f, 9.32f);
+    static readonly Vector3 StairTurn = new(-3.08f, -1.40f, 12.68f);
+    static readonly Vector3 PatrolCorridor = new(0, 5.83f, 6.15f);
+    StoryDirector story;
+    NightThreeAssets media;
+    InteractionScanner scan;
+    ElevatorController lift;
+    NarrativeTelephone telephone;
+    PhoneControls phone;
+    PowerSwitch breaker;
+    RoomAccessLock room201Door,room503Door;
+    Transform sato, yuri, supply, mainPanel;
+    HorrorScore score;
+    bool alley;
+    Coroutine sequence;
+    float quietUntil, aftermathAt;
+    readonly List<Action> undo = new();
+    readonly List<Material> materials = new();
+    GameObject[] protection;
+    internal string EventId { get; private set; }
+    internal string Stage { get; private set; }
+    Vector3 Feet=>scan.transform.position;
+    Transform Eyes=>scan.eyes.transform;
+    bool Working=>story.Working;
+    bool InOffice=>story.IsInArea("office.zone");
+    bool Idle=>!scan.menuOpen&&!scan.cutscenePlaying&&!scan.documentOpen&&!scan.phoneOpen&&
+        !story.Presentation.Busy&&story.Dialogue.CurrentId==null;
+    bool Ready=>Idle&&sequence==null&&!story.RuleEncounterActive&&Time.time>=quietUntil;
+    bool Has(string id)=>story.Has("n4."+id);
+    bool Done(string task)=>NarrativeWork.Finished(story.state,"n4."+task);
+    bool Near(Vector3 point,float distance)=>Vector3.Distance(Feet,point)<distance;
+    bool ApartmentWorkReady=>Done("402")&&Done("patrol")&&Done("welfare")&&
+        Has("po.done")&&Has("dark.done");
+    bool EligibleForBlackout=>Done("leak")&&Done("supply")&&!Has("outage");
+
+    internal static NightFourScene Install(StoryDirector director,Scene scene)
+    {
+        var root=new GameObject("Night IV · Power Failure");
+        SceneManager.MoveGameObjectToScene(root,scene);
+        var actor=root.AddComponent<NightFourScene>();
+        actor.story=director;
+        actor.alley=scene.name=="Alley";
+        actor.media=Resources.Load<NightThreeAssets>("Night 3/Media");
+        actor.score=root.AddComponent<HorrorScore>();
+        actor.quietUntil=Time.time+2;
+        if(actor.alley)actor.BindStormAlley();
+        else actor.BindApartment();
+        return actor;
+    }
+
+    void Update()
+    {
+        if(!story.Running||story.Opening||GameShell.Paused||GameTransitions.Busy||story.FatalSequenceActive)return;
+        scan=InteractionScanner.Active;
+        if(scan==null||scan.eyes==null)return;
+        if(phone==null)phone=scan.GetComponentInChildren<PhoneControls>(true);
+        TickWeather();
+        if(alley){TickStormAlley();return;}
+        if(!Working)return;
+        if(Has("outage")&&!Has("power.restored")&&BuildingPower.MainSupply&&sequence==null)
+            StartEvent("N4-MAIN",RestorePower());
+        if(Has("power.restored"))UpdateResidentialProgress();
+        if(Has("yuri.missing")&&!Has("denial.done")&&InOffice&&Ready&&Time.time>=aftermathAt)
+            StartEvent("N4-DENIAL",SupervisorDenial());
+        if(EligibleForBlackout&&Ready&&lift!=null&&lift.CanInterruptTrip&&lift.IsInside(scan.transform)&&
+            lift.GetComponent<ElevatorPassengerService>()?.HasTrips!=true)
+            StartEvent("N4-07",MirrorFailure());
+        else if(Ready)TickElectricalScares();
+    }
+
+    void BindApartment()
+    {
+        lift=SceneComponents<ElevatorController>().FirstOrDefault();
+        telephone=SceneComponents<NarrativeTelephone>().FirstOrDefault();
+        breaker=SceneComponents<PowerSwitch>().FirstOrDefault(item=>item.mainBreaker);
+        mainPanel=breaker!=null?breaker.transform.parent:null;
+        supply=SceneComponents<PowerSwitch>().FirstOrDefault(item=>item.name=="Maintenance Breaker"&&item.transform.position.y>0)?.transform;
+        var doors=SceneComponents<RoomAccessLock>();
+        room201Door=doors.FirstOrDefault(item=>item.roomNumber=="201");
+        room503Door=doors.FirstOrDefault(item=>item.roomNumber=="503");
+        AddRetryMarker("stairs",StairLanding,new Vector3(0,8,0));
+        AddRetryMarker("lift",lift!=null?lift.cabin.TransformPoint(new Vector3(0,.045f,-1.15f)):new Vector3(0,.04f,10f),Vector3.zero);
+        if(Has("outage"))ReleaseEmergencyStairs();
+        BindInteriorRain();
+        BindRoom402();
+        BindRoom503();
+        sato=Resident("Sato",new Vector3(-1.40f,2.94f,1.75f),1.55f);
+        yuri=Resident("Yuri",new Vector3(-2.38f,11.62f,5.06f),1.61f);
+        AddTarget("Check the leak",OfficeLeak+Vector3.up*.10f,new Vector3(.76f,.20f,.58f),()=>Working&&!Done("leak"),
+            ()=>{story.SetMaintenance("N4-LEAK","Report prepared");Mark("leak.reported");Mark("leak.done");Say("leak");Stage="Leak inspected";});
+        AddTarget("Check the water by the stairwell",CorridorLeak+Vector3.up*.08f,new Vector3(.65f,.24f,.53f),
+            ()=>Working&&!Has("leak.corridor"),()=>
+            {
+                Mark("leak.corridor");
+                story.SetMaintenance("N4-LEAK","Office entrance and stairwell leak checked");
+            });
+        if(supply!=null)AddTarget("Inspect electrical supply",supply.position+new Vector3(.16f,.42f,-.08f),new Vector3(.27f,.29f,.20f),
+            ()=>Working&&!Done("supply"),CheckSupply);
+        AddTarget("Knock on Room 201",Room201+Vector3.up*1.12f,new Vector3(.20f,.75f,.56f),
+            ()=>Working&&Has("power.restored")&&!Has("sato.done"),TalkSato);
+        AddTarget("Knock on Room 503",Room503+Vector3.up*1.12f,new Vector3(.22f,.75f,.57f),
+            ()=>Working&&Has("sato.done")&&!Has("yuri.done"),TalkYuri);
+        if(telephone!=null)telephone.ChapterAnswer=AnswerMaintenanceCall;
+        ApplyProtection();
+        story.Rebind();
+    }
+
+    void UpdateResidentialProgress()
+    {
+        if(!Has("patrol.hall")&&Near(PatrolCorridor,2.15f))Mark("patrol.hall");
+        if(!Has("patrol.stairs")&&Feet.x< -2.25f&&Feet.z>8.5f&&Feet.y>2.6f)Mark("patrol.stairs");
+        if(!Done("patrol")&&Has("patrol.hall")&&Has("patrol.stairs"))Mark("patrol.done");
+        if(ApartmentWorkReady&&!Has("board.altered")&&!InOffice&&Ready)
+        {
+            Mark("board.altered");
+            if(!Has("protection.sent"))
+            {
+                story.Send("Supervisor",OriginalProtection,messageId:ProtectionMessage);
+                Mark("protection.sent");
+            }
+        }
+        if(Has("board.altered")&&!Has("call.done")&&InOffice&&Ready)
+        {
+            if(!Has("board.noticed")){Mark("board.noticed");Say("board");quietUntil=Time.time+4;}
+            else if(!Has("call.ringing")||telephone!=null&&!telephone.Ringing&&!Has("call.started"))
+                StartEvent("N4-16",RingMaintenanceCall());
+        }
+        if(Has("call.done")&&!Has("cleaned")&&!Has("refused")&&Ready&&Feet.y>11.2f&&Near(Room503,2.3f))
+            OfferProtectionDecision();
+        if(Has("503.choice.seen")&&!Has("cleaned")&&!Has("refused")&&Ready&&InOffice)
+            RefuseCleaning();
+        if((Has("cleaned")||Has("refused"))&&!Has("yuri.missing")&&Ready&&NearYurisRoom&&Time.time>=aftermathAt)
+            StartEvent("N4-18",Disappear());
+    }
+
+    void CheckSupply()
+    {
+        Mark("supply.done");
+        story.SetMaintenance("N4-SUPPLY","Incoming supply unstable");
+        story.SetManagementNotice("Residential rounds","Borrow the stairwell and maintenance keys. Check the reported circuit in 402.");
+        if(Ready)StartEvent("N4-06",Instability());
+    }
+
+    void TalkSato()
+    {
+        if(Ready&&sato!=null)StartEvent("N4-SATO",ResidentDoorway.Answer(room201Door,sato,SatoDoorConversation));
+    }
+
+    IEnumerator SatoDoorConversation()
+    {
+        Face(sato,Feet);
+        yield return ResidentDoorway.Talk(story,"n4.sato",sato,()=>Mark("sato.talking"),()=>Mark("sato.done"));
+    }
+
+    void TalkYuri()
+    {
+        if(Ready&&yuri!=null)StartEvent("N4-14",ResidentDoorway.Answer(room503Door,yuri,YuriDoorConversation));
+    }
+
+    IEnumerator YuriDoorConversation()
+    {
+        Stage="Talking to Yuri";
+        Face(yuri,Feet);
+        bool heardYuri=false;
+        yield return ResidentDoorway.Talk(story,"n4.yuri",yuri,finished:()=>heardYuri=true);
+        if(!heardYuri)yield break;
+        yield return ResidentDoorway.Talk(story,"n4.stay",yuri,finished:()=>
+        {
+            Mark("yuri.done");
+            if(!Has("protection.sent"))
+            {
+                story.Send("Supervisor",OriginalProtection,messageId:ProtectionMessage);
+                Mark("protection.sent");
+            }
+        });
+    }
+
+    IEnumerator RingMaintenanceCall()
+    {
+        Stage="02:13 · Incoming maintenance call";
+        story.state.seconds=26*3600+13*60;
+        Mark("call.ringing");
+        telephone?.Ring();
+        // Ignoring the call is a valid way to follow the handover rules.
+        for(float seconds=0;seconds<14&&!Has("call.started");seconds+=Time.deltaTime)yield return null;
+        if(Has("call.started"))yield break;
+        telephone?.StopRinging();
+        ReceiveCleaningRequest(answered:false);
+    }
+
+    void AnswerMaintenanceCall()
+    {
+        if(Has("call.started")||Has("call.done"))return;
+        Mark("call.started");
+        Stage="Instructions for 503";
+        Talk("call",null,()=>ReceiveCleaningRequest(answered:true));
+    }
+
+    void ReceiveCleaningRequest(bool answered)
+    {
+        if(answered)Mark("call.answered");
+        if(!Has("protection.sent"))
+        {
+            story.Send("Supervisor",OriginalProtection,messageId:ProtectionMessage);
+            Mark("protection.sent");
+        }
+        story.EditMessage(ProtectionMessage,AlteredProtection);
+        Mark("phone.changed");
+        Mark("call.done");
+        story.SetManagementNotice("Unconfirmed request · 503","Check on Yuri. You can report the request from the office without carrying it out.");
+        story.Presentation.Objective("Check on Yuri","Room 503 · 5F");
+        StartCoroutine(VanishingYuriText());
+    }
+
+    IEnumerator VanishingYuriText()
+    {
+        yield return new WaitForSeconds(3);
+        Mark("yuri.typing");
+        yield return new WaitForSeconds(4);
+        Mark("yuri.texted");
+        story.Send("Yuri","Please don't let them in.",messageId:YuriMessage);
+        yield return new WaitForSeconds(16);
+        story.EditMessage(YuriMessage,null);
+        Mark("yuri.text.gone");
+    }
+
+    IEnumerator SupervisorDenial()
+    {
+        Stage="Calling the supervisor";
+        story.EditMessage(ProtectionMessage,OriginalProtection);
+        if(Has("call.answered"))yield return Conversation("denial");
+        else
+        {
+            yield return Spoken("Aki","Something happened in 503. Yuri's gone.",2.6f);
+            yield return Spoken("Aki","I got a message about removing the salt and papers.",2.4f);
+            yield return Spoken("Supervisor","What message? I only asked you to check the electrical equipment and the leak.",3.5f);
+            yield return Spoken("Supervisor","Write down what happened. Don't go into that room again tonight.",3f);
+        }
+        story.AddRecord("Room 503 · Missing resident",Has("cleaned")?
+            "Yuri could not be located after the unauthorized removal of the protective materials.":
+            "Yuri could not be located. The guard declined the request before discovering the damaged materials.");
+        Mark("denial.done");
+    }
+
+    void ShowResident(Transform resident)
+    {
+        if(resident==null)return;
+        resident.gameObject.SetActive(true);
+        Face(resident,Feet);
+        NightTwoScene.PlayClip(resident.gameObject,"Idle");
+    }
+
+    Transform Resident(string resource,Vector3 point,float height)
+    {
+        var asset=NightTwoScene.ResidentAsset(resource);
+        if(asset==null)return null;
+        var instance=Instantiate(asset,transform);
+        instance.name=resource+" · Night IV";
+        instance.transform.position=point;
+        var bounds=VisualBounds(instance);
+        instance.transform.localScale*=height/Mathf.Max(.1f,bounds.size.y);
+        bounds=VisualBounds(instance);
+        instance.transform.position+=point-new Vector3(bounds.center.x,bounds.min.y,bounds.center.z);
+        DisableCollisions(instance);
+        instance.SetActive(false);
+        return instance.transform;
+    }
+
+    void AddRetryMarker(string id,Vector3 position,Vector3 angles)
+    {
+        var marker=Child("Retry · "+id,position);
+        marker.transform.eulerAngles=angles;
+        marker.AddComponent<NarrativeBinding>().id="n4.retry."+id;
+    }
+
+    void AddTarget(string prompt,Vector3 at,Vector3 size,Func<bool> available,Action action)
+    {
+        var target=Child(prompt,at);
+        var box=target.AddComponent<BoxCollider>();
+        box.size=size;
+        var interaction=target.AddComponent<NightTwoInteraction>();
+        interaction.Hitbox=box;
+        interaction.Prompt=prompt;
+        interaction.Available=available;
+        interaction.Action=action;
+    }
+
+    bool StartEvent(string id,IEnumerator routine)
+    {
+        if(sequence!=null)return false;
+        EventId=id;
+        Stage="Starting";
+        sequence=StartCoroutine(RunEvent(routine));
+        return true;
+    }
+
+    IEnumerator RunEvent(IEnumerator routine)
+    {
+        yield return null;
+        yield return routine;
+        sequence=null;
+        Stage="Complete";
+        quietUntil=Time.time+3.2f;
+    }
+
+    bool Arm(string rule)
+    {
+        Mark(rule+".arm");
+        return story.ActiveRuleId=="n4."+rule;
+    }
+
+    void Breach(string rule)=>story.Publish(StoryEventKind.Interaction,"n4."+rule+".breach");
+    void EndRule(string rule){Mark(rule+".end");Mark(rule+".done");}
+    void Mark(string signal)=>story.Emit("n4."+signal);
+    void Say(string id)=>story.PlayDialogue("n4."+id);
+    void Talk(string id,Transform source,Action finished)=>story.PlayConversation("n4."+id,source,finished);
+    IEnumerator Conversation(string id)
+    {
+        bool complete=false;
+        if(!story.PlayDialogue("n4."+id,()=>complete=true))yield break;
+        while(!complete&&!story.FatalSequenceActive)yield return null;
+    }
+
+    IEnumerator Spoken(string person,string line,float seconds)
+    {
+        story.Presentation.Say(person,line,seconds);
+        yield return new WaitForSeconds(seconds+.15f);
+    }
+
+    static void Face(Transform item,Vector3 point)
+    {
+        Vector3 direction=Vector3.ProjectOnPlane(point-item.position,Vector3.up);
+        if(direction.sqrMagnitude>.001f)item.rotation=Quaternion.LookRotation(direction);
+    }
+
+    T[] SceneComponents<T>() where T:Component=>FindObjectsByType<T>(FindObjectsInactive.Include,FindObjectsSortMode.None)
+        .Where(item=>item.gameObject.scene==gameObject.scene).ToArray();
+    GameObject Child(string label,Vector3 point)
+    {
+        var child=new GameObject(label);
+        child.transform.SetParent(transform,false);
+        child.transform.position=point;
+        return child;
+    }
+    static Bounds VisualBounds(GameObject root)
+    {
+        var result=new Bounds(root.transform.position,Vector3.zero);
+        bool first=true;
+        foreach(var renderer in root.GetComponentsInChildren<Renderer>(true))
+        {
+            if(first){result=renderer.bounds;first=false;}
+            else result.Encapsulate(renderer.bounds);
+        }
+        return result;
+    }
+    static void DisableCollisions(GameObject root)
+    {
+        foreach(var collider in root.GetComponentsInChildren<Collider>(true))collider.enabled=false;
+        foreach(var body in root.GetComponentsInChildren<Rigidbody>(true)){body.isKinematic=true;body.detectCollisions=false;}
+    }
+
+    void OnDisable()
+    {
+        StopAllCoroutines();
+        if(telephone!=null){telephone.ChapterAnswer=null;telephone.StopRinging();}
+        if(lift!=null&&lift.EmergencyHold)lift.ResumeAtNearestLanding();
+        foreach(var restore in undo)restore();
+        undo.Clear();
+    }
+    void OnDestroy()
+    {
+        foreach(var material in materials)if(material!=null)Destroy(material);
+    }
+}

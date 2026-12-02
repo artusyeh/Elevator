@@ -99,6 +99,7 @@ public sealed class GameTransitions : MonoBehaviour
 
     System.Action<float> CreateVisuals(LoadingStyle style,int night,int completed)
     {
+        if(style==LoadingStyle.Chapter)return _=>{};
         var center=new Vector2(.5f,.5f);
         var label=PresentationUI.Text(PresentationUI.Rect("Loading status",surface,center,center,new Vector2(0,-111),new Vector2(620,46)),
             theme.smallCaps,"Loading",26,theme.muted,TextAnchor.MiddleCenter);

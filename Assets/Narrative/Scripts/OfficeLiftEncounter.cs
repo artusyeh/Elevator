@@ -11,6 +11,9 @@ internal sealed class OfficeLiftEncounter
     float elapsed;
     bool reacted;
     internal bool InProgress => phase==Phase.SendingUp||phase==Phase.Returning||phase==Phase.Showing;
+    internal bool Finished => phase==Phase.Finished;
+    internal string Stage => phase switch{Phase.SendingUp=>"Elevator leaving 1F",Phase.Returning=>"Elevator returning",
+        Phase.Showing=>"Doors open on an empty cabin",Phase.Finished=>"Complete",_=>"Waiting near the security office"};
 
     public OfficeLiftEncounter(StoryDirector story) => this.story = story;
 

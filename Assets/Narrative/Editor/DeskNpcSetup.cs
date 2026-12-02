@@ -41,7 +41,7 @@ public static partial class ApartmentBuilder
             var entry=roots.Single(root=>root.name=="Aoba Exterior").transform.Find("Entrance Door");
             encounters.entrance=MakeNpcEntrance(lobby,entry);
             var waypoints=G("Visitor Routes",lobby);
-            var outside=Mark(waypoints,"Outside approach",-.62f,-.68f);
+            var outside=Mark(waypoints,"Outside approach",-.62f,-1.34f);
             var threshold=Mark(waypoints,"Left entrance lane",-.62f,.74f);
             var lobbyTurn=Mark(waypoints,"Lobby approach",-.73f,2.30f);
             var lobbyNorth=Mark(waypoints,"North of reception",-.66f,4.60f);

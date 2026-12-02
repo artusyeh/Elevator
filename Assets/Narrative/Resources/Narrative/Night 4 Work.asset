@@ -1,0 +1,228 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7b77c3a8ce00bf40b613b127286bd67, type: 3}
+  m_Name: Night 4 Work
+  m_EditorClassIdentifier: 
+  assignments:
+  - id: n4.leak
+    time: 
+    title: Inspect the leak
+    location: "1F \xB7 Security office entrance"
+    description: Check the pooled water and the ceiling above it.
+    status: 3
+    reportReference: 
+    reportSource: Day crew handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n4.leak.done
+      interaction:
+        kind: 0
+        target: n4.leak.done
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n4.supply
+    time: 
+    title: Check the electrical equipment
+    location: "1F \xB7 Utility room"
+    description: Inspect the incoming supply cabinet before visiting the residential
+      floors.
+    status: 3
+    reportReference: 
+    reportSource: Day crew handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n4.supply.done
+      interaction:
+        kind: 0
+        target: n4.supply.done
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n4.patrol
+    time: 
+    title: Walk the residential floors
+    location: "2F\u20135F \xB7 Corridor and stairs"
+    description: Check a residential corridor and its stairwell landing.
+    status: 3
+    reportReference: 
+    reportSource: Day crew handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks:
+    - n4.restore
+    requiredItems: []
+    requirements:
+    - id: n4.patrol.done
+      interaction:
+        kind: 0
+        target: n4.patrol.done
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n4.restore
+    time: 
+    title: Restore main power
+    location: "B1 \xB7 Electrical room"
+    description: Use the stairs. Reset the main breaker downstairs.
+    status: 3
+    reportReference: 
+    reportSource: Day crew handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: n4.outage
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n4.power.restored
+      interaction:
+        kind: 0
+        target: n4.power.restored
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n4.402
+    time: 
+    title: Inspect Room 402's circuit
+    location: "4F \xB7 Room 402"
+    description: Take the lift to check the reported fault. Use the maintenance key
+      to enter.
+    status: 3
+    reportReference: 
+    reportSource: Day crew handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks:
+    - n4.restore
+    requiredItems: []
+    requirements:
+    - id: n4.402.done
+      interaction:
+        kind: 0
+        target: n4.402.done
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n4.welfare
+    time: 
+    title: Check on Mrs. Sato and Yuri
+    location: "2F \xB7 Room 201 and 5F \xB7 Room 503"
+    description: Speak to Mrs. Sato, then check on Yuri.
+    status: 3
+    reportReference: 
+    reportSource: Day crew handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks:
+    - n4.restore
+    requiredItems: []
+    requirements:
+    - id: n4.yuri.done
+      interaction:
+        kind: 0
+        target: n4.yuri.done
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n4.clean
+    time: 
+    title: "Emergency cleaning \xB7 503"
+    location: "5F \xB7 Room 503"
+    description: Remove the papers and salt as requested. If anything seems off,
+      report your concern from the office.
+    status: 0
+    reportReference: 
+    reportSource: 
+    requiredForCloseout: 0
+    checksInAnyOrder: 0
+    revealSignal: n4.call.done
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n4.report
+    time: 
+    title: Incident report
+    location: Security office
+    description: Record the outage, the unusual instructions and Yuri's disappearance.
+    status: 0
+    reportReference: 
+    reportSource: 
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: n4.report.ready
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: denial
+      interaction:
+        kind: 0
+        target: n4.denial.done
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  requests:
+  - reference: N4-LEAK
+    time: 19:28
+    location: "1F \xB7 Office entrance"
+    title: Water near the office
+    status: Reported
+    postedAtHandover: 1
+    description: Day staff noticed water collecting below the ceiling.
+  - reference: N4-402
+    time: 19:42
+    location: "4F \xB7 Room 402"
+    title: Unstable circuit
+    status: Reported
+    postedAtHandover: 1
+    description: Day maintenance found intermittent voltage in vacant 402.
+  - reference: N4-SUPPLY
+    time: 20:15
+    location: Electrical service
+    title: Unstable lighting
+    status: Reported
+    postedAtHandover: 1
+    description: Several residents reported flickering during the storm.
+  records: []

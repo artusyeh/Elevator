@@ -169,9 +169,9 @@ internal sealed partial class NightThreeScene : MonoBehaviour
         Transform root=new GameObject(name).transform;
         root.SetParent(transform,false);root.position=pos;
         var source=root.gameObject.AddComponent<AudioSource>();
-        source.playOnAwake=false;source.spatialBlend=1;source.minDistance=.75f;source.maxDistance=range;
-        source.dopplerLevel=0;source.clip=clip;source.volume=volume;source.loop=loop;
-        GameOptions.Route(source,"Effects");
+        source.playOnAwake=false;source.spatialBlend=1;source.minDistance=1.7f;source.maxDistance=range;
+        source.dopplerLevel=0;source.clip=clip;source.volume=NarrativeSfx.Level(volume);source.loop=loop;
+        NarrativeSfx.Route(source);
         source.Play();
         if(!loop)Destroy(root.gameObject,clip.length+.15f);
         return source;

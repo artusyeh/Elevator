@@ -25,7 +25,7 @@ MonoBehaviour:
     ink: 1
     paper: 0
     crossedOut: 0
-  - text: "201 latch \xB7 2F lights \xB7 Washer in 305. See Maintenance for the calls."
+  - text: "201 latch \xB7 2F lights \xB7 Washer in 306. See Maintenance for the calls."
     area:
       serializedVersion: 2
       x: 45

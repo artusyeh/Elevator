@@ -63,7 +63,8 @@ internal sealed partial class NightThreeScene
         Stage="CRT static";
         var channels=monitors.monitors.Where(m=>m!=null).Select(m=>monitors.channels[m.ChannelIndex]).Distinct().ToArray();
         var original=channels.Select(c=>c.scriptedSignalLoss).ToArray();
-        Sound("CRT interference",monitors.monitors.First(m=>m!=null).transform.position,ElectricalSnap(),.7f,9);
+        Sound("The CRT signal drifts",monitors.monitors.First(m=>m!=null).transform.position,
+            Resources.Load<AudioClip>("Audio/Entity/CRT Signal Drift"),.73f,9);
         for(int i=0;i<channels.Length;i++)channels[i].scriptedSignalLoss=true;
         yield return new WaitForSeconds(1.05f);
         for(int i=0;i<channels.Length;i++)channels[i].scriptedSignalLoss=original[i];
@@ -104,10 +105,11 @@ internal sealed partial class NightThreeScene
             if(Has("n3.white.violation"))
             {
                 Stage="The figure is closer";
-                if(figure!=null)figure.transform.position=nearFigureSpot;
+                if(figure!=null)figurePlacement.Place(nearFigureSpot);
                 yield return new WaitForSeconds(.67f);
                 channel.scriptedSignalLoss=true;
-                Sound("Interruption of 4F feed",monitor.transform.position,ElectricalSnap(),.66f,7);
+                Sound("Presence inside the 4F feed",monitor.transform.position,
+                    Resources.Load<AudioClip>("Audio/Entity/CRT Presence"),.83f,7);
                 yield return new WaitForSeconds(1.5f);
                 channel.scriptedSignalLoss=false;
                 break;
@@ -154,7 +156,8 @@ internal sealed partial class NightThreeScene
                 var cameraPosition=new Vector3(-2.54f,1.96f,2.61f);
                 temporaryCamera.transform.SetPositionAndRotation(cameraPosition,
                     Quaternion.LookRotation(new Vector3(-4.14f,1.26f,4.88f)-cameraPosition));
-                Sound("Office feed feedback",monitor.transform.position,ElectricalSnap(),.75f,7);
+                Sound("The office feed comes too close",monitor.transform.position,
+                    Resources.Load<AudioClip>("Audio/Entity/CRT Presence"),.76f,7);
                 yield return new WaitForSeconds(2);
                 break;
             }

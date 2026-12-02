@@ -26,6 +26,9 @@ public sealed class OfficeDeskState
     public string queuedEncounter;
     public string returningVisit;
     public OfficeNpcProgress encounter;
+    public bool VisitorNeedsRegister => waiting?.RequiresSignIn==true ||
+        queuedEncounter=="ito" || encounter?.id=="ito" ||
+        signedIn.Exists(visit=>visit.RequiresSignIn&&!visit.left);
 }
 
 [Serializable]

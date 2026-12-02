@@ -24,7 +24,7 @@ internal sealed partial class NightTwoScene
         string flag=id switch
         {
             "N2-01"=>"n2.cat.done","N2-02"=>"n2.bicycle.done","N2-03"=>"n2.vending.done",
-            "N2-04"=>"n2.charm.checked","N2-05"=>"n2.cabinet.done","N2-06" or "N2-YURI"=>"n2.yuri.met",
+            "N2-SATO"=>"n2.sato.first.finished","N2-04"=>"n2.charm.checked","N2-05"=>"n2.cabinet.done","N2-06" or "N2-YURI"=>"n2.yuri.met",
             "N2-07"=>"n2.washer.checked","N2-08"=>"n2.laundry.finished","N2-09"=>"horror.complete.n2.steps",
             "N2-10"=>"n2.tube.broken","N2-11"=>"n2.window.done","N2-12"=>"n2.po.done",
             "N2-13"=>"n2.photo.captured","N2-14"=>"n2.phone.unknown",
@@ -44,8 +44,8 @@ internal sealed partial class NightTwoScene
         story.Dialogue.Clear();
         if(alley)
         {
-            var p=eventId switch{"N2-01"=>new Vector3(.65f,.04f,21.85f),"N2-02"=>new Vector3(1.0f,.04f,16.98f),
-                "N2-13"=>new Vector3(.22f,.045f,23.05f),_=>new Vector3(1.07f,.04f,9.2f)};
+            var p=eventId switch{"N2-01"=>new Vector3(.32f,.04f,18.18f),"N2-02"=>new Vector3(1.0f,.04f,16.98f),
+                "N2-13"=>new Vector3(.18f,.045f,19.2f),_=>new Vector3(1.07f,.04f,9.2f)};
             if(eventId!="N2-01"&&eventId!="N2-13")Mark("n2.cat.done");
             if(eventId!="N2-02")Mark("n2.bicycle.done");
             if(eventId!="N2-03")Mark("n2.vending.done");
@@ -58,8 +58,12 @@ internal sealed partial class NightTwoScene
         if(eventId!="N2-09")Mark("horror.complete.n2.steps");
         switch(eventId)
         {
+            case "N2-SATO":
+                PreviewAim(new Vector3(-.59f,2.94f,2.27f),new Vector3(-1.776f,3.98f,2.26f));
+                break;
             case "N2-04":
             case "N2-PROTECTION":
+                BuildingKeys.Collect("Screwdriver");
                 Mark("n2.sato.met");Mark("n2.latch.inspect");Mark("n2.latch.fixed");
                 PreviewAim(new Vector3(-.63f,2.94f,2.72f),charm.position);
                 break;
@@ -75,15 +79,26 @@ internal sealed partial class NightTwoScene
                 break;
             case "N2-07":
             case "N2-08":
-                roomOpened=true;
+                if(laundryDoor?.entrance==null||washer==null)break;
+                BuildingKeys.Collect(laundryDoor.requiredKeyId);
+                laundryDoor.locked=false;
+                laundryDoor.entrance.SetLocked(false);
+                laundryDoor.entrance.open=true;
+                laundryDoor.entrance.Tick(3);
+                if(laundryDoor.gate!=null)
+                {
+                    laundryDoor.gate.locked=false;
+                    laundryDoor.gate.open=true;
+                    laundryDoor.gate.Tick(3);
+                }
                 if(eventId=="N2-08"&&stage>0)
                 {
                     Mark("n2.washer.checked");
                     Mark("n2.washer.unplugged");
-                    var p=stage==1?new Vector3(-2.39f,5.84f,8.02f):new Vector3(-2.19f,5.84f,7.98f);
-                    PreviewAim(p,p+Vector3.right);
+                    var p=stage==1?new Vector3(2.80f,5.84f,8.06f):new Vector3(1.53f,5.84f,8.23f);
+                    PreviewAim(p,stage==1?new Vector3(1.41f,6.80f,8.22f):washerFront);
                 }
-                else PreviewAim(new Vector3(-1.17f,5.84f,7.97f),washerFront+Vector3.up*.35f);
+                else PreviewAim(new Vector3(3.42f,5.84f,washerFront.z),washerFront+Vector3.up*.19f);
                 break;
             case "N2-09":
                 Mark("n2.latch.inspect");Mark("n2.latch.fixed");Mark("n2.light2.checked");
@@ -106,7 +121,7 @@ internal sealed partial class NightTwoScene
             case "N2-LATCH":
                 BuildingKeys.Collect("Screwdriver");
                 Mark("n2.sato.met");
-                PreviewAim(new Vector3(-.67f,2.94f,2.57f),new Vector3(-1.785f,3.81f,2.56f));
+                PreviewAim(new Vector3(-.67f,2.94f,2.46f),satoLatch);
                 break;
             case "N2-LIGHTS":
                 PreviewAim(new Vector3(.15f,2.94f,5.48f),new Vector3(0,4.67f,6.5f));
@@ -165,10 +180,15 @@ internal sealed partial class NightThreeScene
             if(id=="N3-03")Mark("n3.alley.witnessed");
             Vector3 point=id switch{
                 "N3-01"=>new Vector3(-.12f,.04f,4.1f),
-                "N3-02"=>new Vector3(.15f,.04f,stage==0?15.7f:18.3f),
-                "N3-03"=>new Vector3(.1f,.04f,21.8f),
+                "N3-02"=>new Vector3(.15f,.04f,crossingTriggerZ+(stage==0?-.95f:.65f)),
+                "N3-03"=>new Vector3(.1f,.04f,Junction.z-2.7f),
                 _=>new Vector3(1.14f,.04f,9.28f)};
-            Aim(point,id=="N3-01"?new Vector3(-1.15f,1.57f,7.0f):point+Vector3.forward*5+Vector3.up*1.65f);
+            Aim(point,id switch
+            {
+                "N3-01"=>new Vector3(-1.15f,1.57f,7.0f),
+                "N3-02"=>Junction+Vector3.up*2.25f,
+                _=>point+Vector3.forward*5+Vector3.up*1.65f
+            });
             return;
         }
         if(id!="N3-07")Mark("n3.door.done");
