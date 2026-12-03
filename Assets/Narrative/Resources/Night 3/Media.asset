@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   figure: {fileID: 4101936885657850084, guid: 0adcd0d852506e84abaded4e26af3fae, type: 3}
   passenger: {fileID: 919132149155446097, guid: 22d69fc2c9a438b43b1fee2930e3c626, type: 3}
-  infant: {fileID: 8300000, guid: 87efa05a92b9b114284274731f4125b7, type: 3}
+  infant: {fileID: 8300000, guid: bffb107b0b21480c8ff7263de95a5963, type: 3}
   breathing: {fileID: 8300000, guid: b0452ea29465fb0488aea894d40d44e2, type: 3}
   impact: {fileID: 8300000, guid: b56641c0fa443474f9d95496def901ff, type: 3}
   knock: {fileID: 8300000, guid: f988afc242ead9e4cab9aa180d489fe3, type: 3}

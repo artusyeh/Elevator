@@ -203,7 +203,7 @@ public static partial class ApartmentBuilder
     static void AuthorThirdNightMedia(NightThreeAssets media)
     {
         media.figure=AssetDatabase.LoadAssetAtPath<GameObject>(HasshakuImport.PrefabPath);
-        media.infant=AssetDatabase.LoadAssetAtPath<AudioClip>(ThirdNightPath+"Infant.ogg");
+        media.infant=AssetDatabase.LoadAssetAtPath<AudioClip>(ThirdNightPath+"Infant Cry Revised.mp3");
         media.breathing=StoryAudio("Faint Breathing");
         media.impact=StoryAudio("Door Slam");
         media.knock=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Narrative/Desk Audio/Window Knock.wav");

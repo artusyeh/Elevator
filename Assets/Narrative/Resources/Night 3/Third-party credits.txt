@@ -10,3 +10,9 @@ https://creativecommons.org/publicdomain/zero/1.0/
 Original downloads verified with SHA-256:
 Passenger GLB 74931B00F1E4B8D2CA254F80BC031059C39EB6F69015C3B87859D10616576833
 Infant OGG F32DDAD349ED2A94621ED5DAE8863A97F94F8F55CC75E9F18C58DE0BFBC1D036
+
+Replacement infant cry used by Night 3 and Night 4:
+Baby's disappointed crying by natalie. Public domain, via Wikimedia Commons.
+https://commons.wikimedia.org/wiki/File:Babys_disappointed_crying.oga
+Wikimedia MP3 transcode SHA-256 CE5FBBDC1C6ED6254FBD6F98BAAD9E83104333AAFEA47B825E2E758F0AD8E1A3
+The earlier Infant.ogg is retained in the project for comparison and rollback.

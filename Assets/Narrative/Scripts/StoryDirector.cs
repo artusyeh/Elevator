@@ -645,7 +645,15 @@ public sealed partial class StoryDirector : MonoBehaviour
         if(target is CctvMonitor||target is CctvControl)Emit("cctv.inspected");
         if(target is CctvMonitor||target is CctvControl)Publish(StoryEventKind.CctvViewed,"security.monitors");
         var viewed=target as CctvMonitor;var control=target as CctvControl;if(viewed==null&&control!=null)viewed=control.monitor;if(viewed!=null&&viewed.system!=null){var channel=viewed.system.channels[Mathf.Clamp(viewed.ChannelIndex,0,viewed.system.channels.Length-1)];Publish(StoryEventKind.CctvViewed,"camera."+channel.cameraNumber);}
-        var key=target as KeyPickup;if(key!=null){bool collected=BuildingKeys.IsCollected(key.keyId);if(!collected&&!Has("returned."+key.keyId))state.signals.Add("returned."+key.keyId);Publish(collected?StoryEventKind.ItemCollected:StoryEventKind.ItemReturned,key.keyId);}
+        var key=target as KeyPickup;
+        if(key!=null)
+        {
+            string keyId=key.keyId;
+            var interactionState=state;
+            bool collected=BuildingKeys.IsCollected(keyId);
+            if(!collected&&!Has("returned."+keyId))interactionState.signals.Add("returned."+keyId);
+            Publish(collected?StoryEventKind.ItemCollected:StoryEventKind.ItemReturned,keyId);
+        }
         var door=target as StairAccessDoor;if(door!=null&&!door.locked){var binding=door.GetComponent<NarrativeBinding>();Publish(StoryEventKind.DoorUnlocked,binding!=null?binding.id:door.requiredKeyId);}
         var room=target as RoomAccessLock;var handle=target as RoomDoorHandle;if(room==null&&handle!=null)room=handle.roomLock;if(room!=null&&!room.locked)Publish(StoryEventKind.DoorUnlocked,room.roomNumber);
         var gate=target as RoomGateLatch;if(gate!=null&&!gate.locked)Publish(StoryEventKind.DoorUnlocked,gate.requiredKeyId+".gate");

@@ -9,7 +9,7 @@ public sealed class PhoneBattery : MonoBehaviour
 {
     [FormerlySerializedAs("percentage"),Range(0,100)] public float startingPercentage=100;
     [Header("Percentage per real gameplay minute (exclusive modes)")]
-    [Min(0)] public float idleDrain=.1f,screenDrain=.4f,flashlightDrain=1.5f,screenAndFlashlightDrain=1.8f;
+    [Min(0)] public float idleDrain=.35f,screenDrain=1.5f,flashlightDrain=6.5f,screenAndFlashlightDrain=7.5f;
     [Range(.5f,1)] public float lowChargeBrightness=.78f;
     public UnityEvent<float> chargeChanged=new UnityEvent<float>();
     public UnityEvent<int> lowBattery=new UnityEvent<int>();

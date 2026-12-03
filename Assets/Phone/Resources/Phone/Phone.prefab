@@ -831,10 +831,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   startingPercentage: 100
-  idleDrain: 0.1
-  screenDrain: 0.4
-  flashlightDrain: 1.5
-  screenAndFlashlightDrain: 1.8
+  idleDrain: 0.35
+  screenDrain: 1.5
+  flashlightDrain: 6.5
+  screenAndFlashlightDrain: 7.5
   lowChargeBrightness: 0.78
   chargeChanged:
     m_PersistentCalls:

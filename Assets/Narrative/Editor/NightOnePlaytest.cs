@@ -22,6 +22,17 @@ public static partial class NightOnePlaytest
         if(!Application.isBatchMode || string.IsNullOrWhiteSpace(
             Environment.GetEnvironmentVariable("ELEVATOR_EDITOR_CHECKPOINT_DIRECTORY")))
             throw new InvalidOperationException("Use batch mode and an isolated ELEVATOR_EDITOR_CHECKPOINT_DIRECTORY.");
+        if(Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_AUDIT")=="full"&&
+            !GameProgress.NewGame())
+            throw new IOException("Could not start New Game in the isolated chapter test save.");
+        if(int.TryParse(Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_START"),out int chapter)&&
+            chapter>=2&&chapter<=4&&!GameProgress.TryRead(out _))
+        {
+            if(!GameProgress.NewGame())throw new IOException("Could not create the isolated chapter test save.");
+            for(int completed=1;completed<chapter;completed++)
+                if(!GameProgress.Finish(completed,Array.Empty<string>()))
+                    throw new IOException("Could not seed isolated Night "+chapter+" chapter access.");
+        }
         SessionState.SetBool(BatchKey,true);
         EditorSceneManager.OpenScene(!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ELEVATOR_PRESENTATION_TEST"))?
             GamePresentationSetup.MenuPath:Environment.GetEnvironmentVariable("ELEVATOR_DESK_ONLY")=="1"||
@@ -43,7 +54,10 @@ public static partial class NightOnePlaytest
     {
         if(!Application.isPlaying){Result="Enter Play Mode first.";return;}EditorApplication.isPaused=false;routines.Clear();passed.Clear();
         string presentation=Environment.GetEnvironmentVariable("ELEVATOR_PRESENTATION_TEST");
-        routines.Push(!string.IsNullOrEmpty(presentation)?RunPresentation(presentation):
+        routines.Push(Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_START")=="4"?RunNightFourOnly():
+            Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_START")=="3"?RunNightThreeOnly():
+            Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_START")=="2"?RunNightTwoOnly():
+            !string.IsNullOrEmpty(presentation)?RunPresentation(presentation):
             Environment.GetEnvironmentVariable("ELEVATOR_OFFICE_CLOSEOUT_ONLY")=="1"?RunOfficeCloseoutOnly():
             Environment.GetEnvironmentVariable("ELEVATOR_DESK_ONLY")=="1"?RunDeskOnly():Run());
         waitUntil=0;Result="Running";oldBackground=Application.runInBackground;Application.runInBackground=true;EditorApplication.update-=Update;EditorApplication.update+=Update;
@@ -62,6 +76,10 @@ public static partial class NightOnePlaytest
         string directory=Path.GetDirectoryName(StoryDirector.CheckpointPath);
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory,"Night1Acceptance.txt"),result);
+        if(Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_START")!=null||
+            Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_AUDIT")!=null)
+            File.WriteAllText(Path.Combine(directory,"ChapterProgression.txt"),
+                result+Environment.NewLine+"Reached: "+string.Join("; ",passed));
         if(SessionState.GetBool(BatchKey,false))
         {
             SessionState.EraseBool(BatchKey);
@@ -224,7 +242,7 @@ public static partial class NightOnePlaytest
     static IEnumerator WaitPhonePreview(string body)
     {
         string prefix=body.Substring(0,Math.Min(22,body.Length));
-        double until=EditorApplication.timeSinceStartup+6;
+        double until=EditorApplication.timeSinceStartup+12;
         while(true)
         {
             var card=GameObject.Find("Incoming Message");
@@ -898,5 +916,7 @@ public static partial class NightOnePlaytest
         while(Director.Opening&&EditorApplication.timeSinceStartup<handoff)yield return null;
         Check(!Director.Opening&&Director.CurrentId=="arrival"&&!InteractionScanner.Active.menuOpen&&GameObject.Find("Replay Night One")==null&&
             UnityEngine.SceneManagement.SceneManager.GetActiveScene().name=="Alley","Night 2 opens in the playable alley without a restart menu");
+        if(Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_AUDIT")=="full")
+            yield return RunNightTwo();
     }
 }

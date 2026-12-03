@@ -215,7 +215,7 @@ internal sealed partial class NightThreeScene
         cry=Sound("Crying beyond residential door",infantSource,media?.infant,.10f,11,true);
         if(cry!=null)
         {
-            var filter=cry.gameObject.AddComponent<AudioLowPassFilter>();filter.cutoffFrequency=1150;
+            var filter=cry.gameObject.AddComponent<AudioLowPassFilter>();filter.cutoffFrequency=2200;
         }
         story.PlayDialogue("n3.infant");
         for(float t=0;t<32&&story.ActiveRuleId=="n3.infant";t+=Time.deltaTime)

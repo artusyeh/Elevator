@@ -113,9 +113,9 @@ internal sealed partial class NightFourScene : MonoBehaviour
         if(supply!=null)AddTarget("Inspect electrical supply",supply.position+new Vector3(.16f,.42f,-.08f),new Vector3(.27f,.29f,.20f),
             ()=>Working&&!Done("supply"),CheckSupply);
         AddTarget("Knock on Room 201",Room201+Vector3.up*1.12f,new Vector3(.20f,.75f,.56f),
-            ()=>Working&&Has("power.restored")&&!Has("sato.done"),TalkSato);
+            ()=>Working&&Has("power.restored")&&!Has("sato.done")&&Ready,TalkSato);
         AddTarget("Knock on Room 503",Room503+Vector3.up*1.12f,new Vector3(.22f,.75f,.57f),
-            ()=>Working&&Has("sato.done")&&!Has("yuri.done"),TalkYuri);
+            ()=>Working&&Has("sato.done")&&!Has("yuri.done")&&Ready,TalkYuri);
         if(telephone!=null)telephone.ChapterAnswer=AnswerMaintenanceCall;
         ApplyProtection();
         story.Rebind();
