@@ -241,17 +241,17 @@ MonoBehaviour:
       pauseAfter: 0.16
       voice: {fileID: 0}
     - speaker: Mrs. Sato
-      text: Have you seen Yuri?
+      text: I'm more worried about Yuri.
       seconds: 0
       pauseAfter: 0.16
       voice: {fileID: 0}
     - speaker: Aki
-      text: Not yet tonight.
+      text: What's going on?
       seconds: 0
       pauseAfter: 0.16
       voice: {fileID: 0}
     - speaker: Mrs. Sato
-      text: Could you check on her?
+      text: Could you keep an eye on her?
       seconds: 0
       pauseAfter: 0.16
       voice: {fileID: 0}
@@ -261,7 +261,7 @@ MonoBehaviour:
       pauseAfter: 0.16
       voice: {fileID: 0}
     - speaker: Aki
-      text: I'll stop by.
+      text: Of course.
       seconds: 0
       pauseAfter: 0.16
       voice: {fileID: 0}

@@ -250,7 +250,9 @@ internal sealed partial class NightThreeScene
                 if(stage>0)
                 {
                     Mark("n3.storage.packed");
-                    Aim(new Vector3(.59f,14.54f,5.05f),StoreEntry+Vector3.up*1.03f);
+                    Mark("n3.storage.carried");
+                    BuildingKeys.Collect("Room 602");
+                    Aim(new Vector3(.59f,14.54f,1.90f),StoreEntry+Vector3.up*1.03f);
                 }
                 else
                 {

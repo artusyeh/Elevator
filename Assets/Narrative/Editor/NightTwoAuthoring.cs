@@ -119,7 +119,7 @@ public static partial class ApartmentBuilder
                 "N2-306","Resident complaint",new[]{SignalCheck("inspect","n2.washer.checked"),SignalCheck("unplug","n2.washer.unplugged")},
                 new[]{Action(NarrativeActionKind.MaintenanceStatus,"N2-306","Isolated"),
                     Action(NarrativeActionKind.Record,"Room 306 washing machine","Inspected the machine and disconnected its plug.")}),
-            Job("n2.protection","Check the salt and paper charms","2F · Room 201 doorway","Check the salt line and paper charm at Mrs. Sato's door once the latch is repaired. Leave the arrangement in place.",
+            Job("n2.protection","Check the salt and paper charms","2F · Room 201 doorway","Inspect the salt line on the floor and the paper charm on the wall at 201. Leave both in place.",
                 "N2-PROTECT","Night handover",new[]{SignalCheck("salt","n2.salt.checked"),SignalCheck("paper","n2.charm.checked")},
                 Array.Empty<NarrativeAction>()),
             Job("n2.patrol","Patrol the residential floors","2F–6F · Corridors","Walk through the corridor on each residential floor and check that the shared areas are clear.",
@@ -128,7 +128,6 @@ public static partial class ApartmentBuilder
                 "","Mrs. Sato",new[]{SignalCheck("take","n2.note.taken"),SignalCheck("deliver","n2.note.delivered")},Array.Empty<NarrativeAction>()),
             new PhoneManagementData.Assignment{id="n2.report",title="End-of-shift report",location="Security office",description="Return any borrowed keys and submit the shift report.",completionStatus=PhoneManagementData.TaskStatus.Completed}
         };
-        data.assignments.First(a=>a.id=="n2.protection").prerequisiteTasks=new[]{"n2.latch"};
         data.assignments.First(a=>a.id=="n2.protection").checksInAnyOrder=true;
         data.assignments.First(a=>a.id=="n2.patrol").checksInAnyOrder=true;
         data.assignments.First(a=>a.id=="n2.note").revealSignal="n2.sato.note.offered";

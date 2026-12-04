@@ -6,11 +6,18 @@ public sealed class PowerSwitch : MonoBehaviour,IInteractionTarget
     public bool mainBreaker;
     public Transform lever;
     public Renderer lamp;
-    public string InteractionPrompt=>Setting?"Switch Off":"Switch On";
+    internal System.Func<string> ChapterPrompt;
+    internal System.Func<bool> ChapterInteraction;
+    public string InteractionPrompt=>ChapterPrompt?.Invoke()??(Setting?"Switch Off":"Switch On");
     public float InteractionRange=>2;
     bool Setting=>mainBreaker?BuildingPower.MainSupply:BuildingPower.IsEnabled(circuit);
     public bool CanInteract(InteractionScanner source)=>isActiveAndEnabled;
-    public void Interact(InteractionScanner source){if(mainBreaker)BuildingPower.SetMain(!Setting);else BuildingPower.SetCircuit(circuit,!Setting);}
+    public void Interact(InteractionScanner source)
+    {
+        if(ChapterInteraction?.Invoke()==true)return;
+        if(mainBreaker)BuildingPower.SetMain(!Setting);
+        else BuildingPower.SetCircuit(circuit,!Setting);
+    }
     void OnEnable(){BuildingPower.Changed+=Refresh;Refresh();}
     void OnDisable(){BuildingPower.Changed-=Refresh;}
     void Refresh()

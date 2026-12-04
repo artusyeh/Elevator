@@ -37,7 +37,7 @@ MonoBehaviour:
   staffPortalName: Aoba Property Management
   managementNoticeTitle: Day crew handover
   managementNotice: Noise complaint in 404. Check the cameras and take the former
-    guard's jacket, mug and notebook up to 604.
+    guard's jacket, mug and notebook up to 602.
   beats:
   - id: arrival
     title: Return to Aoba Apartments

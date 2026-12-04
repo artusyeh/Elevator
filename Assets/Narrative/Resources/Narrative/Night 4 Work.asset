@@ -64,9 +64,10 @@ MonoBehaviour:
     onCompletion: []
   - id: n4.patrol
     time: 
-    title: Walk the residential floors
-    location: "2F\u20135F \xB7 Corridor and stairs"
-    description: Check a residential corridor and its stairwell landing.
+    title: Patrol the residential floors
+    location: "2F\u20136F \xB7 Corridors"
+    description: Walk through the corridor on each residential floor and check that
+      the shared areas are clear.
     status: 3
     reportReference: 
     reportSource: Day crew handover
@@ -91,13 +92,14 @@ MonoBehaviour:
     time: 
     title: Restore main power
     location: "B1 \xB7 Electrical room"
-    description: Use the stairs. Reset the main breaker downstairs.
+    description: Borrow the B1 maintenance key from the office key board. Take the stairs
+      to B1 and press E at the main breaker.
     status: 3
     reportReference: 
-    reportSource: Day crew handover
+    reportSource: Supervisor message
     requiredForCloseout: 1
     checksInAnyOrder: 0
-    revealSignal: n4.outage
+    revealSignal: n4.restore.assigned
     prerequisiteTasks: []
     requiredItems: []
     requirements:
@@ -115,8 +117,8 @@ MonoBehaviour:
     time: 
     title: Inspect Room 402's circuit
     location: "4F \xB7 Room 402"
-    description: Take the lift to check the reported fault. Use the maintenance key
-      to enter.
+    description: Collect the Room 402 key from the office key board. Open the gate
+      and door. Press E at the circuit box to inspect it, then press E again to fix the loose connection.
     status: 3
     reportReference: 
     reportSource: Day crew handover
@@ -141,17 +143,26 @@ MonoBehaviour:
     time: 
     title: Check on Mrs. Sato and Yuri
     location: "2F \xB7 Room 201 and 5F \xB7 Room 503"
-    description: Speak to Mrs. Sato, then check on Yuri.
+    description: Press Q at Rooms 201 and 503 and speak to both residents. Either
+      order is fine.
     status: 3
     reportReference: 
     reportSource: Day crew handover
     requiredForCloseout: 1
-    checksInAnyOrder: 0
+    checksInAnyOrder: 1
     revealSignal: 
     prerequisiteTasks:
     - n4.restore
     requiredItems: []
     requirements:
+    - id: n4.sato.done
+      interaction:
+        kind: 0
+        target: n4.sato.done
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
     - id: n4.yuri.done
       interaction:
         kind: 0
@@ -166,8 +177,8 @@ MonoBehaviour:
     time: 
     title: "Emergency cleaning \xB7 503"
     location: "5F \xB7 Room 503"
-    description: Remove the papers and salt as requested. If anything seems off,
-      report your concern from the office.
+    description: Check the papers and salt at 503. If the instruction seems suspicious,
+      use Report suspicious request here and leave the protection in place.
     status: 0
     reportReference: 
     reportSource: 
@@ -183,20 +194,21 @@ MonoBehaviour:
     time: 
     title: Incident report
     location: Security office
-    description: Record the outage, the unusual instructions and Yuri's disappearance.
+    description: After speaking to the supervisor, use File incident report to record
+      the outage, the request and Yuri's disappearance. Return borrowed keys before submitting your shift report.
     status: 0
     reportReference: 
     reportSource: 
     requiredForCloseout: 1
     checksInAnyOrder: 0
-    revealSignal: n4.report.ready
+    revealSignal: n4.denial.done
     prerequisiteTasks: []
     requiredItems: []
     requirements:
     - id: denial
       interaction:
         kind: 0
-        target: n4.denial.done
+        target: n4.incident.filed
         value: 
         checkCurrentStateOnEnter: 0
       requiredSignals: []

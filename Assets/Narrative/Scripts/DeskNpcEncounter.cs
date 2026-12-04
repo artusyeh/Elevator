@@ -9,6 +9,8 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         public OfficeVisit visit;
         public NarrativeActor prefab;
         public DialogueEntry conversation;
+        public string observationSignal;
+        public DialogueEntry conversationAfterObservation;
         public DialogueEntry escortRequest, rideConversation;
         public int destinationFloor;
         public Transform[] roomRoute;
@@ -45,6 +47,11 @@ public sealed class DeskNpcEncounter : MonoBehaviour
     float attentionTime, nextSpawnCheck, phaseTime;
     bool liftJourneyActive,waitingForEntrance,entranceColliderIgnored;
 
+    Scenario FindScenario(string id)=>Array.Find(scenarios,item=>item.night==Story.state.night&&item.visit.id==id);
+    DialogueEntry ActiveConversation=>active.conversationAfterObservation!=null&&
+        !string.IsNullOrEmpty(active.observationSignal)&&Story.Has(active.observationSignal)?
+        active.conversationAfterObservation:active.conversation;
+
     void OnEnable()
     {
         desk.BeginConversation=Talk;
@@ -56,7 +63,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
     public bool Queue(string id)
     {
         if(Story?.Working!=true||DeskState==null||Current!=null||!string.IsNullOrEmpty(QueuedId)||
-            DeskState.handled.Contains(id)||Array.Find(scenarios,item=>item.visit.id==id)==null)return false;
+            DeskState.handled.Contains(id)||FindScenario(id)==null)return false;
         DeskState.queuedEncounter=id;
         Story.SaveCheckpoint();
         return true;
@@ -111,7 +118,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
             Follow(elevatorRoute);
         }
         else if(Current.phase==OfficeNpcPhase.Waiting&&!active.visit.RequiresSignIn&&phaseTime>10&&
-            !Story.Dialogue.Has(active.conversation.id))
+            !Story.Dialogue.Has(ActiveConversation.id))
             desk.FinishAnswer(desk.Waiting);
 
         if(Current.phase==OfficeNpcPhase.AtRoom)VisitRoom();
@@ -154,7 +161,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
     {
         if(!desk.CanAcceptArrival)return;
         var scenario=string.IsNullOrEmpty(QueuedId)?Array.Find(scenarios,item=>item.queueAutomatically&&Eligible(item)):
-            Array.Find(scenarios,item=>item.visit.id==QueuedId);
+            FindScenario(QueuedId);
         if(scenario==null||!Eligible(scenario,string.IsNullOrEmpty(QueuedId))||SpawnVisible())return;
         DeskState.queuedEncounter=null;
         DeskState.encounter=new OfficeNpcProgress{id=scenario.visit.id,phase=OfficeNpcPhase.Entering,
@@ -198,7 +205,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
 
     void RestoreActor()
     {
-        active=Array.Find(scenarios,item=>item.visit.id==Current.id);
+        active=FindScenario(Current.id);
         if(active==null||active.prefab==null){DeskState.encounter=null;return;}
         Actor=Instantiate(active.prefab,Current.position,Quaternion.Euler(0,Current.yaw,0),transform);
         Actor.gameObject.name=active.visit.name;
@@ -377,7 +384,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
     bool Talk(OfficeVisit visit)
     {
         return Current?.phase==OfficeNpcPhase.Waiting&&visit.id==Current.id&&
-            Story.PlayOfficeDialogue(active.conversation,()=>desk.FinishAnswer(visit));
+            Story.PlayOfficeDialogue(ActiveConversation,()=>desk.FinishAnswer(visit));
     }
 
     void ChangePhase(OfficeNpcPhase phase,int waypoint=0)

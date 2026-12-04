@@ -110,7 +110,13 @@ public static partial class ApartmentBuilder
                 new[]{CheckWork("inspect",Condition(StoryEventKind.Signal,"inspect.light.4"),"light.fault.approached")},
                 new[]{Action(NarrativeActionKind.MaintenanceStatus,"N1-LIGHT","Inspected"),
                     Action(NarrativeActionKind.Record,"4F lighting inspection","Tube buzzes and flickers. Left it for maintenance.")},reported:true),
+            Job("n1.patrol","Patrol the residential floors","2F and 4F corridors",
+                "Walk through both main corridor areas on each floor, between the lift and the far end.",
+                "","Night rounds",new[]{2,4}.Select(floor=>
+                    CheckWork("n1.patrol."+floor,Condition(StoryEventKind.Signal,"n1.patrol."+floor))).ToArray(),
+                Array.Empty<NarrativeAction>()),
             new PhoneManagementData.Assignment{id="entrance",time="05:45",title="Shift closeout",location="Security office",description="Put back any keys you borrowed and send in your report before you leave."}};
+        data.assignments.First(task=>task.id=="n1.patrol").checksInAnyOrder=true;
         data.requests=NightOneDaytimeRequests();data.records=new PhoneManagementData.Record[0];
         var night=StoryAsset<NightDefinition>(StoryResources+"Night 1.asset");night.nightNumber=1;night.title="The New Hire";night.protagonist="Aki";night.date=NightDefinition.CampaignStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);night.startSeconds=21*3600+50*60;night.management=data;
         night.environment=AssetDatabase.LoadAssetAtPath<DailyEnvironmentProfile>(StoryResources+"Night 1 Environment.asset");

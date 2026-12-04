@@ -75,7 +75,7 @@ MonoBehaviour:
     time: 
     title: Check in with Mrs. Sato
     location: "2F \xB7 201 / 5F \xB7 503"
-    description: Speak with Mrs. Sato and check the protection she left at both doors.
+    description: Speak with Mrs. Sato. Inspect the salt and paper at 201, and the paper at 503.
     status: 3
     reportReference: 
     reportSource: Mrs. Sato
@@ -101,6 +101,13 @@ MonoBehaviour:
         checkCurrentStateOnEnter: 0
       requiredSignals: []
       actions: []
+    - id: n3.protection.201.salt
+      interaction:
+        kind: 0
+        target: n3.protection.201.salt
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
     - id: n3.protection.503
       interaction:
         kind: 0
@@ -115,8 +122,8 @@ MonoBehaviour:
     time: 
     title: Inspect the CCTV faults
     location: Security office
-    description: Cycle the security monitors while you check the reported signal
-      interruptions.
+    description: Check the monitors at the desk. Switch away if you see someone on the
+      fourth-floor feed. If a monitor shows the office from an unfamiliar angle, use Switch off feed.
     status: 3
     reportReference: 
     reportSource: Day staff
@@ -155,9 +162,9 @@ MonoBehaviour:
   - id: n3.storage
     time: 
     title: Move the former guard's belongings
-    location: "Security office \u2192 6F \xB7 604"
-    description: Sort the jacket, mug and notebook. Take them up to the storage room
-      and leave them on the shelf.
+    location: "Security office \u2192 6F \xB7 602"
+    description: Pack and pick up the box at the office desk. Borrow the Room 602 key.
+      Open the gate and door, then put the box down inside 602.
     status: 3
     reportReference: 
     reportSource: Supervisor
@@ -175,6 +182,14 @@ MonoBehaviour:
         checkCurrentStateOnEnter: 0
       requiredSignals: []
       actions: []
+    - id: n3.storage.carried
+      interaction:
+        kind: 0
+        target: n3.storage.carried
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
     - id: n3.storage.done
       interaction:
         kind: 0
@@ -189,14 +204,14 @@ MonoBehaviour:
     time: 
     title: Review the register and maintenance records
     location: Security office
-    description: Check the physical visitor register late in the shift. Report any
-      entry that has already been marked complete.
+    description: Read the physical visitor register. A Room 502 latch inspection was filed
+      at 02:13 under your name. Return here and select Report discrepancy.
     status: 3
     reportReference: 
     reportSource: Night handover
     requiredForCloseout: 1
     checksInAnyOrder: 0
-    revealSignal: n3.register.open
+    revealSignal:
     prerequisiteTasks: []
     requiredItems: []
     requirements:
@@ -205,6 +220,14 @@ MonoBehaviour:
         kind: 0
         target: n3.register.seen
         value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n3.records.reviewed
+      interaction:
+        kind: 0
+        target: n3.records.reviewed
+        value:
         checkCurrentStateOnEnter: 0
       requiredSignals: []
       actions: []

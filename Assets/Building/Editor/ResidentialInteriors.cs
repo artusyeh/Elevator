@@ -77,11 +77,13 @@ public static partial class ApartmentBuilder
     static void RoomOpening(Transform corridor,Transform door)
     {
         var cut=new Bounds(new Vector3(Mathf.Sign(door.localPosition.x)*2.09f,1.09f,door.localPosition.z),new Vector3(.40f,2.18f,.90f));
-        var group=G("Opening "+door.GetComponentInChildren<TextMesh>(true).text,corridor);
-        foreach(var t in corridor.Cast<Transform>().Where(t=>new[]{"Tiled Wall","Plaster Wall","Skirting"}.Contains(t.name)&&t.gameObject.activeSelf).ToArray())
+        string groupName="Opening "+door.GetComponentInChildren<TextMesh>(true).text;
+        var group=corridor.Find(groupName)??G(groupName,corridor);
+        foreach(var renderer in corridor.GetComponentsInChildren<Renderer>().Where(r=>
+            new[]{"Tiled Wall","Plaster Wall","Skirting"}.Contains(r.name)&&r.enabled).ToArray())
         {
-            var b=LiftLocalBounds(t.GetComponent<Renderer>(),corridor);if(!b.Intersects(cut))continue;
-            StairWall(group,t.name,b,new[]{cut},t.GetComponent<Renderer>().sharedMaterial.name);t.gameObject.SetActive(false);
+            var b=LiftLocalBounds(renderer,corridor);if(!b.Intersects(cut))continue;
+            StairWall(group,renderer.name,b,new[]{cut},renderer.sharedMaterial.name);renderer.gameObject.SetActive(false);
         }
         CommonDynamic(group);
     }

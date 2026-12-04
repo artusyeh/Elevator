@@ -71,6 +71,12 @@ public sealed class PhoneApplications : MonoBehaviour
             case PhoneNavigationButton.Action.PreviousPhoto:cameraApp?.StepGallery(-1);break;
             case PhoneNavigationButton.Action.NextPhoto:cameraApp?.StepGallery(1);break;
             case PhoneNavigationButton.Action.OpenTransientRequest:GetComponent<PhoneNarrativeBridge>().DismissTransientMaintenance();break;
+            case PhoneNavigationButton.Action.RecordDiscrepancy:
+                Open(Page.Tasks);
+                var records=GetComponent<PhoneManagement>();
+                int recordsIndex=System.Array.FindIndex(records.data.assignments,task=>task.id=="n3.records");
+                records.ShowTask(recordsIndex);
+                break;
         }
     }
     void RefreshTasks()

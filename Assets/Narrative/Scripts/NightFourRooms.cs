@@ -6,142 +6,35 @@ using UnityEngine;
 internal sealed partial class NightFourScene
 {
     static readonly Vector3 CandlePoint=new(1.65f,8.74f,1.89f);
-    static readonly Vector3 CircuitPoint=new(4.90f,9.88f,1.39f);
     GameObject infantCandle;
     bool candleActive;
-    Light room402Lamp;
     Light local503Lamp;
-    StairAccessDoor room402Door;
+    RoomAccessLock room402Access;
+    RoomCircuitPanel room402Panel;
     bool NearYurisRoom=>Near(Room503,3.4f)||(Feet.x is >-6.0f and <-2.16f&&Feet.z is >3.55f and <6.55f&&
         Feet.y is >11.2f and <12.52f);
 
     void BindRoom402()
     {
-        var label=SceneComponents<TextMesh>().FirstOrDefault(label=>label.text=="402");
-        if(label==null)return;
-        var door=label.transform.parent;
-        var corridor=door.parent;
-        var leaf=door.Find("Door Leaf");
-        if(leaf==null)return;
-        // Room 402 had a static doorfront. Open only its bay, leaving the existing 404 opening intact.
-        var openingZ=door.position.z;
-        var wallPieces=corridor.GetComponentsInChildren<MeshRenderer>(true).Where(renderer=>
-            renderer.gameObject.activeSelf&&renderer.enabled&&renderer.gameObject.activeInHierarchy&&
-            (renderer.name=="Tiled Wall"||renderer.name=="Plaster Wall"||renderer.name=="Skirting")&&
-            renderer.bounds.center.x is >1.99f and <2.18f&&renderer.bounds.size.x<.3f&&
-            renderer.bounds.min.z<openingZ-.12f&&renderer.bounds.max.z>openingZ+.12f).ToArray();
-        if(wallPieces.Length==0)
-        {
-            wallPieces=corridor.GetComponentsInChildren<MeshRenderer>(true).Where(renderer=>
-                renderer.gameObject.activeInHierarchy&&renderer.enabled&&
-                renderer.bounds.center.x is >2.00f and <2.16f&&renderer.bounds.size.x<.4f&&renderer.bounds.size.z>3&&
-                renderer.bounds.min.z<openingZ&&renderer.bounds.max.z>openingZ).ToArray();
-        }
-        foreach(var wall in wallPieces)
-        {
-            var b=wall.bounds;
-            var material=wall.sharedMaterial;
-            float left=openingZ-.45f,right=openingZ+.45f;
-            WallSlice(b.min.z,left,b.min.y,b.max.y);
-            WallSlice(right,b.max.z,b.min.y,b.max.y);
-            if(b.max.y>10.87f)WallSlice(left,right,Mathf.Max(10.87f,b.min.y),b.max.y);
-            wall.gameObject.SetActive(false);
-            undo.Add(()=>{if(wall!=null)wall.gameObject.SetActive(true);});
-            void WallSlice(float start,float end,float bottom,float top)
-            {
-                if(end-start<.008f||top-bottom<.008f)return;
-                Solid("402 doorway surround",new Vector3(b.center.x,(bottom+top)*.5f,(start+end)*.5f),
-                    new Vector3(b.size.x,top-bottom,end-start),material,true);
-            }
-        }
-        var source=SceneComponents<Transform>().FirstOrDefault(item=>item.name=="Room 503");
-        Material Surface(string name,Color color) =>
-            source!=null&&source.Find(name)?.GetComponent<Renderer>() is Renderer renderer&&renderer!=null
-            ? renderer.sharedMaterial : MaterialOf(color,.2f);
-        var plaster=Surface("Room Wall",new Color(.43f,.41f,.35f));
-        var floor=Surface("Room Floor",new Color(.23f,.22f,.18f));
-        Solid("402 · floor",new Vector3(3.67f,8.63f,1.87f),new Vector3(3.15f,.14f,3.20f),floor,true);
-        Solid("402 · ceiling",new Vector3(3.67f,11.43f,1.87f),new Vector3(3.15f,.10f,3.20f),plaster,true);
-        foreach(float z in new[]{.26f,3.46f})Solid("402 · side wall",new Vector3(3.70f,10.05f,z),new Vector3(3.14f,2.70f,.12f),plaster,true);
-        Solid("402 · exterior wall",new Vector3(5.22f,10.05f,1.87f),new Vector3(.14f,2.70f,3.20f),plaster,true);
-
-        var pivot=Child("402 · door hinge",door.TransformPoint(new Vector3(-.43f,0,.05f))).transform;
-        pivot.rotation=door.rotation;
-        var movingParts=new[]{leaf,door.Find("Door Handle"),door.Find("Letter Slot")}.Where(part=>part!=null).ToArray();
-        foreach(var part in movingParts)part.SetParent(pivot,true);
-        var gate=door.Find("Security Gate");
-        if(gate!=null)gate.gameObject.SetActive(false);
-        undo.Add(()=>
-        {
-            foreach(var part in movingParts)if(part!=null&&door!=null)part.SetParent(door,true);
-            if(gate!=null)gate.gameObject.SetActive(true);
-        });
-        room402Door=Child("402 · maintenance lock",door.position).AddComponent<StairAccessDoor>();
-        room402Door.leaf=pivot;
-        // The hinge transform carries the original door rotation; the swing happens in its local frame.
-        var hingeFrame=Child("402 · hinge frame",pivot.position).transform;
-        hingeFrame.rotation=door.rotation;
-        pivot.SetParent(hingeFrame,true);
-        room402Door.requiredKeyId="Maintenance";
-        room402Door.openingAngle=-94;
-        AddTarget("Unlock Room 402",door.position+Vector3.up*1.04f+Vector3.left*.20f,new Vector3(.18f,.78f,.54f),
-            ()=>Working&&!room402Door.open,()=>
-            {
-                if(!BuildingKeys.Has("Maintenance")){story.Presentation.Notify("The B1 maintenance key is on the office key board.");return;}
-                room402Door.Interact(scan);
-            });
-        AddTarget("Close Room 402",door.position+Vector3.up*.98f+Vector3.right*.51f+Vector3.back*.50f,new Vector3(.19f,.54f,.22f),
-            ()=>Working&&room402Door.open,()=>room402Door.Interact(scan));
-        var originalPanel=supply!=null?supply.parent:null;
-        if(originalPanel==null&&mainPanel!=null)originalPanel=mainPanel;
-        if(originalPanel!=null)
-        {
-            var sourceMaterial=originalPanel.GetComponentsInChildren<Renderer>().Select(renderer=>renderer.sharedMaterial)
-                .FirstOrDefault(material=>material!=null);
-            Surface402Panel(sourceMaterial);
-        }
-        else Surface402Panel(null);
-        room402Lamp=MakeLight("402 · maintenance light",new Vector3(3.86f,11.28f,2.34f),new Color(.68f,.76f,.82f),1.25f,3.8f);
-        AddTarget("Inspect Room 402 circuit",CircuitPoint,new Vector3(.32f,.40f,.47f),
-            ()=>Working&&Has("power.restored")&&!Has("402.inspected"),()=>
+        room402Access=SceneComponents<RoomAccessLock>().FirstOrDefault(door=>door.roomNumber=="402");
+        var room=SceneComponents<Transform>().FirstOrDefault(part=>part.name=="Room 402");
+        if(room402Access==null||room==null)return;
+        var panel=room.GetComponentInChildren<RoomCircuitPanel>(true);
+        if(panel==null)return;
+        room402Panel=panel;
+        panel.Available=()=>Working&&Has("power.restored")&&!Done("402");
+        panel.Inspected=()=>Has("402.inspected");
+        panel.Inspect=()=>
             {
                 Mark("402.inspected");
-                story.Presentation.Notify("The local breaker tripped. Reset the switch below it.");
-            });
-        var localSwitch=Child("402 · breaker switch",CircuitPoint+Vector3.down*.21f).AddComponent<PowerSwitch>();
-        var roomCircuit=ScriptableObject.CreateInstance<PowerCircuit>();
-        roomCircuit.id="Night 4 Room 402";
-        roomCircuit.startsEnabled=Has("402.done");
-        undo.Add(()=>Destroy(roomCircuit));
-        var circuitOwner=Child("402 · lighting circuit",room402Lamp.transform.position);
-        circuitOwner.SetActive(false);
-        var roomLighting=circuitOwner.AddComponent<LightCircuit>();
-        roomLighting.circuit=roomCircuit;
-        roomLighting.lights=new[]{room402Lamp};
-        circuitOwner.SetActive(true);
-        localSwitch.circuit=roomCircuit;
-        localSwitch.lever=Solid("402 · switch lever",localSwitch.transform.position,new Vector3(.035f,.065f,.027f),
-            MaterialOf(new Color(.14f,.14f,.13f),.35f)).transform;
-        localSwitch.lever.SetParent(localSwitch.transform,true);
-        AddTarget("Reset Room 402 breaker",localSwitch.transform.position,new Vector3(.25f,.18f,.33f),
-            ()=>Working&&Has("402.inspected")&&!Done("402"),()=>
+                story.Presentation.Notify("A wire has come loose at the terminal. I can reconnect it.");
+            };
+        panel.ResetBreaker=()=>
             {
-                localSwitch.Interact(scan);
-                if(room402Lamp.enabled)
-                {
-                    story.SetMaintenance("N4-402","Local breaker reset · circuit operational");
-                    Mark("402.done");
-                }
-            });
-    }
-
-    void Surface402Panel(Material existing)
-    {
-        var metal=existing!=null?existing:MaterialOf(new Color(.27f,.29f,.26f),.38f);
-        Solid("402 · metal breaker box",CircuitPoint+Vector3.right*.09f,new Vector3(.14f,.50f,.39f),metal);
-        Solid("402 · breaker backing plate",CircuitPoint+Vector3.left*.001f+Vector3.down*.15f,new Vector3(.018f,.16f,.20f),
-            MaterialOf(new Color(.09f,.095f,.087f),.3f));
-        Solid("402 · conduit",CircuitPoint+new Vector3(.094f,.77f,0),new Vector3(.027f,1.02f,.032f),metal);
+                story.SetMaintenance("N4-402","Loose connection secured · circuit operational");
+                Mark("402.done");
+            };
+        BuildingPower.SetCircuit(panel.circuit,Has("402.done"));
     }
 
     void BindRoom503()
@@ -214,7 +107,7 @@ internal sealed partial class NightFourScene
     bool CanRemove(int index)
     {
         return Working&&Has("call.done")&&!Has("refused")&&!Has("yuri.missing")&&!Has("protection."+index)&&
-            (index==0||Has("protection."+(index-1)));
+            (index<2||Has("protection.0")&&Has("protection.1")&&Ready);
     }
 
     void ApplyProtection()
@@ -235,18 +128,18 @@ internal sealed partial class NightFourScene
             room503Door.entrance.open=true;
             if(room503Door.gate!=null){room503Door.gate.locked=false;room503Door.gate.open=true;}
         }
-        story.Presentation.Objective("Check on Yuri","See what happened in Room 503, or report the request from the office.");
+        story.Presentation.Objective("Check on Yuri",Has("refused")?
+            "Room 503 · See if she's still there.":"Room 503 · Report the request from its task details if it seems suspicious.");
     }
 
     void RemoveProtection(int index)
     {
         if(!CanRemove(index))return;
-        if(index==2&&Ready)
+        if(index==2)
         {
             StartEvent("N4-CLEAN",FinishCleaning());
             return;
         }
-        if(index==2)return;
         Mark("protection."+index);
         ApplyProtection();
         Sound("Paper pulled free",protection[index].transform.position,index==0?Drip:media?.knock,.38f,5);
@@ -273,10 +166,20 @@ internal sealed partial class NightFourScene
         if(Has("cleaned")||Has("refused"))return;
         Mark("refused");
         story.SetTask("n4.clean",PhoneManagementData.TaskStatus.Reported);
-        story.Send("Supervisor","I'm leaving the salt and papers where they are until I can speak to Yuri.",true);
+        story.Send("Supervisor",Has("protection.0")||Has("protection.1")?
+            "I stopped the work in 503. Can you confirm who sent the request?":
+            "I'm leaving the salt and papers where they are until I can speak to Yuri.",true);
+        story.Presentation.Notify("Suspicious request reported. Check on Yuri in Room 503.");
         Say("refuse");
         Sound("Pressure behind Yuri's door",Room503+Vector3.left,Resources.Load<AudioClip>("Audio/Entity/Window Pressure"),.55f,11);
         aftermathAt=Time.time+3;
+    }
+
+    internal bool ReportSuspiciousRequest()
+    {
+        if(!Working||!Has("call.done")||Has("cleaned")||Has("refused")||Has("yuri.missing"))return false;
+        RefuseCleaning();
+        return true;
     }
 
     IEnumerator Disappear()
@@ -293,10 +196,11 @@ internal sealed partial class NightFourScene
         yield return Conversation("voice");
         if(local503Lamp!=null)StartCoroutine(Flicker(local503Lamp,.85f,.29f));
         var figure=SpawnPartialFigure(inside+new Vector3(-.36f,0,-.67f),Vector3.left,HasshakuPlacement.IndoorHeight,null,true,bend:true);
+        if(figure!=null)score.Reveal(.54f);
         yield return new WaitForSeconds(.50f);
         Stage="Impact and blackout";
         score.SetProximity(1);
-        Sound("Room 503 collapse",inside,Resources.Load<AudioClip>("Audio/Entity/Room 503 Collapse"),.94f,12);
+        Sound("Room 503 collapse",inside,Resources.Load<AudioClip>("Audio/Entity/Room 503 Collapse"),1f,17);
         yield return story.Presentation.Fade(1,.18f);
         if(figure!=null)Destroy(figure);
         if(yuri!=null)yuri.gameObject.SetActive(false);

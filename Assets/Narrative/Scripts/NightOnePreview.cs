@@ -42,7 +42,7 @@ public sealed partial class StoryDirector
         Vector3 hall=new(0,8.745f,6.13f);
         var board=FindFirstObjectByType<ShiftWhiteboard>();
         var lockable=Binding("office.door")?.door;
-        if(id is not ("N1-ARRIVAL" or "N1-CAT" or "N1-SHUTTER" or "N1-VOICE" or "N1-LIFT"))
+        if(!DevelopmentContinuesStory&&id is not ("N1-ARRIVAL" or "N1-CAT" or "N1-SHUTTER" or "N1-VOICE" or "N1-LIFT"))
             state.signals.Add(OfficeLiftEncounter.StartedSignal);
 
         void Aim(Vector3 point,Vector3 target)=>NightTwoScene.PreviewAim(point,target);
@@ -59,7 +59,7 @@ public sealed partial class StoryDirector
                 .FirstOrDefault(item=>item.signal==signal);
             Aim(feet,target!=null?target.transform.position:feet+Vector3.forward+Vector3.up);
         }
-        if(Working)
+        if(Working&&!DevelopmentContinuesStory)
         {
             if(id!="N1-NAKAMURA")state.officeDesk.handled.Add("nakamura");
             if(id!="N1-ITO")state.officeDesk.handled.Add("ito");

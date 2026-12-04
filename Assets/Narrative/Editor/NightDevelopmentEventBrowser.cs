@@ -83,7 +83,7 @@ public sealed partial class NightDevelopmentWindow
         new("N3-12","Woman in white on CCTV","Interact with a physical CRT monitor. E switches channels; Z zooms the affected view.","Switch away promptly. Avoid zooming or returning",30),
         new("N3-13","Impossible office camera","Interact with a physical CRT monitor.","E switches off the affected feed",30),
         new("N3-14","Aki's visitor register and false maintenance record","Inspect the physical register, then report the discrepancy.","Leave Aki's departure field blank",18),
-        new("N3-15","Former guard's belongings","Pack the existing props and put them on the shelf in 604.","",0,"work","Pack at the security desk","Enter Room 604 with the packed items"),
+        new("N3-15","Former guard's belongings","Pack and pick up the box at the desk. Borrow the 602 key and place the box inside the storage room.","",0,"work","Pack at the security desk","Enter Room 602 carrying the packed box"),
         new("N3-16","Mrs. Sato's warning","Speak to Mrs. Sato at Room 201.","",0,"work","Aki missed the alley figure","Aki saw the alley figure"),
         new("N3-17","Hasshaku-sama passes the office window","Remain in the office and let the lift arrive.","",0,"closeout","Before elevator movement","Before 1F arrival"),
         new("N3-18","Camera-only woman","Compare the live Camera App view with the corridor. Lower and raise the phone to see the position change."),
@@ -114,7 +114,7 @@ public sealed partial class NightDevelopmentWindow
             "Before the first vocalization","Before the look-down period","The figure passes nearby","Rule violation opportunity"),
         new("N4-12","Stairwell fire door","Watch or listen to the existing fire door, then reopen it."),
         new("N4-13","Security office leak","Inspect the pooled water at the office entrance."),
-        new("N4-14","Yuri's final normal conversation","Speak to Yuri at Room 503. Both conversation prompts are available."),
+        new("N4-14","Yuri's final normal conversation","Press Q at Room 503 to speak to Yuri."),
         new("N4-15","Altered whiteboard","Read the physical whiteboard and compare it to the phone Regulations."),
         new("N4-16","2:13 AM maintenance call","Answer the office telephone or let it ring out."),
         new("N4-17","Infant crying and candle","Leave the corridor or interact to place a candle.","Leave the area",18),
@@ -126,11 +126,12 @@ public sealed partial class NightDevelopmentWindow
         new("N4-P03","Flashlight interference","Watch the beam flicker and recover."),
         new("N4-C01","Staircase Camera anomaly","View the landing through the phone camera and take a photograph."),
         new("N4-MAIN","Restore main power","Use the existing B1 Main Breaker."),
-        new("N4-402","Room 402 circuit maintenance","Use the maintenance key, inspect the panel, then restore the local breaker."),
-        new("N4-SATO","Mrs. Sato's warning","Talk to Mrs. Sato at Room 201."),
+        new("N4-SUPPLY","Inspect the supply cabinet","Press E on the utility-room supply cabinet."),
+        new("N4-402","Room 402 circuit maintenance","Collect the Room 402 key. Press E at the wired circuit box to inspect it, then E again to fix it."),
+        new("N4-SATO","Mrs. Sato's warning","Press Q at Room 201 to speak to Mrs. Sato."),
         new("N4-CLEAN","Remove the protective materials","Physically remove the entrance charm, the window papers and the line of salt.","Leave them in place",18),
-        new("N4-REFUSE","Refuse the cleaning request","Leave the materials in place and report the request."),
-        new("N4-DENIAL","Supervisor denial","Listen to the supervisor and prepare the incident report."),
+        new("N4-REFUSE","Refuse the cleaning request","Open Emergency cleaning in the phone Tasks list and select Report suspicious request."),
+        new("N4-DENIAL","Supervisor denial and incident report","Listen to the supervisor, then open Incident report in the phone Tasks list."),
         new("N4-END","Complete Night 4 ending","Finish the follow-up, submit the report and walk home in the rain.")
     };
 
@@ -149,7 +150,7 @@ public sealed partial class NightDevelopmentWindow
         EditorGUILayout.LabelField("Violation penalty",entry.penalty+" Corruption");
         using(new EditorGUI.DisabledScope(GameTransitions.Busy))
         {
-            if(GUILayout.Button("Play Selected Encounter"))LoadEvent(entry);
+            if(GUILayout.Button("Play from Selected Encounter"))LoadEvent(entry);
             using(new EditorGUILayout.HorizontalScope())
             {
                 if(GUILayout.Button("Restart Encounter"))LoadEvent(entry);
@@ -158,7 +159,6 @@ public sealed partial class NightDevelopmentWindow
             using(new EditorGUILayout.HorizontalScope())
             {
                 if(GUILayout.Button("Stop Encounter"))LoadChapterPosition("work");
-                if(GUILayout.Button("Return to Night Start"))LoadChapterPosition("arrival");
                 if(GUILayout.Button("Return to Open Work Phase"))LoadChapterPosition("work");
             }
         }
@@ -183,9 +183,9 @@ public sealed partial class NightDevelopmentWindow
     void LoadEvent(EventEntry entry)
     {
         var director=StoryDirector.EnsureRuntime();
-        if(director!=null&&director.StartDevelopmentPreview(night,entry.id,eventStage,startingCorruption,entry.beat))
+        if(director!=null&&director.StartDevelopmentPreview(night,entry.id,eventStage,startingCorruption,entry.beat,continueStory:true))
         {
-            browserStatus="Preview loaded with temporary chapter state. Click the Game view for first-person control.";
+            browserStatus="Earlier work is prepared. Play the encounter, then continue the story normally. Your permanent save is unchanged.";
             EditorApplication.ExecuteMenuItem("Window/General/Game");
         }
         else browserStatus="The scene is still loading or the selected night content is unavailable.";
@@ -194,7 +194,7 @@ public sealed partial class NightDevelopmentWindow
     void LoadChapterPosition(string at)
     {
         var director=StoryDirector.EnsureRuntime();
-        if(director!=null&&director.StartDevelopmentPreview(night,null,0,startingCorruption,at))
+        if(director!=null&&director.StartDevelopmentPreview(night,null,0,startingCorruption,at,continueStory:true))
             browserStatus=at=="arrival"?"Temporary chapter start loaded.":"Encounter cleared. Open work phase loaded.";
     }
 }

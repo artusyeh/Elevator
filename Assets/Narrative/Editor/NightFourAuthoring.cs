@@ -57,8 +57,7 @@ public static partial class ApartmentBuilder
                 Action(NarrativeActionKind.SetFlag,"n4.protection.sent",value:true),
                 Action(NarrativeActionKind.Dialogue,"n4.handover")),
             Step("report","Write up what happened","Use the report on the desk or Records in Apartment Management.",
-                StoryEventKind.Signal,"report.submitted",Action(NarrativeActionKind.SetFlag,"n4.report.ready",value:true),
-                Action(NarrativeActionKind.TaskStatus,"n4.report","InProgress")),
+                StoryEventKind.Signal,"report.submitted",Action(NarrativeActionKind.SetFlag,"n4.report.ready",value:true)),
             Step("leave","","",StoryEventKind.AreaEntered,"Alley",Action(NarrativeActionKind.SetFlag,"leave.allowed",value:true),
                 Action(NarrativeActionKind.TaskStatus,"n4.report","Completed"),Msg("That's enough for tonight."),Msg("Go home."),
                 Action(NarrativeActionKind.Dialogue,"n4.end")),
@@ -112,20 +111,24 @@ public static partial class ApartmentBuilder
             task.prerequisiteTasks=prerequisites.Select(value=>"n4."+value).ToArray();
             return task;
         }
-        var restore=Task("restore","Restore main power","B1 · Electrical room","Use the stairs. Reset the main breaker downstairs.","n4.power.restored");
-        restore.revealSignal="n4.outage";
-        var room=Task("402","Inspect Room 402's circuit","4F · Room 402","Take the lift to check the reported fault. Use the maintenance key to enter.","n4.402.done","restore");
-        var welfare=Task("welfare","Check on Mrs. Sato and Yuri","2F · Room 201 and 5F · Room 503","Speak to Mrs. Sato, then check on Yuri.","n4.yuri.done","restore");
+        var restore=Task("restore","Restore main power","B1 · Electrical room","Borrow the B1 maintenance key from the office key board. Take the stairs to B1 and press E at the main breaker.","n4.power.restored");
+        restore.revealSignal="n4.restore.assigned";
+        restore.reportSource="Supervisor message";
+        var room=Task("402","Inspect Room 402's circuit","4F · Room 402","Collect the Room 402 key from the office key board. Open the gate and door. Press E at the circuit box to inspect it, then press E again to fix the loose connection.","n4.402.done","restore");
+        var welfare=Task("welfare","Check on Mrs. Sato and Yuri","2F · Room 201 and 5F · Room 503",
+            "Press Q at Rooms 201 and 503 and speak to both residents. Either order is fine.","n4.yuri.done","restore");
+        welfare.checksInAnyOrder=true;
+        welfare.requirements=new[]{CheckWork("n4.sato.done",Condition(StoryEventKind.Signal,"n4.sato.done")),welfare.requirements[0]};
         work.assignments = new[]{
             Task("leak","Inspect the leak","1F · Security office entrance","Check the pooled water and the ceiling above it.","n4.leak.done"),
             Task("supply","Check the electrical equipment","1F · Utility room","Inspect the incoming supply cabinet before visiting the residential floors.","n4.supply.done"),
-            Task("patrol","Walk the residential floors","2F–5F · Corridor and stairs","Check a residential corridor and its stairwell landing.","n4.patrol.done","restore"),
+            Task("patrol","Patrol the residential floors","2F–6F · Corridors","Walk through the corridor on each residential floor and check that the shared areas are clear.","n4.patrol.done","restore"),
             restore,room,welfare,
             new PhoneManagementData.Assignment{id="n4.clean",title="Emergency cleaning · 503",location="5F · Room 503",
-                description="Remove the papers and salt as requested. If anything seems off, report your concern from the office.",revealSignal="n4.call.done"},
+                description="Check the papers and salt at 503. If the instruction seems suspicious, use Report suspicious request here and leave the protection in place.",revealSignal="n4.call.done"},
             new PhoneManagementData.Assignment{id="n4.report",title="Incident report",location="Security office",
-                description="Record the outage, the unusual instructions and Yuri's disappearance.",revealSignal="n4.report.ready",
-                requiredForCloseout=true,requirements=new[]{CheckWork("denial",Condition(StoryEventKind.Signal,"n4.denial.done"))}}
+                description="After speaking to the supervisor, use File incident report to record the outage, the request and Yuri's disappearance. Return borrowed keys before submitting your shift report.",revealSignal="n4.denial.done",
+                requiredForCloseout=true,requirements=new[]{CheckWork("denial",Condition(StoryEventKind.Signal,"n4.incident.filed"))}}
         };
         work.requests = new[]{
             DayReport("N4-LEAK","19:28","Water near the office","1F · Office entrance","Day staff noticed water collecting below the ceiling."),
@@ -179,8 +182,8 @@ public static partial class ApartmentBuilder
             D("restored",A("Okay. That's something."),A("Let's see if it actually stays on.")),
             D("po",A("Fuck...")),D("leak",A("Great. Now the ceiling's leaking.")),
             D("sato",S("You're still working tonight?"),A("Yeah. The power's been a mess."),A("Are you alright?"),
-                S("I'm fine, dear."),S("Have you seen Yuri?"),A("Not yet tonight."),S("Could you check on her?"),
-                S("She hasn't been sleeping."),A("I'll stop by."),S("And don't let anyone remove the papers from her door."),
+                S("I'm fine, dear."),S("I'm more worried about Yuri."),A("What's going on?"),S("Could you keep an eye on her?"),
+                S("She hasn't been sleeping."),A("Of course."),S("And don't let anyone remove the papers from her door."),
                 A("Even if she asks me to?"),S("Especially if she asks you to."),A("...Right.")),
             C("yuri",new[]{Y("Hey."),A("You look exhausted."),Y("Thanks."),Y("That's exactly what I needed to hear."),
                 A("Sorry."),Y("It's fine."),Y("I haven't really been sleeping."),A("Still hearing things next door?"),

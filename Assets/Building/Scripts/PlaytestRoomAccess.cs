@@ -12,7 +12,7 @@ public sealed class PlaytestRoomAccess : MonoBehaviour
     static void Attach(){foreach(var player in Object.FindObjectsByType<AlleyStudy.AlleyWalker>(FindObjectsSortMode.None))if(player.GetComponent<PlaytestRoomAccess>()==null)player.gameObject.AddComponent<PlaytestRoomAccess>();}
     void Update()
     {
-#if !UNITY_EDITOR && !DEVELOPMENT_BUILD
+#if !UNITY_EDITOR && !DEVELOPMENT_BUILD && !ELEVATOR_PLAYTEST_SHORTCUTS
         return;
 #else
         var keys=Keyboard.current;if(!enableShortcut||keys==null)return;

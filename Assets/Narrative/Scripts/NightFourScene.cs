@@ -28,8 +28,14 @@ internal sealed partial class NightFourScene : MonoBehaviour
     Transform sato, yuri, supply, mainPanel;
     HorrorScore score;
     bool alley;
+    bool room402CircuitInitialized;
     Coroutine sequence;
     float quietUntil, aftermathAt;
+    bool lightingDimmed;
+    bool lastCorridorSupply;
+    (Light light,float intensity)[] corridorLights;
+    bool entranceFlicker;
+    Light[] emergencyLights;
     readonly List<Action> undo = new();
     readonly List<Material> materials = new();
     GameObject[] protection;
@@ -39,7 +45,7 @@ internal sealed partial class NightFourScene : MonoBehaviour
     Transform Eyes=>scan.eyes.transform;
     bool Working=>story.Working;
     bool InOffice=>story.IsInArea("office.zone");
-    bool Idle=>!scan.menuOpen&&!scan.cutscenePlaying&&!scan.documentOpen&&!scan.phoneOpen&&
+    bool Idle=>scan!=null&&!scan.menuOpen&&!scan.cutscenePlaying&&!scan.documentOpen&&!scan.phoneOpen&&
         !story.Presentation.Busy&&story.Dialogue.CurrentId==null;
     bool Ready=>Idle&&sequence==null&&!story.RuleEncounterActive&&Time.time>=quietUntil;
     bool Has(string id)=>story.Has("n4."+id);
@@ -72,8 +78,25 @@ internal sealed partial class NightFourScene : MonoBehaviour
         if(phone==null)phone=scan.GetComponentInChildren<PhoneControls>(true);
         TickWeather();
         if(alley){TickStormAlley();return;}
+        UpdateOutageLighting();
+        if(!entranceFlicker&&!Has("outage")&&Idle&&Feet.y<.4f&&Feet.z<4.8f)
+        {
+            entranceFlicker=true;
+            var light=SceneComponents<Light>().Where(item=>item.enabled&&item.type!=LightType.Directional&&
+                item.transform.position.y is >1.8f and <3.1f&&Mathf.Abs(item.transform.position.x)<1.35f)
+                .OrderBy(item=>(item.transform.position-Feet).sqrMagnitude).FirstOrDefault();
+            if(light!=null)StartCoroutine(Flicker(light,.56f,.10f));
+        }
         if(!Working)return;
-        if(Has("outage")&&!Has("power.restored")&&BuildingPower.MainSupply&&sequence==null)
+        if(room402Panel!=null&&Has("power.restored")&&!room402CircuitInitialized)
+        {
+            BuildingPower.SetCircuit(room402Panel.circuit,Has("402.done"));
+            room402CircuitInitialized=true;
+        }
+        if(Has("outage")&&!Has("power.restored")&&sequence==null&&!Has("restore.assigned"))
+            AssignPowerRestoration();
+        if(Has("outage")&&BuildingPower.MainSupply&&!Has("power.restored"))Mark("power.restored");
+        if(Has("power.restored")&&sequence==null&&!Has("power.return.presentation"))
             StartEvent("N4-MAIN",RestorePower());
         if(Has("power.restored"))UpdateResidentialProgress();
         if(Has("yuri.missing")&&!Has("denial.done")&&InOffice&&Ready&&Time.time>=aftermathAt)
@@ -90,7 +113,8 @@ internal sealed partial class NightFourScene : MonoBehaviour
         telephone=SceneComponents<NarrativeTelephone>().FirstOrDefault();
         breaker=SceneComponents<PowerSwitch>().FirstOrDefault(item=>item.mainBreaker);
         mainPanel=breaker!=null?breaker.transform.parent:null;
-        supply=SceneComponents<PowerSwitch>().FirstOrDefault(item=>item.name=="Maintenance Breaker"&&item.transform.position.y>0)?.transform;
+        var supplySwitch=SceneComponents<PowerSwitch>().FirstOrDefault(item=>item.name=="Maintenance Breaker"&&item.transform.position.y>0);
+        supply=supplySwitch?.transform;
         var doors=SceneComponents<RoomAccessLock>();
         room201Door=doors.FirstOrDefault(item=>item.roomNumber=="201");
         room503Door=doors.FirstOrDefault(item=>item.roomNumber=="503");
@@ -110,12 +134,42 @@ internal sealed partial class NightFourScene : MonoBehaviour
                 Mark("leak.corridor");
                 story.SetMaintenance("N4-LEAK","Office entrance and stairwell leak checked");
             });
-        if(supply!=null)AddTarget("Inspect electrical supply",supply.position+new Vector3(.16f,.42f,-.08f),new Vector3(.27f,.29f,.20f),
-            ()=>Working&&!Done("supply"),CheckSupply);
-        AddTarget("Knock on Room 201",Room201+Vector3.up*1.12f,new Vector3(.20f,.75f,.56f),
-            ()=>Working&&Has("power.restored")&&!Has("sato.done")&&Ready,TalkSato);
-        AddTarget("Knock on Room 503",Room503+Vector3.up*1.12f,new Vector3(.22f,.75f,.57f),
-            ()=>Working&&Has("sato.done")&&!Has("yuri.done")&&Ready,TalkYuri);
+        if(supplySwitch!=null)
+        {
+            supplySwitch.ChapterPrompt=()=>Working&&!Done("supply")?"Inspect electrical supply":null;
+            supplySwitch.ChapterInteraction=()=>
+            {
+                if(!Working||Done("supply"))return false;
+                CheckSupply();
+                return true;
+            };
+            undo.Add(()=>{if(supplySwitch!=null){supplySwitch.ChapterPrompt=null;supplySwitch.ChapterInteraction=null;}});
+        }
+        if(breaker!=null)
+        {
+            breaker.ChapterPrompt=()=>Working&&Has("outage")&&!BuildingPower.MainSupply?"Reset main breaker":null;
+            breaker.ChapterInteraction=()=>
+            {
+                if(!Working||!Has("outage")||BuildingPower.MainSupply)return false;
+                BuildingPower.SetMain(true);
+                Mark("power.restored");
+                return true;
+            };
+            undo.Add(()=>{if(breaker!=null){breaker.ChapterPrompt=null;breaker.ChapterInteraction=null;}});
+        }
+        var satoKnock=AddTarget("Knock on Room 201",Room201+Vector3.up*1.12f,new Vector3(.20f,.75f,.56f),
+            ()=>Working&&Has("power.restored")&&!Has("sato.done")&&Ready&&sato!=null,TalkSato);
+        var yuriKnock=AddTarget("Knock on Room 503",Room503+Vector3.up*1.12f,new Vector3(.22f,.75f,.57f),
+            ()=>Working&&Has("power.restored")&&!Has("yuri.missing")&&!Has("call.done")&&
+                (!Has("yuri.done")||!Has("yuri.stay.finished"))&&Ready&&yuri!=null,TalkYuri);
+        room201Door?.BindKnock(satoKnock);
+        room503Door?.BindKnock(yuriKnock);
+        room201Door?.SetKnockFeedback(()=>!Has("power.restored")?"I should get the main power back first.":
+            Has("sato.done")?"I've already checked on Mrs. Sato.":null);
+        room503Door?.SetKnockFeedback(()=>Has("yuri.missing")?"No answer.":
+            !Has("power.restored")?"I should get the main power back first.":
+            Has("call.done")?"Check the request about 503 in the phone's task list.":
+            Has("yuri.stay.finished")?"I've already checked on Yuri.":null);
         if(telephone!=null)telephone.ChapterAnswer=AnswerMaintenanceCall;
         ApplyProtection();
         story.Rebind();
@@ -123,9 +177,6 @@ internal sealed partial class NightFourScene : MonoBehaviour
 
     void UpdateResidentialProgress()
     {
-        if(!Has("patrol.hall")&&Near(PatrolCorridor,2.15f))Mark("patrol.hall");
-        if(!Has("patrol.stairs")&&Feet.x< -2.25f&&Feet.z>8.5f&&Feet.y>2.6f)Mark("patrol.stairs");
-        if(!Done("patrol")&&Has("patrol.hall")&&Has("patrol.stairs"))Mark("patrol.done");
         if(ApartmentWorkReady&&!Has("board.altered")&&!InOffice&&Ready)
         {
             Mark("board.altered");
@@ -141,10 +192,8 @@ internal sealed partial class NightFourScene : MonoBehaviour
             else if(!Has("call.ringing")||telephone!=null&&!telephone.Ringing&&!Has("call.started"))
                 StartEvent("N4-16",RingMaintenanceCall());
         }
-        if(Has("call.done")&&!Has("cleaned")&&!Has("refused")&&Ready&&Feet.y>11.2f&&Near(Room503,2.3f))
+        if(Has("call.done")&&!Has("yuri.missing")&&Ready&&Feet.y>11.2f&&Near(Room503,2.3f))
             OfferProtectionDecision();
-        if(Has("503.choice.seen")&&!Has("cleaned")&&!Has("refused")&&Ready&&InOffice)
-            RefuseCleaning();
         if((Has("cleaned")||Has("refused"))&&!Has("yuri.missing")&&Ready&&NearYurisRoom&&Time.time>=aftermathAt)
             StartEvent("N4-18",Disappear());
     }
@@ -153,7 +202,7 @@ internal sealed partial class NightFourScene : MonoBehaviour
     {
         Mark("supply.done");
         story.SetMaintenance("N4-SUPPLY","Incoming supply unstable");
-        story.SetManagementNotice("Residential rounds","Borrow the stairwell and maintenance keys. Check the reported circuit in 402.");
+        story.SetManagementNotice("Residential rounds","The stairwell, B1 maintenance and Room 402 keys are on the office key board.");
         if(Ready)StartEvent("N4-06",Instability());
     }
 
@@ -165,7 +214,7 @@ internal sealed partial class NightFourScene : MonoBehaviour
     IEnumerator SatoDoorConversation()
     {
         Face(sato,Feet);
-        yield return ResidentDoorway.Talk(story,"n4.sato",sato,()=>Mark("sato.talking"),()=>Mark("sato.done"));
+        yield return ResidentDoorway.Talk(story,"n4.sato",sato,()=>Mark("sato.talking"),()=>FinishWelfareCheck("sato.done"));
     }
 
     void TalkYuri()
@@ -177,18 +226,23 @@ internal sealed partial class NightFourScene : MonoBehaviour
     {
         Stage="Talking to Yuri";
         Face(yuri,Feet);
-        bool heardYuri=false;
-        yield return ResidentDoorway.Talk(story,"n4.yuri",yuri,finished:()=>heardYuri=true);
-        if(!heardYuri)yield break;
-        yield return ResidentDoorway.Talk(story,"n4.stay",yuri,finished:()=>
+        if(!Has("yuri.done"))
         {
-            Mark("yuri.done");
-            if(!Has("protection.sent"))
-            {
-                story.Send("Supervisor",OriginalProtection,messageId:ProtectionMessage);
-                Mark("protection.sent");
-            }
-        });
+            yield return ResidentDoorway.Talk(story,"n4.yuri",yuri,finished:()=>FinishWelfareCheck("yuri.done"));
+            if(!Has("yuri.done"))yield break;
+        }
+        if(!Has("yuri.stay.finished"))
+            yield return ResidentDoorway.Talk(story,"n4.stay",yuri,finished:()=>Mark("yuri.stay.finished"));
+    }
+
+    void FinishWelfareCheck(string id)
+    {
+        Mark(id);
+        if(Done("welfare")&&!Has("protection.sent"))
+        {
+            story.Send("Supervisor",OriginalProtection,messageId:ProtectionMessage);
+            Mark("protection.sent");
+        }
     }
 
     IEnumerator RingMaintenanceCall()
@@ -207,9 +261,8 @@ internal sealed partial class NightFourScene : MonoBehaviour
     void AnswerMaintenanceCall()
     {
         if(Has("call.started")||Has("call.done"))return;
-        Mark("call.started");
         Stage="Instructions for 503";
-        Talk("call",null,()=>ReceiveCleaningRequest(answered:true));
+        if(story.PlayConversation("n4.call",null,()=>ReceiveCleaningRequest(answered:true)))Mark("call.started");
     }
 
     void ReceiveCleaningRequest(bool answered)
@@ -223,7 +276,7 @@ internal sealed partial class NightFourScene : MonoBehaviour
         story.EditMessage(ProtectionMessage,AlteredProtection);
         Mark("phone.changed");
         Mark("call.done");
-        story.SetManagementNotice("Unconfirmed request · 503","Check on Yuri. You can report the request from the office without carrying it out.");
+        story.SetManagementNotice("Unconfirmed request · 503","Check on Yuri or report the suspicious request from the task on your phone.");
         story.Presentation.Objective("Check on Yuri","Room 503 · 5F");
         StartCoroutine(VanishingYuriText());
     }
@@ -258,6 +311,17 @@ internal sealed partial class NightFourScene : MonoBehaviour
         Mark("denial.done");
     }
 
+    internal bool FileDisappearanceIncident()
+    {
+        if(!Working||!Has("denial.done")||Has("incident.filed"))return false;
+        story.AddRecord("Incident report",Has("refused")?
+            "Main power failed. I reported the request about 503 and left the protections alone. Yuri is missing.":
+            "Main power failed. I acted on the request about 503. Yuri is missing.");
+        Mark("incident.filed");
+        story.Presentation.Notify("Incident recorded.");
+        return true;
+    }
+
     void ShowResident(Transform resident)
     {
         if(resident==null)return;
@@ -289,7 +353,7 @@ internal sealed partial class NightFourScene : MonoBehaviour
         marker.AddComponent<NarrativeBinding>().id="n4.retry."+id;
     }
 
-    void AddTarget(string prompt,Vector3 at,Vector3 size,Func<bool> available,Action action)
+    NightTwoInteraction AddTarget(string prompt,Vector3 at,Vector3 size,Func<bool> available,Action action)
     {
         var target=Child(prompt,at);
         var box=target.AddComponent<BoxCollider>();
@@ -299,6 +363,7 @@ internal sealed partial class NightFourScene : MonoBehaviour
         interaction.Prompt=prompt;
         interaction.Available=available;
         interaction.Action=action;
+        return interaction;
     }
 
     bool StartEvent(string id,IEnumerator routine)
@@ -380,7 +445,7 @@ internal sealed partial class NightFourScene : MonoBehaviour
         StopAllCoroutines();
         if(telephone!=null){telephone.ChapterAnswer=null;telephone.StopRinging();}
         if(lift!=null&&lift.EmergencyHold)lift.ResumeAtNearestLanding();
-        foreach(var restore in undo)restore();
+        for(int i=undo.Count-1;i>=0;i--)undo[i]();
         undo.Clear();
     }
     void OnDestroy()

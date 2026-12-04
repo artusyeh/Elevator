@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using UnityEngine;
 using Status = PhoneManagementData.TaskStatus;
 
@@ -36,6 +37,8 @@ internal sealed class NarrativeWork
     readonly StoryDirector director;
     string delayedEncounter;
     float elapsed;
+    Vector3 previousPatrolPosition;
+    bool hasPatrolPosition;
 
     public NarrativeWork(StoryDirector director) => this.director=director;
 
@@ -52,7 +55,8 @@ internal sealed class NarrativeWork
     public bool TaskAvailable(string id)
     {
         var task=Assignments.FirstOrDefault(item=>item.id==id);
-        return task!=null&&!Finished(State,id)&&Eligible(task);
+        return task!=null&&!Finished(State,id)&&Eligible(task)&&
+            (string.IsNullOrEmpty(task.revealSignal)||director.Has(task.revealSignal));
     }
 
     bool Eligible(PhoneManagementData.Assignment task) =>
@@ -74,21 +78,32 @@ internal sealed class NarrativeWork
         foreach(var task in Assignments)
         {
             if(task.requirements.Length==0||Finished(State,task.id)||!Eligible(task))continue;
-            var next=task.requirements.FirstOrDefault(check=>!State.workChecks.Contains(CheckId(task.id,check.id))&&
-                (!task.checksInAnyOrder||check.interaction.Matches(kind,target,value)&&check.requiredSignals.All(director.Has)));
-            if(next==null||!next.interaction.Matches(kind,target,value)||!next.requiredSignals.All(director.Has))continue;
-
-            State.workChecks.Add(CheckId(task.id,next.id));
-            bool complete=task.requirements.All(check=>State.workChecks.Contains(CheckId(task.id,check.id)));
-            StoryDirector.SetValue(State.tasks,task.id,(complete?task.completionStatus:Status.InProgress).ToString());
-            director.Run(next.actions);
-            if(complete)director.Run(task.onCompletion);
-            changed=true;
+            foreach(var next in task.requirements)
+            {
+                if(State.workChecks.Contains(CheckId(task.id,next.id)))continue;
+                bool observed=next.interaction.Matches(kind,target,value)||
+                    task.checksInAnyOrder&&next.interaction.kind==StoryEventKind.Signal&&
+                    director.Has(next.interaction.target);
+                if(!observed||!next.requiredSignals.All(director.Has))
+                {
+                    if(task.checksInAnyOrder)continue;
+                    break;
+                }
+                State.workChecks.Add(CheckId(task.id,next.id));
+                bool complete=task.requirements.All(check=>State.workChecks.Contains(CheckId(task.id,check.id)));
+                StoryDirector.SetValue(State.tasks,task.id,(complete?task.completionStatus:Status.InProgress).ToString());
+                director.Run(next.actions);
+                if(complete)director.Run(task.onCompletion);
+                changed=true;
+                if(!task.checksInAnyOrder)break;
+            }
         }
 
         foreach(var encounter in Encounters)
         {
-            if(!encounter.trigger.Matches(kind,target,value)||State.pendingWorkEncounters.Contains(encounter.id)||
+            bool triggered=encounter.trigger.Matches(kind,target,value)||
+                encounter.trigger.kind==StoryEventKind.Signal&&director.Has(encounter.trigger.target);
+            if(!triggered||State.pendingWorkEncounters.Contains(encounter.id)||
                 State.completedWorkEncounters.Contains(encounter.id)||!encounter.prerequisiteTasks.All(id=>Finished(State,id))||
                 !encounter.requiredSignals.All(director.Has))continue;
             State.pendingWorkEncounters.Add(encounter.id);
@@ -96,6 +111,42 @@ internal sealed class NarrativeWork
         }
         return changed;
     }
+
+    public void TrackPatrol(InteractionScanner scanner)
+    {
+        if(scanner==null||scanner.gameObject.scene.name!="Apartment")return;
+        Vector3 position=scanner.transform.position;
+        Vector3 previous=hasPatrolPosition?previousPatrolPosition:position;
+        previousPatrolPosition=position;
+        hasPatrolPosition=true;
+        string prefix="n"+State.night+".patrol.";
+        if(!director.Working||scanner.phoneOpen||scanner.menuOpen||scanner.cutscenePlaying||
+            State.night==4&&!director.Has("n4.power.restored"))return;
+        var delta=Vector3.ProjectOnPlane(position-previous,Vector3.up);
+        if(delta.sqrMagnitude<.000001f||delta.sqrMagnitude>.36f||Mathf.Abs(position.y-previous.y)>.16f)return;
+        int floor=1+Mathf.RoundToInt(position.y/2.9f);
+        if(floor<2||floor>6||Mathf.Abs(position.y-(floor-1)*2.9f)>.4f||Mathf.Abs(position.x)>1.35f||
+            director.Has(prefix+floor))return;
+        if(State.night==1&&floor is not (2 or 4))return;
+        int point=position.z is >=6.05f and <=7.40f?1:position.z is >=8.20f and <=9.60f?2:0;
+        if(point==0)return;
+        string check=prefix+floor+".checkpoint.";
+        if(!director.Has(check+point))director.Emit(check+point);
+        if(director.Has(check+1)&&director.Has(check+2))
+        {
+            director.Emit(prefix+floor);
+            if(State.night==4&&Enumerable.Range(2,5).All(level=>director.Has(prefix+level)))
+                director.Emit("n4.patrol.done");
+        }
+    }
+
+    internal static IEnumerable<WorkRequirement> RemainingChecks(NightState state,PhoneManagementData.Assignment task)
+        => task.requirements.Where(check=>!state.workChecks.Contains(CheckId(task.id,check.id)));
+
+    public bool CanClose=>Assignments.All(task=>!task.requiredForCloseout||Finished(State,task.id))&&
+        Encounters.All(item=>!item.requiredForCloseout||State.completedWorkEncounters.Contains(item.id))&&
+        (State.night!=1||!State.officeDesk.VisitorNeedsRegister)&&
+        !State.officeDesk.signedIn.Any(row=>row.RequiresSignIn&&!row.left);
 
     public void Tick(float seconds)
     {
@@ -116,9 +167,7 @@ internal sealed class NarrativeWork
             director.StartWorkEncounter(EncounterPrefix+encounter.id,encounter.cues);
             return;
         }
-        if(State.pendingWorkEncounters.Count==0&&Assignments.All(task=>!task.requiredForCloseout||Finished(State,task.id))&&
-            Encounters.All(item=>!item.requiredForCloseout||State.completedWorkEncounters.Contains(item.id))&&
-            (State.night!=1||!State.officeDesk.VisitorNeedsRegister))
+        if(CanClose&&!director.Has(NightDefinition.WorkCompleteSignal))
             director.Emit(NightDefinition.WorkCompleteSignal);
     }
 

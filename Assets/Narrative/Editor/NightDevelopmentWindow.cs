@@ -11,6 +11,38 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
     float battery=100;
     string horrorStatus;
     Vector2 scroll;
+    const string PendingNight = "Elevator.StoryDevelopment.PendingNight";
+
+    [InitializeOnLoadMethod]
+    static void RegisterChapterLaunch()
+    {
+        EditorApplication.playModeStateChanged+=state=>
+        {
+            if(state==PlayModeStateChange.EnteredPlayMode&&SessionState.GetInt(PendingNight,0)>0)
+                EditorApplication.delayCall+=LaunchPendingNight;
+        };
+    }
+
+    static void LaunchPendingNight()
+    {
+        int selected=SessionState.GetInt(PendingNight,0);
+        SessionState.EraseInt(PendingNight);
+        if(selected==0||!Application.isPlaying)return;
+        if(StoryDirector.EnsureRuntime()?.StartDevelopmentPreview(selected,null,0,0,"arrival",continueStory:true)!=true)
+            Debug.LogWarning("Could not start the Night "+selected+" development preview.");
+    }
+
+    void StartSelectedNight()
+    {
+        if(Application.isPlaying)
+        {
+            LoadChapterPosition("arrival");
+            return;
+        }
+        if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
+        SessionState.SetInt(PendingNight,night);
+        EditorApplication.EnterPlaymode();
+    }
     [MenuItem("Horror Game/Narrative/Story Development")]
     static void ShowWindow(){GetWindow<NightDevelopmentWindow>("Story Development");}
     void OnGUI()
@@ -28,18 +60,21 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
         generalTools=tab==4;
         if(!generalTools&&tab+1!=night){night=tab+1;eventIndex=eventStage=index=0;}
         var director=StoryDirector.Active;
+        if(!generalTools)
+        {
+            using(new EditorGUI.DisabledScope(Application.isPlaying&&GameTransitions.Busy))
+                if(GUILayout.Button("Start Night "+night))StartSelectedNight();
+        }
         if(!Application.isPlaying)
         {
             EditorGUILayout.HelpBox("Enter Play Mode to select and replay a chapter encounter.",MessageType.Info);
             if(GUILayout.Button("Enter Play Mode"))EditorApplication.isPlaying=true;
-            if(night==1&&GUILayout.Button("Start Night 1 from Alley")&&EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
-            {EditorSceneManager.OpenScene("Assets/Scenes/Alley.unity");EditorApplication.isPlaying=true;}
             return;
         }
         if(!generalTools){DrawEventBrowser(director);return;}
         if(director==null){EditorGUILayout.HelpBox("Story runtime is not loaded.",MessageType.Warning);return;}
         EditorGUILayout.LabelField("Current",director.state==null?"Starting…":"Night "+director.state.night+" · "+director.CurrentId+" · "+director.ClockText);
-        if(GUILayout.Button("Start / reset selected night"))director.StartDevelopmentPreview(night,null,0,0,"arrival");
+        if(GUILayout.Button("Start / reset selected night"))director.StartDevelopmentPreview(night,null,0,0,"arrival",continueStory:true);
         if(director.Opening&&GUILayout.Button("Skip opening (development)"))director.SkipOpening();
         if(director.definition==null||director.state==null)return;
         index=EditorGUILayout.Popup("Step",Mathf.Clamp(index,0,director.definition.beats.Length-1),director.definition.beats.Select(b=>b.id+" — "+b.objective).ToArray());

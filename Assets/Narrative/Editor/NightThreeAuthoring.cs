@@ -35,7 +35,7 @@ public static partial class ApartmentBuilder
         night.workEncounters=Array.Empty<WorkEncounter>();
         night.unattendedOfficeLift=false;
         night.managementNoticeTitle="Day crew handover";
-        night.managementNotice="Noise complaint in 404. Check the cameras and take the former guard's jacket, mug and notebook up to 604.";
+        night.managementNotice="Noise complaint in 404. Check the cameras and take the former guard's jacket, mug and notebook up to 602.";
         world.phases=new[]{new DailyEnvironmentProfile.Phase{board=board,props=new[]{
             new DailyEnvironmentProfile.PropChange{propId="supervisor.screwdriver",visibility=DailyEnvironmentProfile.Visibility.Hide}}}};
         AuthorThirdNightBoard(board);
@@ -104,15 +104,14 @@ public static partial class ApartmentBuilder
         {
             J("noise","Follow up the noise complaint","4F · Room 404","Speak with the family in 404 about the television complaint. Check in again when the corridor is quiet.","Day staff","n3.404.first","n3.404.done"),
             J("yuri","Speak with Yuri","5F · Room 503","Yuri reported more noise from the direction of the vacant flat. Speak with her; leave 502 alone.","Resident follow-up","n3.yuri.done"),
-            J("protection","Check in with Mrs. Sato","2F · 201 / 5F · 503","Speak with Mrs. Sato and check the protection she left at both doors.","Mrs. Sato","n3.sato.done","n3.protection.201","n3.protection.503"),
-            J("cctv","Inspect the CCTV faults","Security office","Cycle the security monitors while you check the reported signal interruptions.","Day staff","n3.cctv.burst","n3.cctv.white.done","n3.cctv.office.done"),
-            J("storage","Move the former guard's belongings","Security office → 6F · 604","Sort the jacket, mug and notebook. Take them up to the storage room and leave them on the shelf.","Supervisor","n3.storage.packed","n3.storage.done"),
-            J("records","Review the register and maintenance records","Security office","Check the physical visitor register late in the shift. Report any entry that has already been marked complete.","Night handover","n3.register.seen","n3.records.reported"),
+            J("protection","Check in with Mrs. Sato","2F · 201 / 5F · 503","Speak with Mrs. Sato. Inspect the salt and paper at 201, and the paper at 503.","Mrs. Sato","n3.sato.done","n3.protection.201","n3.protection.201.salt","n3.protection.503"),
+            J("cctv","Inspect the CCTV faults","Security office","Check the monitors at the desk. Switch away if you see someone on the fourth-floor feed. If a monitor shows the office from an unfamiliar angle, use Switch off feed.","Day staff","n3.cctv.burst","n3.cctv.white.done","n3.cctv.office.done"),
+            J("storage","Move the former guard's belongings","Security office → 6F · 602","Pack and pick up the box at the office desk. Borrow the Room 602 key. Open the gate and door, then put the box down inside 602.","Supervisor","n3.storage.packed","n3.storage.carried","n3.storage.done"),
+            J("records","Review the register and maintenance records","Security office","Read the physical visitor register. A Room 502 latch inspection was filed at 02:13 under your name. Return here and select Report discrepancy.","Night handover","n3.register.seen","n3.records.reviewed","n3.records.reported"),
             J("patrol","Patrol the residential floors","2F–6F · Corridors","Walk the residential corridors and handle any outstanding visitors at reception.","Night rounds",Enumerable.Range(2,5).Select(f=>"n3.patrol."+f).ToArray()),
             new PhoneManagementData.Assignment{id="n3.report",title="End-of-shift report",location="Security office",description="Return borrowed keys, record any departures and submit the shift report.",revealSignal="n3.report.ready"}
         };
         foreach(var task in work.assignments.Where(a=>a.id is "n3.protection" or "n3.patrol"))task.checksInAnyOrder=true;
-        work.assignments.First(a=>a.id=="n3.records").revealSignal="n3.register.open";
         work.requests=new[]{
             DayReport("N3-404","18:40","Noise near 404","4F · Room 404","A resident heard a television or voices down the hall. Ask the family in 404 whether it was their set."),
             DayReport("N3-502","19:05","Noise beside 503","5F · Room 502","Yuri called again. The occupancy list still shows that 502 is vacant."),

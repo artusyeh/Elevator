@@ -214,15 +214,6 @@ MonoBehaviour:
       circuit: {fileID: 0}
       audio: {fileID: 0}
       sequence: {fileID: 0}
-    - kind: 3
-      target: n4.report
-      completionId: 
-      text: InProgress
-      number: 0
-      value: 0
-      circuit: {fileID: 0}
-      audio: {fileID: 0}
-      sequence: {fileID: 0}
     exit: []
   - id: leave
     title: 

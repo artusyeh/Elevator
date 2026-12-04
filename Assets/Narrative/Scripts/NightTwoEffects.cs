@@ -18,7 +18,7 @@ internal sealed partial class NightTwoScene
     GameObject cat;
     Vector3 catWatch, catCross;
 
-    void Target(Transform parent,string prompt,Vector3 spot,Vector3 size,Func<bool> enabled,Action action,bool local=false)
+    NightTwoInteraction Target(Transform parent,string prompt,Vector3 spot,Vector3 size,Func<bool> enabled,Action action,bool local=false)
     {
         var root=new GameObject(prompt);
         root.transform.SetParent(parent,false);
@@ -32,6 +32,7 @@ internal sealed partial class NightTwoScene
         target.Prompt=prompt;
         target.Available=enabled;
         target.Action=action;
+        return target;
     }
 
     Material NightMaterial(string name,Color color,float roughness,float metal=0)

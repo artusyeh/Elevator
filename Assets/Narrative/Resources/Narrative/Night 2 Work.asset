@@ -154,16 +154,14 @@ MonoBehaviour:
     time: 
     title: Check the salt and paper charms
     location: "2F \xB7 Room 201 doorway"
-    description: Check the salt line and paper charm at Mrs. Sato's door once the
-      latch is repaired. Leave the arrangement in place.
+    description: Inspect the salt line on the floor and the paper charm on the wall at 201. Leave both in place.
     status: 3
     reportReference: N2-PROTECT
     reportSource: Night handover
     requiredForCloseout: 1
     checksInAnyOrder: 1
     revealSignal: 
-    prerequisiteTasks:
-    - n2.latch
+    prerequisiteTasks: []
     requiredItems: []
     requirements:
     - id: salt

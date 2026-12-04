@@ -13,6 +13,12 @@ internal sealed partial class NightFourScene
 
     void TickElectricalScares()
     {
+        if(!Has("outage")&&!Has("instability.done")&&
+            (Done("supply")||InOffice&&Has("leak.done")))
+        {
+            StartEvent("N4-06",Instability());
+            return;
+        }
         if(!Has("power.restored")&&Has("outage"))
         {
             if(!Has("prints.done")&&Feet.x< -2.54f&&Feet.z>10.23f&&Feet.y<-.09f&&Feet.y>-.76f)
@@ -60,7 +66,6 @@ internal sealed partial class NightFourScene
         BuildingPower.SetMain(false);
         Mark("outage");
         ReleaseEmergencyStairs();
-        story.SetManagementNotice("Power failure","Take the stairs to B1. Reset the main breaker in the electrical room.");
         var mirror=lift.cabin.GetComponentInChildren<ApartmentMirror>(true);
         var emergency=MakeLight("Cabin emergency lamp",lift.cabin.TransformPoint(new Vector3(0,2.05f,.82f)),new Color(1,.59f,.33f),.38f,2.55f);
         emergency.transform.SetParent(lift.cabin,true);
@@ -86,11 +91,19 @@ internal sealed partial class NightFourScene
         lift.ResumeAtNearestLanding();
         while(lift.Moving||lift.DoorAmount<.8f)yield return null;
         Destroy(emergency.gameObject,3);
-        story.Send("Supervisor","Looks like we've lost power.");
-        story.Send("Supervisor","Check the main breaker downstairs.");
-        story.Send("Supervisor","You'll need to use the stairs for now.");
+        AssignPowerRestoration();
         story.Presentation.Objective("Restore main power","B1 · Electrical room. Take the stairs.");
         Say("outage");
+    }
+
+    void AssignPowerRestoration()
+    {
+        if(!Has("outage")||Has("restore.assigned"))return;
+        story.Send("Supervisor","Looks like we've lost power.",messageId:"n4.outage.notice");
+        story.Send("Supervisor","Take the stairs to B1 and reset the main breaker. The B1 maintenance key is on the office key board.",
+            messageId:"n4.restore.request");
+        Mark("restore.assigned");
+        story.SetManagementNotice("Power failure","Take the stairs to B1. Reset the main breaker in the electrical room.");
     }
 
     void ReleaseEmergencyStairs()
@@ -172,7 +185,7 @@ internal sealed partial class NightFourScene
         yield return new WaitForSeconds(.56f);
         if(sound!=null)Destroy(sound.gameObject);
         EmitBurst(panelFace,true);
-        Sound("Cabinet impact",panelFace,Metal,.78f,10);
+        Sound("Cabinet impact",panelFace,Metal,.90f,13);
         Quaternion stable=mainPanel.localRotation;
         undo.Add(()=>{if(mainPanel!=null)mainPanel.localRotation=stable;});
         for(float t=0;t<.48f;t+=Time.deltaTime)
@@ -233,6 +246,7 @@ internal sealed partial class NightFourScene
     IEnumerator RestorePower()
     {
         Stage="Main breaker reset";
+        Mark("power.return.presentation");
         var lights=SceneComponents<LightCircuit>().SelectMany(circuit=>circuit.lights??Array.Empty<Light>())
             .Where(light=>light!=null&&light.enabled&&Vector3.Distance(light.transform.position,Feet)<15).Distinct().Take(24).ToArray();
         var intensity=lights.Select(light=>light.intensity).ToArray();
@@ -249,7 +263,42 @@ internal sealed partial class NightFourScene
         story.SetMaintenance("N4-SUPPLY","Main supply restored");
         story.SetManagementNotice("Power restored","Check the isolated circuit in 402, then make the welfare checks.");
         story.Presentation.Objective("Check the building","Inspect Room 402 and finish your residential rounds.");
-        Mark("power.restored");
+    }
+
+    void UpdateOutageLighting()
+    {
+        if(!Has("outage"))return;
+        if(emergencyLights==null)
+        {
+            var colour=new Color(.76f,.83f,.72f);
+            emergencyLights=new[]{
+                MakeLight("B1 emergency marker",new Vector3(-3.0f,-2.44f,11.1f),colour,.30f,2.6f),
+                MakeLight("Stair landing emergency marker",StairLanding+Vector3.up*1.35f,colour,.24f,2.1f),
+                breaker!=null?MakeLight("Breaker emergency marker",breaker.transform.position+Vector3.up*.55f,
+                    colour,.28f,2.2f):null
+            };
+        }
+        var powered=BuildingPower.MainSupply;
+        if(lightingDimmed&&lastCorridorSupply==powered)return;
+        foreach(var light in emergencyLights)if(light!=null)light.enabled=!powered;
+        if(!lightingDimmed)
+        {
+            lightingDimmed=true;
+            corridorLights=SceneComponents<Light>().Where(light=>light.type!=LightType.Directional&&
+                light.transform.position.y>3.3f&&Mathf.Abs(light.transform.position.x)<1.55f&&
+                light.transform.position.z>1f&&light.transform.position.z<11.5f)
+                .Select(light=>(light,light.intensity)).ToArray();
+            undo.Add(()=>
+            {
+                foreach(var (light,intensity) in corridorLights)if(light!=null)light.intensity=intensity;
+            });
+        }
+        lastCorridorSupply=powered;
+        for(int i=0;i<corridorLights.Length;i++)
+        {
+            var (light,intensity)=corridorLights[i];
+            if(light!=null)light.intensity=powered?Mathf.Min(1.15f,intensity*(i%3==0?.38f:.10f)):0;
+        }
     }
 
     IEnumerator CorridorBlackout()

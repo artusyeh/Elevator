@@ -91,6 +91,91 @@ public static partial class ApartmentBuilder
     static DialogueEntry OfficeConversation(string id,params DialogueLine[] lines)=>
         new DialogueEntry{id=id,category=DialogueCategory.Narrative,priority=21,mandatory=true,lines=lines};
 
+    [MenuItem("Horror Game/Narrative/Update Returning Visitors")]
+    public static void UpdateReturningVisitors()
+    {
+        var scene=SceneManager.GetSceneByPath(ApartmentScene);
+        bool opened=!scene.isLoaded;
+        if(opened)scene=EditorSceneManager.OpenScene(ApartmentScene,OpenSceneMode.Additive);
+        try
+        {
+            var encounters=scene.GetRootGameObjects().SelectMany(root=>root.GetComponentsInChildren<DeskNpcEncounter>(true)).Single();
+            var resident=encounters.scenarios.Single(s=>s.night==1&&s.visit.id=="nakamura");
+            var delivery=encounters.scenarios.Single(s=>s.night==1&&s.visit.id=="ito");
+            var visits=encounters.scenarios.Where(s=>s.night==1||s.visit.id is not ("nakamura" or "ito")).ToList();
+            for(int night=2;night<=7;night++)
+            {
+                var returning=RepeatVisit(resident,night);
+                returning.conversation=OfficeConversation("reception.nakamura.n"+night,NakamuraLines(night));
+                if(night==3)
+                {
+                    returning.observationSignal="n3.alley.witnessed";
+                    returning.conversationAfterObservation=OfficeConversation("reception.nakamura.n3.sighting",
+                        Line("Evening.",1.1f,.18f,"Nakamura"),
+                        Line("Hey... did you see a woman outside? White dress, really tall?",3.4f,.25f,"Aki"),
+                        Line("No. Where?",1.3f,.2f,"Nakamura"),
+                        Line("Across the junction. I only saw her for a second.",2.65f,.22f,"Aki"),
+                        Line("Sorry. Didn't see anyone.",1.9f,.22f,"Nakamura"),
+                        Line("...Okay. Never mind.",1.65f,0,"Aki"));
+                }
+                visits.Add(returning);
+            }
+            foreach(int night in new[]{2,4})
+            {
+                var returning=RepeatVisit(delivery,night);
+                returning.conversation=OfficeConversation("reception.ito.n"+night,night==4?new[]{
+                    Line("Evening. Another delivery for 404.",2.2f,.18f,"Ito"),
+                    Line("You're still delivering in this weather?",2.35f,.22f,"Aki"),
+                    Line("Last one. My socks are soaked.",2.1f,.18f,"Ito"),
+                    Line("I'll sign you in. Mind the wet floor.",2.25f,0,"Aki")}:new[]{
+                    Line("Hi again. Food for 404.",1.9f,.16f,"Ito"),
+                    Line("Ito, right?",1.35f,.16f,"Aki"),
+                    Line("That's me.",1.1f,.16f,"Ito"),
+                    Line("One second. I still need to put you in the book.",2.6f,0,"Aki")});
+                returning.escortRequest=new DialogueEntry{id="ito.escort.n"+night,category=DialogueCategory.Narrative,priority=15,
+                    lines=new[]{Line("Fourth floor, same as last time?",2.0f,.14f,"Ito"),Line("Yeah. Room 404.",1.45f,0,"Aki")}};
+                returning.rideConversation=new DialogueEntry{id="ito.elevator.n"+night,category=DialogueCategory.Narrative,priority=16,
+                    lines=night==4?new[]{Line("Has it been raining all evening?",2.0f,.18f,"Aki"),
+                        Line("Since before dinner. Nearly lost my bike on the corner.",2.8f,.22f,"Ito"),
+                        Line("Take it easy on the way back.",1.9f,0,"Aki")}:new[]{
+                        Line("Busy tonight?",1.3f,.16f,"Aki"),Line("Not really. Just waiting around between orders.",2.4f,.18f,"Ito"),
+                        Line("Sounds familiar.",1.3f,0,"Aki")}};
+                visits.Add(returning);
+            }
+            encounters.scenarios=visits.OrderBy(s=>s.night).ThenBy(s=>s.minimumCompletedJobs).ToArray();
+            EditorUtility.SetDirty(encounters);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+        }
+        finally{if(opened)EditorSceneManager.CloseScene(scene,true);}
+    }
+
+    static DeskNpcEncounter.Scenario RepeatVisit(DeskNpcEncounter.Scenario source,int night)=>new()
+    {
+        night=night,workStep=source.workStep,minimumCompletedJobs=source.minimumCompletedJobs,
+        playerArea=source.playerArea,queueAutomatically=true,knocks=source.knocks,modelCredit=source.modelCredit,
+        visit=new OfficeVisit{id=source.visit.id,kind=source.visit.kind,name=source.visit.name,
+            destination=source.visit.destination,purpose=source.visit.purpose},
+        prefab=source.prefab,destinationFloor=source.destinationFloor,roomRoute=source.roomRoute,
+        home=source.home,inside=source.inside
+    };
+
+    static DialogueLine[] NakamuraLines(int night)=>night switch
+    {
+        2=>new[]{Line("Evening. Back again.",1.65f,.15f,"Nakamura"),Line("Late one?",1.15f,.16f,"Aki"),
+            Line("Always. I'm going straight to bed.",2.05f,.16f,"Nakamura"),Line("Good night.",1.1f,0,"Aki")},
+        3=>new[]{Line("Evening.",1.1f,.15f,"Nakamura"),Line("Evening. Long day?",1.55f,.18f,"Aki"),
+            Line("Missed my train. Could've done without that.",2.5f,.16f,"Nakamura"),Line("Yeah. Get some rest.",1.55f,0,"Aki")},
+        4=>new[]{Line("God, it's coming down out there.",2.0f,.2f,"Nakamura"),Line("You're soaked. Watch the floor by the stairs.",2.65f,.18f,"Aki"),
+            Line("Thanks. Umbrella didn't do much.",2.0f,.16f,"Nakamura"),Line("Hope you've got a dry pair of shoes upstairs.",2.6f,0,"Aki")},
+        5=>new[]{Line("Evening.",1.1f,.15f,"Nakamura"),Line("Heading up?",1.2f,.15f,"Aki"),
+            Line("Yeah. Still haven't eaten.",1.65f,.18f,"Nakamura"),Line("Don't let me keep you.",1.6f,0,"Aki")},
+        6=>new[]{Line("Evening. Keeping busy?",1.6f,.18f,"Nakamura"),Line("Enough.",1.1f,.2f,"Aki"),
+            Line("Well, I'll leave you to it. Night.",2.0f,.15f,"Nakamura"),Line("Night.",1.0f,0,"Aki")},
+        _=>new[]{Line("Evening.",1.1f,.16f,"Nakamura"),Line("Evening. Almost didn't hear you come in.",2.25f,.18f,"Aki"),
+            Line("I'll be out of your way. Good night.",2.05f,.16f,"Nakamura"),Line("Good night.",1.1f,0,"Aki")}
+    };
+
     static Transform Mark(Transform group,string name,float x,float z)
     {
         var mark=G(name,group);

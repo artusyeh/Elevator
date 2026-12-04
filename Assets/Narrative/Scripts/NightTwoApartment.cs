@@ -18,12 +18,11 @@ internal sealed partial class NightTwoScene
     Transform[] brokenEmitters;
     Transform hair;
     Quaternion washerNeutral;
-    bool washerOpened,roomOpened,washerRunning,drumScare,hasRestored,stepsRunning,stepsFlash,washerExitPending;
-    float stepsStarted,washerStarted,washerExitTime=-1;
-    float[] hallExposure=new float[7];
+    bool washerOpened,roomOpened,washerRunning,drumScare,hasRestored,stepsRunning,stepsFlash;
+    float stepsStarted,washerStarted,washerExitTime=-1,washerUnpluggedAt=-1;
     Vector3 washerFront,socket,loosePlug;
     static readonly Vector3 cabinetSite=new Vector3(1.73f,5.80f,9.0f);
-    static readonly Vector3 tubeSite=new Vector3(0,14.15f,6.50f);
+    Vector3 tubeSite=new Vector3(0,14.15f,6.50f);
     static readonly Vector3 reception=new Vector3(-2.075f,1.60f,3.25f);
     bool LaundryActive=>Has("n2.washer.unplugged")&&!Has("n2.laundry.finished");
 
@@ -123,6 +122,7 @@ internal sealed partial class NightTwoScene
         washerRunning=false;
         Cue(NightSound.Latch,socket,.52f,6);
         story.PlayDialogue("n2.unplugged");
+        washerUnpluggedAt=Time.time;
         Mark("n2.washer.unplugged");
     }
 
@@ -202,9 +202,9 @@ internal sealed partial class NightTwoScene
         if(!LaundryActive)return;
         if(!Has("n2.washer.restarted"))
         {
-            bool onThirdFloor=Mathf.Abs(p.y-5.8f)<.55f;
-            if(onThirdFloor&&p.x<laundryDoor.transform.position.x-.20f)washerExitPending=true;
-            if(washerExitPending&&Free&&!story.RuleEncounterActive&&!ScarePlaying&&onThirdFloor)
+            if(washerUnpluggedAt<0)washerUnpluggedAt=Time.time;
+            bool leftRoom=Mathf.Abs(p.y-5.8f)>.55f||p.x>laundryDoor.transform.position.x+.18f;
+            if((leftRoom||Time.time-washerUnpluggedAt>6)&&Free&&!story.RuleEncounterActive&&!ScarePlaying)
             {
                 Mark("n2.laundry.restart");
                 if(story.RuleEncounterActive)
@@ -253,9 +253,13 @@ internal sealed partial class NightTwoScene
                 ()=>story.Working&&!Has("n2.light2.checked")&&Near(middle-Vector3.up*2.55f,1.85f),
                 ()=>secondFloorLight.Interact(scan));
         }
-        fixture=all.FirstOrDefault(t=>t.name=="Fluorescent Light"&&Vector3.Distance(t.position,tubeSite)<.12f);
+        fixture=all.Where(t=>t.name=="Fluorescent Light"&&t.parent!=null&&
+                t.parent.name=="Residential Corridor"&&Mathf.Abs(t.position.y-tubeSite.y)<.6f&&
+                Mathf.Abs(t.position.x-tubeSite.x)<1.4f)
+            .OrderBy(t=>(t.position-tubeSite).sqrMagnitude).FirstOrDefault();
         if(fixture!=null)
         {
+            tubeSite=fixture.position;
             fixtureLights=fixture.GetComponentsInChildren<Light>();
             brokenEmitters=fixture.GetComponentsInChildren<Transform>().Where(t=>t.name=="Diffuser"||
                 t.name.Contains("fluorescent_lights_",StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -295,11 +299,6 @@ internal sealed partial class NightTwoScene
     {
         int floor=1+Mathf.RoundToInt(p.y/2.9f);
         bool corridor=floor>=2&&floor<=6&&Mathf.Abs(p.y-(floor-1)*2.9f)<.45f&&Mathf.Abs(p.x)<1.52f&&p.z>5.8f&&p.z<11.9f;
-        if(corridor&&Free&&feetMoving)
-        {
-            hallExposure[floor]+=Time.deltaTime;
-            if(!Has("n2.patrol."+floor)&&hallExposure[floor]>1.1f)Mark("n2.patrol."+floor);
-        }
         if(Has("n2.tube.broken"))DisableTube();
         if(stepsRunning)
         {
@@ -315,19 +314,20 @@ internal sealed partial class NightTwoScene
                 Mark("n2.steps.safe");
             return;
         }
-        if(!CanScare||!corridor||!feetMoving||movementTime<.24f)return;
-        if(extinguisher!=null&&!Has("n2.cabinet.done")&&floor==3&&Mathf.Abs(p.z-9)<1.17f)
-        {
-            StartScare(FallingExtinguisher());
-            return;
-        }
-        if(Has("horror.complete.n2.steps")&&fixture!=null&&floor==5&&!Has("n2.tube.broken")&&
+        if(!CanScare||!corridor)return;
+        if(fixture!=null&&floor==5&&!Has("n2.tube.broken")&&
 #if UNITY_EDITOR
             (developmentEvent==null||developmentEvent=="N2-10")&&
 #endif
-            Mathf.Abs(p.z-6.5f)<1.30f&&Has("n2.yuri.met")&&Done("n2.laundry"))
+            Mathf.Abs(p.z-tubeSite.z)<1.30f)
         {
             StartScare(BurstTube());
+            return;
+        }
+        if(!feetMoving||movementTime<.24f)return;
+        if(extinguisher!=null&&!Has("n2.cabinet.done")&&floor==3&&Mathf.Abs(p.z-9)<1.17f)
+        {
+            StartScare(FallingExtinguisher());
             return;
         }
         if(!Has("horror.complete.n2.steps")&&story.FinishedWorkCount>=2&&Time.time>=stepsRetry&&p.z>6.8f&&p.z<9.4f&&

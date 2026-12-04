@@ -10,11 +10,37 @@ public sealed class RoomAccessLock : MonoBehaviour,IInteractionTarget
     public StairAccessDoor entrance;
     public Transform foldingGate;
     public RoomGateLatch gate;
+    NightTwoInteraction[] chapterKnocks;
+    System.Func<string> knockFeedback;
     float gateAmount;
     string ResidentDialogue=>"resident.knock."+roomNumber;
     bool CanKnock=>locked&&(entrance==null||!entrance.open)&&StoryDirector.Active?.CanStartDialogue(ResidentDialogue)==true;
     public string InteractionPrompt=>CanKnock?"Knock":gate!=null&&!gate.open&&(entrance==null||!entrance.open)?"Open Gate First":locked?(BuildingKeys.Has(requiredKeyId)?"Unlock Door ":"Locked Door ")+roomNumber:entrance!=null?entrance.InteractionPrompt+" Door":"Unlocked "+roomNumber;
     public float InteractionRange=>2.2f;
+    internal bool CanKnockOnDoor=>chapterKnocks!=null||entrance==null||!entrance.open||gate!=null&&!gate.open;
+    internal void BindKnock(params NightTwoInteraction[] interactions)=>chapterKnocks=interactions;
+    internal void SetKnockFeedback(System.Func<string> feedback)=>knockFeedback=feedback;
+    internal void Knock(InteractionScanner source)
+    {
+        if(chapterKnocks!=null)
+        {
+            bool bound=false;
+            foreach(var interaction in chapterKnocks)
+            {
+                if(interaction==null)continue;
+                bound=true;
+                if(!interaction.CanInteract(source))continue;
+                interaction.Interact(source);
+                return;
+            }
+            if(bound)
+            {
+                StoryDirector.Active?.Presentation.Notify(knockFeedback?.Invoke()??"No answer. Try again later.");
+                return;
+            }
+        }
+        if(CanKnock)StoryDirector.Active.PlayConversation(ResidentDialogue,transform);
+    }
     public bool CanInteract(InteractionScanner source)=>isActiveAndEnabled&&(locked||entrance!=null);
     public void Interact(InteractionScanner source)
     {

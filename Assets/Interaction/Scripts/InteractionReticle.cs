@@ -23,14 +23,17 @@ public sealed class InteractionReticle : MonoBehaviour
         if(scanner==null||!scanner.UiVisible)
         {visibility.alpha=0;state=0;promptAlpha=0;prompt.text="";previousPrompt="";return;}
         visibility.alpha=1;
-        bool focused=scanner.FocusedTarget!=null;
-        string next=focused?scanner.FocusedTarget.InteractionPrompt:"";
+        var action=scanner.FocusedTarget?.InteractionPrompt;
+        bool focused=scanner.FocusedTarget!=null||scanner.DoorKnockFocused;
+        string next=scanner.KnockPromptIsPrimary?"[Q] Knock":string.IsNullOrEmpty(action)?"":"[E] "+action;
+        if(scanner.DoorKnockFocused&&!scanner.KnockPromptIsPrimary)
+            next=string.IsNullOrEmpty(next)?"[Q] Knock":next+"   [Q] Knock";
         // Drop stale wording immediately when targets change; fade the new prompt in.
         if(next!=previousPrompt)
         {
             promptAlpha=0;
             previousPrompt=next;
-            prompt.text=string.IsNullOrEmpty(next)?"":"[E] "+next;
+            prompt.text=next;
         }
         float blend=1-Mathf.Exp(-Mathf.Max(0,unscaledDeltaTime)*4/transitionSeconds);
         state=Mathf.Lerp(state,focused?1:0,blend);

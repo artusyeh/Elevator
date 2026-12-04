@@ -268,11 +268,16 @@ internal sealed partial class NightFourScene
     {
         if(story.CurrentId!="arrival"||wetDeparture)return;
         if(!Has("puddle.armed")&&Near(PuddlePoint,3f))ArmPuddle();
+        float machineAhead=machinePosition.z-Feet.z;
+        if(vending!=null&&!Has("vending.damaged")&&machineAhead>.9f&&machineAhead<8f&&
+            Mathf.Abs(Feet.x)<2.4f&&Idle&&sequence==null&&!story.RuleEncounterActive)
+        {
+            StartEvent("N4-05",VendingCollapse());
+            return;
+        }
         if(!Ready)return;
         if(!Has("awning.done")&&Mathf.Abs(Feet.z-AwningPosition.z)<1.15f&&Feet.x< -1.04f)
             StartEvent("N4-04",AwningSteps());
-        else if(vending!=null&&!Has("vending.damaged")&&Mathf.Abs(Feet.z-machinePosition.z)<2.4f&&Feet.x<1.40f&&Feet.x>-.95f)
-            StartEvent("N4-05",VendingCollapse());
         else if(!Has("lightning.done")&&Near(PassageView,2.25f)&&Vector3.Angle(Eyes.forward,LightningFigure+Vector3.up*.9f-Eyes.position)<58)
             StartEvent("N4-02",LightningSilhouette());
     }
@@ -352,6 +357,7 @@ internal sealed partial class NightFourScene
     IEnumerator VendingCollapse()
     {
         if(vending==null)yield break;
+        Mark("vending.started");
         Stage="The vending machine loses power";
         var lights=vending.GetComponentsInChildren<Light>();
         foreach(var light in lights)StartCoroutine(Flicker(light,1.2f,.025f));

@@ -113,25 +113,35 @@ internal sealed partial class NightTwoScene : MonoBehaviour
                 ()=>story.Working&&!satoAnswering&&(!Has("n2.sato.met")||CanAskAboutNote),SpeakToSato,true);
             sato.gameObject.SetActive(false);
         }
-        Target(transform,"Knock on Room 201",new Vector3(-1.776f,3.98f,2.26f),new Vector3(.16f,.43f,.45f),
-            ()=>story.Working&&!satoAnswering&&!ScarePlaying&&(!Has("n2.sato.met")||CanAskAboutNote),SpeakToSato);
+        door201.BindKnock(Target(transform,"Knock on Room 201",new Vector3(-1.776f,3.98f,2.26f),new Vector3(.16f,.43f,.45f),
+            ()=>story.Working&&!satoAnswering&&!ScarePlaying&&(!Has("n2.sato.met")||CanAskAboutNote),SpeakToSato));
         var gateLock=door201.gate?.leaf?.GetComponentsInChildren<Renderer>()
             .FirstOrDefault(item=>item.name=="Gate Lock");
         satoLatch=gateLock!=null?gateLock.bounds.center:door201.transform.position+new Vector3(.155f,1.04f,.42f);
-        var latchFocus=satoLatch+Vector3.right*.035f;
-        var latchReach=new Vector3(.065f,.15f,.12f);
-        Target(transform,"Inspect the latch",latchFocus,latchReach,
+        var latchFocus=satoLatch+Vector3.right*.06f;
+        var latchReach=new Vector3(.16f,.28f,.26f);
+        var inspectLatch=Target(transform,"Inspect the latch",latchFocus,latchReach,
             ()=>CanWorkOnSatoLatch&&!Has("n2.latch.inspect"),()=>Mark("n2.latch.inspect"));
-        Target(transform,"Tighten the strike plate",latchFocus,latchReach,
+        var repairLatch=Target(transform,"Tighten the strike plate",latchFocus,latchReach,
             ()=>CanWorkOnSatoLatch&&Has("n2.latch.inspect")&&!Done("n2.latch"),RepairLatch);
+        if(gateLock!=null)
+        {
+            inspectLatch.transform.SetParent(gateLock.transform,true);
+            repairLatch.transform.SetParent(gateLock.transform,true);
+            restore.Add(()=>
+            {
+                if(inspectLatch!=null)Destroy(inspectLatch.gameObject);
+                if(repairLatch!=null)Destroy(repairLatch.gameObject);
+            });
+        }
         var paper=NightMaterial("Charm paper",new Color(.62f,.55f,.39f),.84f);
         charm=ProtectivePaper.BesideRoom201Note(transform);
         var salt=NightMaterial("Coarse salt",new Color(.89f,.88f,.83f),.77f);
         ProtectiveSalt.Room201(transform,salt);
         Target(transform,"Check the paper charm",charm.position+Vector3.right*.075f,new Vector3(.13f,.24f,.16f),
-            ()=>story.Working&&Done("n2.latch")&&!Has("n2.charm.checked")&&!satoAnswering&&!ScarePlaying&&!story.RuleEncounterActive,CheckCharm);
-        Target(transform,"Check the salt line",new Vector3(-1.68f,2.96f,2.26f),new Vector3(.24f,.13f,.55f),
-            ()=>story.Working&&Done("n2.latch")&&!Has("n2.salt.checked"),()=>Mark("n2.salt.checked"));
+            ()=>story.Working&&!Has("n2.charm.checked")&&!satoAnswering&&!ScarePlaying&&!story.RuleEncounterActive,CheckCharm);
+        Target(transform,"Check the salt line",new Vector3(-1.60f,3.005f,2.26f),new Vector3(.42f,.21f,.65f),
+            ()=>story.Working&&!Has("n2.salt.checked"),()=>Mark("n2.salt.checked"));
         note=Piece("Mrs. Sato's folded note",transform,new Vector3(-1.70f,3.84f,2.14f),new Vector3(.035f,.098f,.124f),paper);
         deliveredNote=Piece("Folded note · Room 503",transform,new Vector3(-1.76f,12.51f,5.44f),new Vector3(.02f,.10f,.079f),paper);
         deliveredNote.rotation=Quaternion.Euler(7,0,12);
@@ -156,14 +166,17 @@ internal sealed partial class NightTwoScene : MonoBehaviour
     System.Collections.IEnumerator SatoConversation(bool first)
     {
         Face(sato,WorkPosition);
-        if(first)yield return ResidentDoorway.Talk(story,"n2.sato.first",sato.transform,
-            ()=>Mark("n2.sato.met"),()=>Mark("n2.sato.first.finished"));
-        else if(CanAskAboutNote)yield return ResidentDoorway.Talk(story,"n2.sato.note",sato.transform,
+        if(first)yield return ResidentDoorway.Talk(story,"n2.sato.first",sato.transform,finished:()=>
+        {
+            Mark("n2.sato.met");
+            Mark("n2.sato.first.finished");
+        });
+        if(CanAskAboutNote)yield return ResidentDoorway.Talk(story,"n2.sato.note",sato.transform,
             ()=>Mark("n2.note.conversation"),()=>Mark("n2.sato.note.offered"));
     }
 
-    bool CanAskAboutNote=>Done("n2.protection")&&Has("n2.yuri.met")&&!Has("n2.sato.note.offered");
-    bool CanWorkOnSatoLatch=>story.Working&&!satoAnswering&&Has("n2.sato.met")&&door201.gate?.open!=true;
+    bool CanAskAboutNote=>Has("n2.sato.met")&&Has("n2.yuri.met")&&!Has("n2.sato.note.offered");
+    bool CanWorkOnSatoLatch=>story.Working&&!satoAnswering&&Has("n2.sato.met");
 
     void RepairLatch()
     {
@@ -239,9 +252,9 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         Target(yuri.transform,"Speak to Yuri",new Vector3(0,1.18f,0),new Vector3(.46f,.81f,.43f),
             ()=>story.Working&&!yuriTalking&&!yuriAnswering&&(!Has("n2.yuri.met")||Has("n2.note.taken")&&!Has("n2.note.delivered")),
             TalkToYuri,true);
-        Target(transform,"Knock on Room 503",new Vector3(-1.77f,12.67f,5.48f),new Vector3(.16f,.43f,.54f),
+        door503.BindKnock(Target(transform,"Knock on Room 503",new Vector3(-1.77f,12.67f,5.48f),new Vector3(.16f,.43f,.54f),
             ()=>story.Working&&!yuriTalking&&!yuriAnswering&&(!Has("n2.yuri.met")||Has("n2.note.taken")&&!Has("n2.note.delivered")),
-            TalkAt503);
+            TalkAt503));
     }
 
     void TalkAt503()
@@ -278,7 +291,7 @@ internal sealed partial class NightTwoScene : MonoBehaviour
 #endif
         if(Has("n2.note.taken")&&!Has("n2.note.delivered")&&yuriReachedDoor)
         {
-            if(story.PlayConversation("n2.yuri.note",yuri.transform))Mark("n2.note.delivered");
+            yuriTalking=story.PlayConversation("n2.yuri.note",yuri.transform,()=>Mark("n2.note.delivered"));
             return;
         }
         if(Has("n2.yuri.met"))return;
@@ -360,7 +373,7 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         if(Has("n2.window.done")&&!Has("n2.po.done")&&officeTime>11.5f&&CanScare)
         {StartScare(DistantCall());return;}
         if(!Has("n2.po.done")||ScarePlaying)return;
-        bool keys=Objects<KeyPickup>().Any(key=>key.allowReturn&&BuildingKeys.IsCollected(key.keyId));
+        bool keys=story.BorrowedKeys().Length>0;
         bool visitors=story.state.officeDesk.signedIn.Any(visit=>visit.RequiresSignIn&&!visit.left);
         if(!keys&&!visitors)Mark("n2.closeout.ready");
     }

@@ -25,6 +25,7 @@ public sealed partial class StoryDirector : MonoBehaviour
     public bool IsApartmentShowcase {get;private set;}
 #if UNITY_EDITOR
     public bool IsDevelopmentPreview {get;private set;}
+    public bool DevelopmentContinuesStory {get;private set;}
     string previewEvent;
     bool previewPending;
     int previewStage;
@@ -80,6 +81,10 @@ public sealed partial class StoryDirector : MonoBehaviour
     internal string ActiveRuleId=>horror?.ActiveId;
     internal static bool CutCctvFeed(CctvMonitor monitor,bool execute)=>Active?.nightThreeScene?.CutFeed(monitor,execute)==true;
     internal static void BeforeRegisterInspection(VisitorRegisterBook book)=>Active?.nightThreeScene?.OnRegisterInspection(book);
+    public bool ReportMaintenanceDiscrepancy()=>nightThreeScene?.ReportDiscrepancy()==true;
+    public bool ReviewMaintenanceDiscrepancy()=>nightThreeScene?.ReviewDiscrepancy()==true;
+    public bool ReportSuspiciousRequest()=>nightFourScene?.ReportSuspiciousRequest()==true;
+    public bool FileDisappearanceIncident()=>nightFourScene?.FileDisappearanceIncident()==true;
     internal bool RuleEncounterActive=>horror?.Active==true;
     public bool FatalSequenceActive=>horror?.Dying==true;
     internal bool HorrorEffectsSuspended=>Dialogue.HasMandatory||Presentation.Busy||
@@ -238,6 +243,7 @@ public sealed partial class StoryDirector : MonoBehaviour
             else nightTwoScene?.PreparePreview(previewEvent,previewStage);
             nightThreeScene?.PreparePreview(previewEvent,previewStage);
             nightFourScene?.PreparePreview(previewEvent,previewStage);
+            if(DevelopmentContinuesStory)PrepareDevelopmentContinuation(previewEvent,previewStage);
         }
 #endif
         Signal("scene."+scene);Publish(StoryEventKind.AreaEntered,scene);KeysChanged();Changed?.Invoke();
@@ -310,6 +316,7 @@ public sealed partial class StoryDirector : MonoBehaviour
             state.completionPauseElapsed+=Mathf.Max(0,seconds);
             if(state.completionPauseElapsed>=definition.beats[state.index].completionPause)Evaluate();
         }
+        work.TrackPatrol(scan);
         if(Working&&!horror.Active&&runningSequences.Count==0&&!Dialogue.HasMandatory&&!Presentation.Busy&&(scan==null||!scan.phoneOpen))
             work.Tick(Mathf.Max(0,seconds));
     }
@@ -427,6 +434,7 @@ public sealed partial class StoryDirector : MonoBehaviour
             while(Running&&guard-->0)
             {
                 var beat=definition.beats[state.index];if(beat.holdForContinuation||beat.waitForSignals.Any(s=>!state.stepSignals.Contains(s))||Enumerable.Range(0,beat.conditions.Length).Any(i=>!state.stepSignals.Contains("condition."+i)))break;
+                if(beat.id==definition.workBeatId&&!work.CanClose)break;
                 if(state.completedSteps.Contains(beat.id))break;
                 if(state.completionPauseElapsed<beat.completionPause){waitingForBeatPause=true;break;}
                 waitingForBeatPause=false;state.completedSteps.Add(beat.id);Run(beat.exit);
@@ -448,7 +456,7 @@ public sealed partial class StoryDirector : MonoBehaviour
             return;
         }
 #if UNITY_EDITOR
-        if(IsDevelopmentPreview)
+        if(IsDevelopmentPreview&&!DevelopmentContinuesStory)
         {
             Presentation.Finish();
             Changed?.Invoke();
@@ -463,15 +471,22 @@ public sealed partial class StoryDirector : MonoBehaviour
             foreach(var request in state.requests)
                 if((request.id=="N2-306"||request.id=="N2-TUBE"||request.id=="N2-502")&&!followUps.Contains(request.id))
                     followUps.Add(request.id);
-        if(state.night==3&&Has("n3.storage.done")&&!followUps.Contains("n3.storage.604"))
-            followUps.Add("n3.storage.604");
+        if(state.night==3&&Has("n3.storage.done")&&!followUps.Contains("n3.storage.602"))
+            followUps.Add("n3.storage.602");
         if(state.night==4)
             foreach(var flag in new[]{"n4.yuri.missing","n4.vending.damaged","n4.leak.reported","n4.cleaned","n4.refused"})
                 if(Has(flag)&&!followUps.Contains(flag))followUps.Add(flag);
-        if(!GameProgress.Finish(state.night,followUps))Presentation.Notify("Chapter progress could not be saved.");
+        bool developmentRun=false;
+#if UNITY_EDITOR
+        developmentRun=IsDevelopmentPreview;
+#endif
+        if(!developmentRun&&!GameProgress.Finish(state.night,followUps))Presentation.Notify("Chapter progress could not be saved.");
         var next=GetNight(state.night+1);
         if(next!=null)
         {
+#if UNITY_EDITOR
+            if(IsDevelopmentPreview){previewEvent=null;previewPending=false;}
+#endif
             BeginNight(next,true,followUps,state.highestCompletedNight);
             return;
         }
@@ -621,7 +636,9 @@ public sealed partial class StoryDirector : MonoBehaviour
     }
     public bool TrySubmitReport(string body)
     {
-        if(CurrentId!="report"){Presentation.Notify("The shift is not ready to close yet.");return false;}
+        string blocker=ShiftCloseoutBlocker();
+        if(CurrentId!="report"||!string.IsNullOrEmpty(blocker))
+        {Presentation.Notify(blocker??"The shift report is already filed.");return false;}
         var scan=InteractionScanner.Active;var office=Binding("office.zone");
         if(scan==null||office==null||!office.GetComponent<BoxCollider>().bounds.Contains(scan.transform.position+Vector3.up*.5f)){Presentation.Notify("Submit the report from the security office.");return false;}
         if(string.IsNullOrWhiteSpace(body)||body.Trim().Length<12){Presentation.Notify("Please write a short account of your shift.");return false;}
@@ -630,7 +647,17 @@ public sealed partial class StoryDirector : MonoBehaviour
     }
     public bool CanTravel(string destination)
     {
-        if(destination=="Alley"&&!AllowLeave){Publish(StoryEventKind.IncorrectInteraction,"shift.exit","working");Remind();return false;}
+        if(destination=="Alley"&&!AllowLeave)
+        {
+            Publish(StoryEventKind.IncorrectInteraction,"shift.exit","working");
+            Presentation.Notify(ShiftCloseoutBlocker()??"Submit the shift report in Building Services.");
+            return false;
+        }
+        if(destination=="Alley"&&state!=null&&!state.completed&&BorrowedKeys().Length>0)
+        {
+            Presentation.Notify("Return to the office key board: "+string.Join(", ",BorrowedKeys())+".");
+            return false;
+        }
         if(destination=="Alley"&&state?.night!=1&&PhoneBattery.IsDocked){Presentation.Notify("My phone is still on the desk charger.");return false;}
         if(IsApartmentShowcase)
         {
@@ -640,24 +667,50 @@ public sealed partial class StoryDirector : MonoBehaviour
         return true;
     }
     void KeysChanged(){if(state==null||restoring)return;}
+    internal string[] BorrowedKeys()=>FindObjectsByType<KeyPickup>(FindObjectsInactive.Include,FindObjectsSortMode.None)
+        .Where(key=>key.allowReturn&&key.gameObject.activeInHierarchy&&BuildingKeys.IsCollected(key.keyId))
+        .Select(key=>key.keyId).Distinct().OrderBy(id=>id).ToArray();
+
+    public string ShiftCloseoutBlocker()
+    {
+        if(!Running)return null;
+        var keys=BorrowedKeys();
+        if(keys.Length>0)return "Return these keys to the office key board: "+string.Join(", ",keys)+".";
+        var visitors=state.officeDesk.signedIn.Where(row=>row.RequiresSignIn&&!row.left).ToArray();
+        if(visitors.Length>0)return "Record the remaining visitor departures in the office register.";
+        if(state.night==1&&Working&&state.officeDesk.VisitorNeedsRegister)return "Help the visitor waiting at reception.";
+        var jobs=definition.management.assignments.Where(task=>task.requiredForCloseout&&!NarrativeWork.Finished(state,task.id)).ToArray();
+        if(jobs.Length>0)
+        {
+            var visible=jobs.Where(task=>string.IsNullOrEmpty(task.revealSignal)||Has(task.revealSignal)).Select(task=>task.title).ToArray();
+            if(visible.Length>0)return "Remaining work: "+string.Join(", ",visible)+".";
+        }
+        return CurrentId is "report" or "leave"?null:"Continue "+definition.beats[state.index].title.ToLowerInvariant()+".";
+    }
     void Interacted(IInteractionTarget target)
     {
+        if(!Running||target==null)return;
         if(target is CctvMonitor||target is CctvControl)Emit("cctv.inspected");
         if(target is CctvMonitor||target is CctvControl)Publish(StoryEventKind.CctvViewed,"security.monitors");
-        var viewed=target as CctvMonitor;var control=target as CctvControl;if(viewed==null&&control!=null)viewed=control.monitor;if(viewed!=null&&viewed.system!=null){var channel=viewed.system.channels[Mathf.Clamp(viewed.ChannelIndex,0,viewed.system.channels.Length-1)];Publish(StoryEventKind.CctvViewed,"camera."+channel.cameraNumber);}
+        var viewed=target as CctvMonitor??(target as CctvControl)?.monitor;
+        if(viewed?.system?.channels is {Length:>0} channels)
+        {
+            var channel=channels[Mathf.Clamp(viewed.ChannelIndex,0,channels.Length-1)];
+            if(channel!=null)Publish(StoryEventKind.CctvViewed,"camera."+channel.cameraNumber);
+        }
         var key=target as KeyPickup;
         if(key!=null)
         {
             string keyId=key.keyId;
             var interactionState=state;
             bool collected=BuildingKeys.IsCollected(keyId);
-            if(!collected&&!Has("returned."+keyId))interactionState.signals.Add("returned."+keyId);
+            if(!collected&&key.allowReturn&&!Has("returned."+keyId))interactionState.signals.Add("returned."+keyId);
             Publish(collected?StoryEventKind.ItemCollected:StoryEventKind.ItemReturned,keyId);
         }
         var door=target as StairAccessDoor;if(door!=null&&!door.locked){var binding=door.GetComponent<NarrativeBinding>();Publish(StoryEventKind.DoorUnlocked,binding!=null?binding.id:door.requiredKeyId);}
         var room=target as RoomAccessLock;var handle=target as RoomDoorHandle;if(room==null&&handle!=null)room=handle.roomLock;if(room!=null&&!room.locked)Publish(StoryEventKind.DoorUnlocked,room.roomNumber);
         var gate=target as RoomGateLatch;if(gate!=null&&!gate.locked)Publish(StoryEventKind.DoorUnlocked,gate.requiredKeyId+".gate");
-        var power=target as PowerSwitch;if(power!=null&&power.circuit!=null){Publish(StoryEventKind.CircuitChanged,power.circuit.id,BuildingPower.IsPowered(power.circuit)?"on":"off");if(CurrentId.StartsWith("maintenance.")&&power.circuit.id!="Fourth Floor"||CurrentId.StartsWith("camera.")&&power.circuit.id!="CCTV Cameras")Remind();}
+        var power=target as PowerSwitch;if(power!=null&&power.circuit!=null){Publish(StoryEventKind.CircuitChanged,power.circuit.id,BuildingPower.IsPowered(power.circuit)?"on":"off");if(CurrentId?.StartsWith("maintenance.")==true&&power.circuit.id!="Fourth Floor"||CurrentId?.StartsWith("camera.")==true&&power.circuit.id!="CCTV Cameras")Remind();}
         var component=target as Component;if(component!=null){var binding=component.GetComponent<NarrativeBinding>();Publish(StoryEventKind.Interaction,binding!=null?binding.id:component.name);}
     }
     void ApplyWorld()
@@ -665,9 +718,14 @@ public sealed partial class StoryDirector : MonoBehaviour
         foreach(var value in state.world){var binding=Binding(value.binding);if(binding!=null)binding.Apply(value.kind,value.value,value.number,value.text);}
         foreach(var value in state.doors){var binding=Binding(value.binding);if(binding!=null&&binding.door!=null){binding.door.locked=value.locked;binding.door.open=value.open;binding.door.Tick(5);}}
         foreach(var value in state.actors){var binding=Binding(value.binding);if(binding!=null&&binding.actor!=null)binding.actor.Restore(value.position,value.waypoint,value.walking);}
-        if(state.night>3&&state.previousReportRequests.Contains("n3.storage.604"))
+        if(state.night>3&&(state.previousReportRequests.Contains("n3.storage.602")||state.previousReportRequests.Contains("n3.storage.604")))
+        {
             foreach(var item in FindObjectsByType<NarrativeInteractable>(FindObjectsInactive.Include,FindObjectsSortMode.None))
                 if(item.document?.documentId is "guard-jacket" or "coffee-mug" or "guard-logbook")item.gameObject.SetActive(false);
+            var storage=GameObject.Find("Room 602");
+            if(storage!=null&&storage.transform.Find("Former guard's packed belongings")==null)
+                NightThreeScene.MakeStoredCarton(storage.transform,storage.transform);
+        }
     }
     public void SnapshotWorld()
     {
@@ -774,7 +832,7 @@ public sealed partial class StoryDirector : MonoBehaviour
     }
 
 #if UNITY_EDITOR
-    public bool StartDevelopmentPreview(int night,string eventId,int stage,float corruption,string beatId)
+    public bool StartDevelopmentPreview(int night,string eventId,int stage,float corruption,string beatId,bool continueStory=false)
     {
         if(GameTransitions.Busy)return false;
         var chapter=GetNight(night);
@@ -783,6 +841,7 @@ public sealed partial class StoryDirector : MonoBehaviour
         if(index<0)return false;
         IsApartmentShowcase=false;
         IsDevelopmentPreview=true;
+        DevelopmentContinuesStory=continueStory;
         previewPhotos.Clear();
         previewEvent=eventId;
         previewPending=!string.IsNullOrEmpty(eventId);

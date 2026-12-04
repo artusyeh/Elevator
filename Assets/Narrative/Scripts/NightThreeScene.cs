@@ -20,7 +20,6 @@ internal sealed partial class NightThreeScene : MonoBehaviour
     Coroutine sequence;
     HorrorScore entityScore;
     readonly List<Action> restore=new();
-    readonly float[] patrolSeconds=new float[7];
     internal bool RunningSequence=>sequence!=null;
     internal string EventId {get;private set;}
     internal string Stage {get;private set;}
@@ -134,7 +133,7 @@ internal sealed partial class NightThreeScene : MonoBehaviour
         quietUntil=Time.time+5;
     }
 
-    void AddTarget(string prompt,Vector3 position,Vector3 size,Func<bool> available,Action interaction)
+    NightTwoInteraction AddTarget(string prompt,Vector3 position,Vector3 size,Func<bool> available,Action interaction)
     {
         var root=new GameObject(prompt);
         root.transform.SetParent(transform,false);root.transform.position=position;
@@ -142,6 +141,7 @@ internal sealed partial class NightThreeScene : MonoBehaviour
         hit.size=size;hit.enabled=false;
         var target=root.AddComponent<NightTwoInteraction>();
         target.Hitbox=hit;target.Prompt=prompt;target.Available=available;target.Action=interaction;
+        return target;
     }
     static void Face(Transform item,Vector3 point)
     {
@@ -188,7 +188,7 @@ internal sealed partial class NightThreeScene : MonoBehaviour
             return;
         }
         if(RunningSequence)return;
-        bool keys=SceneObjects<KeyPickup>().Any(item=>item.allowReturn&&BuildingKeys.IsCollected(item.keyId));
+        bool keys=story.BorrowedKeys().Length>0;
         bool signed=story.state.officeDesk.signedIn.Any(row=>row.RequiresSignIn&&!row.left);
         if(!keys&&!signed)Mark("n3.closeout.ready");
     }

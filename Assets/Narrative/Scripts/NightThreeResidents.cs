@@ -9,8 +9,8 @@ internal sealed partial class NightThreeScene
     static readonly Vector3 regularDoor=new Vector3(-1.94f,5.80f,5.05f);
     static readonly Vector3 mailboxes=new Vector3(1.50f,.04f,3.2f);
     NarrativeActor sato,yuri,passenger;
-    RoomAccessLock satoEntrance,yuriEntrance;
-    bool satoAnswering,yuriAnswering;
+    RoomAccessLock satoEntrance,yuriEntrance,noiseEntrance;
+    bool satoAnswering,yuriAnswering,noiseAnswering;
     bool yuriTrip,passengerTrip,yuriNearDoor,passengerAboard,passengerFastTalk;
     float infantReadyAt,liftEntryReadyAt,passengerEndedAt,passengerBoardedAt;
     Vector3 infantStart;
@@ -27,21 +27,28 @@ internal sealed partial class NightThreeScene
         var doors=SceneObjects<RoomAccessLock>();
         satoEntrance=doors.FirstOrDefault(door=>door.roomNumber=="201");
         yuriEntrance=doors.FirstOrDefault(door=>door.roomNumber=="503");
+        noiseEntrance=doors.FirstOrDefault(door=>door.roomNumber=="404");
         if(sato!=null)sato.gameObject.SetActive(false);
         if(yuri!=null)yuri.gameObject.SetActive(false);
-        AddTarget("Knock on Room 201",new Vector3(-1.77f,3.95f,2.23f),new Vector3(.25f,1.4f,.73f),
+        var satoKnock=AddTarget("Knock on Room 201",new Vector3(-1.77f,3.95f,2.23f),new Vector3(.25f,1.4f,.73f),
             ()=>AtWork&&!satoAnswering&&!Has("n3.sato.done"),TalkSato);
-        AddTarget("Speak to Yuri",new Vector3(-1.76f,12.68f,5.33f),new Vector3(.24f,.61f,.65f),
+        var yuriKnock=AddTarget("Speak to Yuri",new Vector3(-1.76f,12.68f,5.33f),new Vector3(.24f,.61f,.65f),
             ()=>AtWork&&!yuriAnswering&&!Has("n3.yuri.done")&&!yuriTrip,TalkAt503);
-        AddTarget("Knock on Room 404",flat404+new Vector3(-.07f,.95f,.04f),new Vector3(.22f,.7f,.60f),
-            ()=>AtWork&&!Has("n3.404.first"),Check404);
-        AddTarget("Follow up with Room 404",flat404+new Vector3(-.07f,.95f,.04f),new Vector3(.22f,.7f,.60f),
-            ()=>AtWork&&Has("horror.complete.n3.infant")&&!Has("n3.404.done"),Close404);
+        var first404=AddTarget("Knock on Room 404",flat404+new Vector3(-.07f,.95f,.04f),new Vector3(.22f,.7f,.60f),
+            ()=>AtWork&&!noiseAnswering&&!Has("n3.404.first"),Check404);
+        var followUp404=AddTarget("Follow up with Room 404",flat404+new Vector3(-.07f,.95f,.04f),new Vector3(.22f,.7f,.60f),
+            ()=>AtWork&&!noiseAnswering&&Has("horror.complete.n3.infant")&&!Has("n3.404.done"),Close404);
+        satoEntrance?.BindKnock(satoKnock);
+        yuriEntrance?.BindKnock(yuriKnock);
+        noiseEntrance?.BindKnock(first404,followUp404);
+        noiseEntrance?.SetKnockFeedback(()=>
+            Has("n3.404.first")&&!Has("horror.complete.n3.infant")?
+                "Check farther along the fourth-floor corridor, then come back to 404.":null);
         var salt=RoomMaterial(new Color(.89f,.88f,.83f));
         ProtectiveSalt.Room201(transform,salt);
         var ofuda201=ProtectivePaper.BesideRoom201Note(transform);
-        AddTarget("Check the salt line",new Vector3(-1.68f,2.96f,2.26f),new Vector3(.24f,.13f,.55f),
-            ()=>AtWork&&!Has("n3.protection.201"),()=>CheckProtection(201));
+        AddTarget("Check the salt line",new Vector3(-1.60f,3.005f,2.26f),new Vector3(.42f,.21f,.65f),
+            ()=>AtWork&&!Has("n3.protection.201.salt"),()=>Mark("n3.protection.201.salt"));
         foreach(int room in new[]{201,503})
         {
             bool ground=room==201;
@@ -56,7 +63,7 @@ internal sealed partial class NightThreeScene
     void CheckProtection(int room)
     {
         Mark("n3.protection."+room);
-        story.Presentation.Notify(room==201?"The salt and paper are still in place.":"Yuri left the paper where Mrs. Sato asked.");
+        story.Presentation.Notify(room==201?"The paper charm is still in place.":"Yuri left the paper where Mrs. Sato asked.");
     }
 
     NarrativeActor Resident(string name,string resource,Vector3 position,float height)
@@ -154,20 +161,51 @@ internal sealed partial class NightThreeScene
 
     void Check404()
     {
-        if(story.Dialogue.Has("n3.404.first"))return;
-        if(story.PlayDialogue("n3.404.first"))
+        if(noiseAnswering)return;
+        StartCoroutine(AnswerNoiseComplaint("n3.404.first",()=>
         {
             Mark("n3.404.first");
             infantReadyAt=Time.time+3.2f;
-        }
+            story.Presentation.Notify("Check farther along the fourth-floor corridor, then come back to 404.");
+        }));
     }
     void Close404()
     {
-        if(story.PlayDialogue("n3.404.followup"))
+        if(noiseAnswering)return;
+        StartCoroutine(AnswerNoiseComplaint("n3.404.followup",()=>
         {
             Mark("n3.404.done");
             story.SetMaintenance("N3-404","Inspected");
             story.AddRecord("Fourth-floor noise complaint","Spoke with the residents of 404 twice. Their television had been off since dinner. No infant was present.");
+        }));
+    }
+
+    IEnumerator AnswerNoiseComplaint(string id,System.Action finished)
+    {
+        noiseAnswering=true;
+        var door=noiseEntrance?.entrance;
+        bool wasOpen=door!=null&&door.open,wasLocked=door!=null&&door.locked;
+        float angle=door!=null?door.openingAngle:0;
+        try
+        {
+            if(door!=null&&!wasOpen)
+            {
+                door.openingAngle=Mathf.Sign(angle)*24;
+                door.SetLocked(false);
+                door.open=true;
+                yield return new WaitForSeconds(.34f);
+            }
+            yield return ResidentDoorway.Talk(story,id,noiseEntrance!=null?noiseEntrance.transform:null,finished:finished);
+        }
+        finally
+        {
+            if(door!=null&&!wasOpen)
+            {
+                door.open=false;
+                door.SetLocked(wasLocked);
+                door.openingAngle=angle;
+            }
+            noiseAnswering=false;
         }
     }
 
@@ -188,13 +226,7 @@ internal sealed partial class NightThreeScene
     void UpdatePatrol()
     {
         int floor=Floor;
-        bool corridor=floor>=2&&floor<=6&&Mathf.Abs(Position.x)<1.55f&&Position.z>5.6f&&Position.z<11.4f;
-        if(corridor&&walking&&Idle&&!Has("n3.patrol."+floor))
-        {
-            patrolSeconds[floor]+=Time.deltaTime;
-            if(patrolSeconds[floor]>1.15f)Mark("n3.patrol."+floor);
-        }
-        if(!Ready)return;
+        if(!Ready||noiseAnswering)return;
         if(floor==4&&Has("n3.404.first")&&!Has("horror.complete.n3.infant")&&Time.time>=infantReadyAt&&
             (Near(AtFloor(infantSource,4),2.9f)||Near(flat404,1.5f))&&StartRule("n3.infant"))
         {

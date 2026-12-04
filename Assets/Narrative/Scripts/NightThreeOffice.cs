@@ -17,11 +17,12 @@ internal sealed partial class NightThreeScene
     VisitorRegisterBook register;
     bool registerRuleArmed;
     bool registerWasDistorted;
-    Transform[] guardItems=Array.Empty<Transform>(),shelfContents=Array.Empty<Transform>();
-    Transform storeDoor;
-    bool storeOpen;
-    static readonly Vector3 StoreEntry=new Vector3(1.81f,14.54f,5.05f);
-    const float shelfX=3.02f, shelfZ=5.12f;
+    Transform[] guardItems=Array.Empty<Transform>();
+    Transform packedBox;
+    Vector3 packedDeskContact;
+    static readonly Vector3 StorageContact=new(3.30f,14.50f,2.25f);
+    RoomAccessLock storageDoor;
+    static readonly Vector3 StoreEntry=new Vector3(1.94f,14.50f,1.90f);
 
     void BindSurveillance()
     {
@@ -204,13 +205,14 @@ internal sealed partial class NightThreeScene
         paper.gameObject.SetActive(false);
         discrepancySlip=paper;
         AddTarget("Report the maintenance discrepancy",paperAt+Vector3.up*.027f,new Vector3(.18f,.068f,.22f),
-            ()=>AtWork&&Has("n3.register.seen")&&!Has("n3.records.reported"),ReportDiscrepancy);
+            ()=>AtWork&&Has("n3.register.seen")&&!Has("n3.records.reported"),()=>ReportDiscrepancy());
     }
 
     Transform discrepancySlip;
     internal void OnRegisterInspection(VisitorRegisterBook book)
     {
-        if(book!=register||!AtWork||!Has("n3.register.open")||Has("n3.register.seen"))return;
+        if(book!=register||!story.Working||Has("n3.register.seen"))return;
+        Mark("n3.register.open");
         register.SetStoryInk("Aki","000","02:13","");
         EventId="N3-14";Stage="An unfamiliar register entry";
         Mark("n3.register.seen");
@@ -222,11 +224,11 @@ internal sealed partial class NightThreeScene
     void UpdateRecords()
     {
         if(register==null)return;
-        if(!Has("n3.register.open")&&story.FinishedWorkCount>=3&&Idle)Mark("n3.register.open");
         if(!Has("n3.register.seen"))return;
         if(register.StoryInkEnabled==false)register.SetStoryInk("Aki","000","02:13",Has("n3.register.violation")?"02̸:1̷3":"");
-        if(discrepancySlip!=null)discrepancySlip.gameObject.SetActive(!Has("n3.records.reported"));
-        if(Ready&&!registerRuleArmed&&!Has("horror.complete.n3.register")&&InOffice&&StartRule("n3.register"))
+        bool reported=Has("n3.records.reported");
+        if(discrepancySlip!=null)discrepancySlip.gameObject.SetActive(!reported);
+        if(!reported&&Ready&&!registerRuleArmed&&!Has("horror.complete.n3.register")&&InOffice&&StartRule("n3.register"))
         {
             registerRuleArmed=true;EventId="N3-14";Stage="Departure field blank";
         }
@@ -237,7 +239,7 @@ internal sealed partial class NightThreeScene
             Stage="Ink distortion";
             Mark("n3.register.end");registerRuleArmed=false;
         }
-        if(registerRuleArmed&&!InOffice)
+        if(story.ActiveRuleId=="n3.register"&&(!InOffice||reported))
         {
             Mark("n3.register.end");registerRuleArmed=false;
         }
@@ -245,15 +247,25 @@ internal sealed partial class NightThreeScene
 
     void WriteDeparture()=>story.Publish(StoryEventKind.Interaction,"n3.register.write");
 
-    void ReportDiscrepancy()
+    internal bool ReviewDiscrepancy()
     {
+        if(!story.Working||!Has("n3.register.seen")||Has("n3.records.reported"))return false;
+        Mark("n3.records.reviewed");
+        return true;
+    }
+
+    internal bool ReportDiscrepancy()
+    {
+        if(!story.Working||!Has("n3.records.reviewed")||Has("n3.records.reported"))return false;
         story.PlayDialogue("n3.discrepancy");
         story.SetMaintenance("N3-ERR","Disputed · sent to management");
         story.AddRecord("Unauthored 502 maintenance entry","Aki reported a latch inspection marked complete under her name. No visit was made.");
         story.Send("Maintenance","I haven't inspected 502. The latch check was already marked complete. Can you look into it?",true);
         Mark("n3.records.reported");
-        // Keep the blank departure line actionable for the rest of work, unless Aki has already attempted to fill it.
-        if(registerRuleArmed){Mark("n3.register.end");registerRuleArmed=false;}
+        story.Presentation.Notify("Discrepancy sent to maintenance.");
+        if(story.ActiveRuleId=="n3.register")Mark("n3.register.end");
+        registerRuleArmed=false;
+        return true;
     }
 
     Material RoomMaterial(Color color)
@@ -281,84 +293,51 @@ internal sealed partial class NightThreeScene
         if(guardItems.Length>0)
         {
             Bounds book=BoundsOf(guardItems.Last().gameObject);
+            packedDeskContact=new Vector3(book.center.x,book.min.y,book.center.z);
             AddTarget("Sort and pack the former guard's belongings",book.center+new Vector3(-.04f,.12f,.015f),
                 new Vector3(.48f,.16f,.36f),()=>AtWork&&!Has("n3.storage.packed"),PackBelongings);
+            AddTarget("Pick up the packed box",packedDeskContact+Vector3.up*.18f,new Vector3(.48f,.35f,.48f),
+                ()=>AtWork&&Has("n3.storage.packed")&&!Has("n3.storage.carried")&&!Has("n3.storage.done"),()=>
+                {
+                    Mark("n3.storage.carried");
+                    story.Presentation.Notify("Box collected. Take the Room 602 key from the office key board.");
+                });
         }
-        var parts=SceneObjects<Transform>();
-        var entrance=parts.Where(t=>t.name=="Apartment Door").OrderBy(t=>Vector3.Distance(t.position,StoreEntry)).FirstOrDefault();
-        if(entrance!=null&&Vector3.Distance(entrance.position,StoreEntry)<.25f)
-            ConfigureStorageEntrance(entrance,parts);
-        Material plywood=RoomMaterial(new Color(.21f,.15f,.091f));
-        Material masonry=RoomMaterial(new Color(.34f,.33f,.25f));
-        Prop("604 storage floor",new Vector3(2.90f,14.45f,5.05f),new Vector3(1.87f,.10f,1.8f),masonry,true);
-        Prop("604 storage rear",new Vector3(3.88f,15.78f,5.05f),new Vector3(.12f,2.55f,1.82f),masonry,true);
-        Prop("604 storage side A",new Vector3(2.93f,15.78f,4.16f),new Vector3(1.94f,2.55f,.12f),masonry,true);
-        Prop("604 storage side B",new Vector3(2.93f,15.78f,5.94f),new Vector3(1.94f,2.55f,.12f),masonry,true);
-        Prop("604 storage ceiling",new Vector3(2.93f,17.09f,5.05f),new Vector3(1.94f,.12f,1.82f),masonry,true);
-        Prop("604 stock shelf",new Vector3(3.53f,15.32f,shelfZ),new Vector3(.64f,.08f,1.14f),plywood,true);
-        Prop("604 stock shelf upper",new Vector3(3.54f,16.02f,shelfZ),new Vector3(.66f,.06f,1.14f),plywood,true);
-        foreach(float z in new[]{4.58f,5.67f})
-            Prop("604 shelf support",new Vector3(3.53f,15.30f,z),new Vector3(.63f,1.6f,.06f),plywood,true);
-        var light=new GameObject("604 service lamp").AddComponent<Light>();
-        light.transform.SetParent(transform,false);light.transform.position=new Vector3(3.38f,16.91f,5.15f);
-        light.type=LightType.Point;light.range=2.9f;light.shadows=LightShadows.Hard;light.intensity=.79f;light.color=new Color(.91f,.85f,.68f);
-        AddTarget("Open Room 604 storage",StoreEntry+new Vector3(-.06f,1.03f,0),new Vector3(.23f,.52f,.68f),
-            ()=>AtWork&&!storeOpen&&Has("n3.storage.packed"),()=>storeOpen=true);
-        AddTarget("Store the former guard's belongings",new Vector3(shelfX+.10f,15.49f,shelfZ),new Vector3(.27f,.27f,.70f),
-            ()=>AtWork&&storeOpen&&Has("n3.storage.packed")&&!Has("n3.storage.done"),StoreBelongings);
-        shelfContents=guardItems.Select((item,i)=>ShelfCopy(item,i)).ToArray();
+        storageDoor=SceneObjects<RoomAccessLock>().FirstOrDefault(door=>door.roomNumber=="602");
+        var room=SceneObjects<Transform>().FirstOrDefault(part=>part.name=="Room 602");
+        if(storageDoor?.entrance==null||room==null)return;
+        packedBox=MakeStoredCarton(room,transform,.39f);
+        if(packedBox==null)return;
+        packedBox.gameObject.SetActive(false);
+        AddTarget("Store the former guard's belongings",StorageContact+Vector3.up*.24f,new Vector3(.85f,.48f,.78f),
+            CanStoreBelongings,StoreBelongings);
     }
 
-    Transform ShelfCopy(Transform item,int index)
+    internal static Transform MakeStoredCarton(Transform room,Transform parent,float width=.39f)
     {
-        var copy=Instantiate(item,transform,true);
-        copy.name=item.name+" · 604 storage";
-        foreach(var script in copy.GetComponentsInChildren<MonoBehaviour>())script.enabled=false;
-        foreach(var collider in copy.GetComponentsInChildren<Collider>())collider.enabled=false;
-        copy.rotation=Quaternion.Euler(index==0?68:0,90,0);
-        Bounds bounds=BoundsOf(copy.gameObject);
-        Vector3 target=new Vector3(3.49f,15.365f,4.72f+index*.38f);
-        copy.position+=new Vector3(target.x-bounds.center.x,target.y-bounds.min.y,target.z-bounds.center.z);
-        copy.gameObject.SetActive(false);
-        return copy;
+        var carton=room.Cast<Transform>().FirstOrDefault(part=>part.name=="Delivery Carton");
+        if(carton==null)return null;
+        var box=Instantiate(carton,parent,true);
+        box.name="Former guard's packed belongings";
+        foreach(var script in box.GetComponentsInChildren<MonoBehaviour>())script.enabled=false;
+        foreach(var collider in box.GetComponentsInChildren<Collider>())collider.enabled=false;
+        foreach(var body in box.GetComponentsInChildren<Rigidbody>()){body.isKinematic=true;body.detectCollisions=false;}
+        box.rotation=Quaternion.Euler(0,-8,0);
+        var bounds=BoundsOf(box.gameObject);
+        box.localScale*=width/Mathf.Max(.01f,Mathf.Max(bounds.size.x,bounds.size.z));
+        SeatCarton(box,StorageContact);
+        return box;
     }
 
-    void ConfigureStorageEntrance(Transform entrance,Transform[] parts)
+    static void SeatCarton(Transform box,Vector3 contact)
     {
-        foreach(var child in entrance.GetComponentsInChildren<Transform>())
-        {
-            if(child.name!="Door Leaf"&&child.name!="Security Gate")continue;
-            bool original=child.gameObject.activeSelf;
-            restore.Add(()=>{if(child!=null)child.gameObject.SetActive(original);});
-            if(child.name=="Door Leaf")
-            {
-                storeDoor=new GameObject("Storage hinge").transform;
-                storeDoor.SetParent(transform,false);storeDoor.position=new Vector3(1.945f,14.5f,5.44f);
-                var leaf=Instantiate(child,storeDoor,true);leaf.name="Room 604 door leaf";
-            }
-            child.gameObject.SetActive(false);
-        }
-        const float from=4.62f,to=5.48f;
-        foreach(var part in parts)
-        {
-            string parent=part.parent?.name;
-            if((parent!="Residential Corridor"&&parent!="Opening 602")||
-                (part.name!="Tiled Wall"&&part.name!="Plaster Wall"&&part.name!="Skirting")||
-                Mathf.Abs(part.position.x-2.09f)>.17f||part.position.y<14.49f||part.position.y>17.09f||
-                !part.TryGetComponent<BoxCollider>(out var wall))continue;
-            Bounds bounds=wall.bounds;
-            if(bounds.min.z>=from||bounds.max.z<=to)continue;
-            void Keep(float a,float b)
-            {
-                var copy=Instantiate(part,transform,true);copy.name=part.name+" · beside 604";
-                Vector3 scale=copy.localScale;scale.z*=(b-a)/bounds.size.z;copy.localScale=scale;
-                copy.position+=Vector3.forward*((a+b)*.5f-bounds.center.z);
-            }
-            Keep(bounds.min.z,from);Keep(to,bounds.max.z);
-            part.gameObject.SetActive(false);
-            restore.Add(()=>{if(part!=null)part.gameObject.SetActive(true);});
-        }
+        var bounds=BoundsOf(box.gameObject);
+        box.position+=contact-new Vector3(bounds.center.x,bounds.min.y,bounds.center.z);
     }
+
+    bool CanStoreBelongings()=>AtWork&&storageDoor.entrance.open&&
+        (storageDoor.gate==null||storageDoor.gate.open)&&Has("n3.storage.carried")&&!Has("n3.storage.done")&&
+        Position.x>2.19f&&Mathf.Abs(Position.y-StorageContact.y)<.45f;
 
     void PackBelongings()
     {
@@ -370,9 +349,10 @@ internal sealed partial class NightThreeScene
 
     void StoreBelongings()
     {
-        Stage="On the shelf in 604";
+        if(!CanStoreBelongings())return;
+        Stage="Packed box in Room 602";
         Mark("n3.storage.done");
-        story.AddRecord("Former guard's belongings","Packed the jacket, mug and damaged notebook and put them on the storage shelf in Room 604.");
+        story.AddRecord("Former guard's belongings","Packed the jacket, mug and damaged notebook in a box and placed it in the communal storage room, 602.");
     }
 
     void UpdateStorage()
@@ -387,7 +367,10 @@ internal sealed partial class NightThreeScene
                 item.gameObject.SetActive(!packed);
             }
         }
-        foreach(var item in shelfContents)if(item.gameObject.activeSelf!=stored)item.gameObject.SetActive(stored);
-        if(storeDoor!=null)storeDoor.rotation=Quaternion.RotateTowards(storeDoor.rotation,Quaternion.Euler(0,storeOpen?-80:0,0),Time.deltaTime*110);
+        if(packedBox==null)return;
+        bool display=stored||packed&&!Has("n3.storage.carried");
+        if(packedBox.gameObject.activeSelf==display&&(!display||stored==(packedBox.position.y>10)))return;
+        packedBox.gameObject.SetActive(display);
+        if(display)SeatCarton(packedBox,stored?StorageContact:packedDeskContact);
     }
 }

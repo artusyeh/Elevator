@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 public sealed class PhoneManagement : MonoBehaviour
@@ -7,6 +8,8 @@ public sealed class PhoneManagement : MonoBehaviour
     public Text[] taskStatuses,requestStatuses;
     public GameObject taskList,taskDetail;
     public Text detailTitle,detailBody;
+    Button discrepancyButton;
+    int selectedTask=-1;
     static readonly Dictionary<string,PhoneManagementData.TaskStatus> taskState=new Dictionary<string,PhoneManagementData.TaskStatus>();
     static readonly Dictionary<string,string> requestState=new Dictionary<string,string>();
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]static void ResetSession(){taskState.Clear();requestState.Clear();}
@@ -23,10 +26,124 @@ public sealed class PhoneManagement : MonoBehaviour
     }
     public void ShowTask(int index)
     {
-        if(index<0||index>=data.assignments.Length)return;var task=data.assignments[index];detailTitle.text=task.title;detailBody.text=task.location+"\n\n"+StatusLabel(GetTaskStatus(task.id))+"\n\n"+task.description;
+        if(data==null||index<0||index>=data.assignments.Length)return;
+        selectedTask=index;
+        taskList.SetActive(false);taskDetail.SetActive(true);
+        if(data.assignments[index].id=="n3.records")StoryDirector.Active?.ReviewMaintenanceDiscrepancy();
+        RefreshOpenTask();
+    }
+
+    internal void RefreshOpenTask()
+    {
+        int index=selectedTask;
+        if(taskDetail==null||!taskDetail.activeSelf||data==null||index<0||index>=data.assignments.Length)return;
+        var task=data.assignments[index];
+        var story=StoryDirector.Active;
+        detailTitle.text=task.title;
+        detailBody.text=task.location+"\n\n"+StatusLabel(GetTaskStatus(task.id))+"\n\n"+task.description;
         var report=System.Array.Find(data.requests??System.Array.Empty<PhoneManagementData.Request>(),item=>item.reference==task.reportReference);
         if(report!=null)detailBody.text+="\n\n"+report.reference+"  ·  "+report.time+"\n"+task.reportSource+"\n"+report.title;
-        taskList.SetActive(false);taskDetail.SetActive(true);
+        if(story?.state!=null&&!NarrativeWork.Finished(story.state,task.id))
+        {
+            if(task.id.EndsWith(".patrol"))
+            {
+                var itinerary=story.state.night==1?new[]{2,4}:Enumerable.Range(2,5);
+                var floors=itinerary.Where(floor=>!story.Has("n"+story.state.night+".patrol."+floor)).ToArray();
+                if(floors.Length>0)detailBody.text+="\n\nFloors remaining — "+string.Join(", ",floors.Select(floor=>floor+"F"));
+            }
+            else if(task.requirements.Length>1)
+            {
+                var remaining=NarrativeWork.RemainingChecks(story.state,task).Select(CheckLabel);
+                detailBody.text+="\n\nStill to do\n"+string.Join("\n",remaining.Select(label=>"• "+label));
+            }
+            if(task.id=="n4.clean")
+            {
+                string[] materials={"Entrance charm","Window papers","Salt line"};
+                var left=materials.Where((_,i)=>!story.Has("n4.protection."+i));
+                detailBody.text+="\n\nStill in place — "+string.Join(", ",left);
+            }
+        }
+        string action=task.id switch
+        {
+            "n3.records"=>"Report discrepancy",
+            "n4.clean"=>"Report suspicious request",
+            "n4.report"=>"File incident report",
+            _=>null
+        };
+        if(action!=null&&discrepancyButton==null)
+        {
+            var template=GetComponent<PhoneNarrativeBridge>().beginButton;
+            var button=Instantiate(template,taskDetail.transform,false);
+            button.name="Report discrepancy";
+            discrepancyButton=button.GetComponent<Button>();
+            discrepancyButton.onClick=new Button.ButtonClickedEvent();
+            var target=discrepancyButton;
+            target.onClick.AddListener(ActivateTaskReport);
+            var navigation=button.GetComponent<PhoneNavigationButton>();
+            if(navigation!=null){navigation.enabled=false;Destroy(navigation);}
+            var rect=(RectTransform)button.transform;
+            rect.anchorMin=rect.anchorMax=new Vector2(.5f,.5f);
+            rect.anchoredPosition=new Vector2(0,-420);
+            rect.sizeDelta=new Vector2(620,64);
+            var label=button.GetComponentInChildren<Text>(true);
+            label.rectTransform.sizeDelta=new Vector2(600,58);
+        }
+        if(discrepancyButton==null)return;
+        discrepancyButton.gameObject.SetActive(action!=null);
+        if(action==null)return;
+        discrepancyButton.gameObject.name=action;
+        discrepancyButton.GetComponentInChildren<Text>(true).text=action;
+        discrepancyButton.interactable=story?.Working==true&&(task.id switch
+        {
+            "n3.records"=>story.Has("n3.records.reviewed")&&!story.Has("n3.records.reported"),
+            "n4.clean"=>story.Has("n4.call.done")&&!story.Has("n4.cleaned")&&!story.Has("n4.refused")&&!story.Has("n4.yuri.missing"),
+            "n4.report"=>story.Has("n4.denial.done")&&!story.Has("n4.incident.filed"),
+            _=>false
+        });
     }
-    public void ShowList(){if(taskList!=null)taskList.SetActive(true);if(taskDetail!=null)taskDetail.SetActive(false);Refresh();}
+
+    void ActivateTaskReport()
+    {
+        var director=StoryDirector.Active;
+        if(director==null||selectedTask<0||selectedTask>=data.assignments.Length)return;
+        switch(data.assignments[selectedTask].id)
+        {
+            case "n3.records":director.ReportMaintenanceDiscrepancy();break;
+            case "n4.clean":director.ReportSuspiciousRequest();break;
+            case "n4.report":director.FileDisappearanceIncident();break;
+        }
+        RefreshOpenTask();
+    }
+
+    static string CheckLabel(WorkRequirement check)=>check.interaction.target switch
+    {
+        "security.monitors"=>"Inspect the CCTV monitor",
+        "CCTV Cameras"=>check.interaction.value=="off"?"Switch CCTV power off":"Restore CCTV power",
+        "n2.latch.inspect"=>"Inspect the latch at Room 201",
+        "n2.latch.fixed"=>"Tighten the latch using the utility-room screwdriver",
+        "n2.salt.checked"=>"Inspect the salt line",
+        "n2.charm.checked"=>"Inspect the paper charm",
+        "n2.note.taken"=>"Collect Mrs. Sato's note",
+        "n2.note.delivered"=>"Deliver the note to Yuri",
+        "n2.washer.checked"=>"Inspect the washing machine",
+        "n2.washer.unplugged"=>"Unplug the machine at its socket",
+        "n3.404.first"=>"Speak to Room 404",
+        "n3.404.done"=>"Check the corridor and follow up with 404",
+        "n3.sato.done" or "n4.sato.done"=>"Speak with Mrs. Sato at 201",
+        "n4.yuri.done"=>"Speak with Yuri at 503",
+        "n3.protection.201"=>"Inspect the paper charm at 201",
+        "n3.protection.201.salt"=>"Inspect the salt line at 201",
+        "n3.protection.503"=>"Inspect the paper at 503",
+        "n3.cctv.burst"=>"Inspect the CCTV monitors",
+        "n3.cctv.white.done"=>"Check the 4F feed and switch away if needed",
+        "n3.cctv.office.done"=>"Check the abnormal feed and cut it if needed",
+        "n3.storage.packed"=>"Pack the former guard's belongings",
+        "n3.storage.carried"=>"Pick up the packed box",
+        "n3.storage.done"=>"Leave the box inside Room 602",
+        "n3.register.seen"=>"Read the physical visitor register",
+        "n3.records.reviewed"=>"Review the maintenance discrepancy on the phone",
+        "n3.records.reported"=>"Select Report discrepancy",
+        _=>check.id.Replace('-',' ')
+    };
+    public void ShowList(){selectedTask=-1;if(taskList!=null)taskList.SetActive(true);if(taskDetail!=null)taskDetail.SetActive(false);Refresh();}
 }

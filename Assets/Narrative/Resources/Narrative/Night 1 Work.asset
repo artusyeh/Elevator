@@ -229,6 +229,34 @@ MonoBehaviour:
       circuit: {fileID: 0}
       audio: {fileID: 0}
       sequence: {fileID: 0}
+  - id: n1.patrol
+    title: Patrol the residential floors
+    location: 2F and 4F corridors
+    description: Walk through both main corridor areas on each floor, between the lift and the far end.
+    status: 3
+    requiredForCloseout: 1
+    checksInAnyOrder: 1
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n1.patrol.2
+      interaction:
+        kind: 0
+        target: n1.patrol.2
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n1.patrol.4
+      interaction:
+        kind: 0
+        target: n1.patrol.4
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
   - id: entrance
     time: 05:45
     title: Shift closeout

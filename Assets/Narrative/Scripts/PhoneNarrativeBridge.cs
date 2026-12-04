@@ -36,35 +36,6 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
     void Awake()
     {
         apps=GetComponent<PhoneApplications>();controls=GetComponent<PhoneControls>();manager=GetComponent<PhoneManagement>();
-        if(beginButton!=null)StyleShiftButton(beginButton);
-    }
-
-    public static void StyleShiftButton(GameObject button)
-    {
-        var border=button.GetComponent<PhoneIcon>();
-        var label=button.GetComponentInChildren<Text>(true);
-        if(border==null||label==null)return;
-        border.color=new Color(.55f,.58f,.61f);
-        border.cornerRadius=.09f;
-        border.rectTransform.sizeDelta=new Vector2(248,58);
-        var frame=new GameObject("Shift button face",typeof(RectTransform),typeof(PhoneIcon));
-        frame.transform.SetParent(button.transform,false);
-        frame.transform.SetAsFirstSibling();
-        var fill=frame.GetComponent<PhoneIcon>();
-        fill.rectTransform.anchorMin=Vector2.zero;
-        fill.rectTransform.anchorMax=Vector2.one;
-        fill.rectTransform.offsetMin=new Vector2(2,2);
-        fill.rectTransform.offsetMax=new Vector2(-2,-2);
-        fill.color=new Color(.15f,.18f,.20f);
-        fill.cornerRadius=.075f;
-        var selectable=button.GetComponent<Button>();
-        var colors=selectable.colors;
-        colors.highlightedColor=new Color(.94f,.95f,.96f);
-        colors.pressedColor=new Color(.63f,.65f,.70f);
-        selectable.colors=colors;
-        fill.raycastTarget=false;
-        label.color=new Color(.91f,.92f,.93f);
-        label.fontStyle=FontStyle.Normal;
     }
     void OnEnable(){StoryDirector.Changed+=Refresh;}
     void OnDisable(){StoryDirector.Changed-=Refresh;}
@@ -79,7 +50,12 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
         if(dashboardNight!=null)dashboardNight.text="Night "+director.state.night.ToString("00")+" · "+director.definition.shiftLabel;
         if(dashboardStatus!=null)dashboardStatus.text=director.ShiftStatus;
         if(dashboardNoticeTitle!=null)dashboardNoticeTitle.text=director.ManagementNoticeTitle;
-        if(dashboardNoticeBody!=null)dashboardNoticeBody.text=director.ManagementNotice;
+        if(dashboardNoticeBody!=null)
+        {
+            string closeout=director.CurrentId is "return" or "returnkey" or "closeout" or "report" or "leave"?
+                director.ShiftCloseoutBlocker():null;
+            dashboardNoticeBody.text=closeout??director.ManagementNotice;
+        }
         if(dashboardFooter!=null)dashboardFooter.text=director.definition.staffPortalName+" · Staff portal";
         if(controls!=null&&controls.IsOpen&&apps.CurrentPage==PhoneApplications.Page.Conversation)RenderMessages(director);
         for(int i=0;i<contactNames.Length;i++)
@@ -184,6 +160,7 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
                 for(int i=0;i<taskCount;i++){var (task,index)=tasks[i];var row=Row(taskTemplate,taskContent,-110-i*230,index);row.name="Assignment · "+task.id;row.time.gameObject.SetActive(false);row.title.text=task.title;row.location.text=task.location;manager.taskStatuses[index]=row.status;}
             }
             foreach(var (task,index) in tasks)manager.taskStatuses[index].text=PhoneManagement.StatusLabel(manager.GetTaskStatus(task.id));
+            manager.RefreshOpenTask();
             var ordinaryRequests=data.requests.Where(r=>r.postedAtHandover||director.state.requests.Any(s=>s.id==r.reference));
             var requests=transientRequest!=null?ordinaryRequests.Prepend(transientRequest).ToArray():ordinaryRequests.ToArray();
             if(requestCount!=requests.Length)
@@ -194,6 +171,11 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
                     var item=requests[i];
                     var row=Row(requestTemplate,maintenanceContent,-150-i*305,i);
                     row.name=item.reference;row.time.text=item.reference+"  ·  "+item.time;row.title.text=item.title;row.location.text=item.location;row.body.text=item.description;
+                    if(item.reference=="N3-ERR")
+                    {
+                        var navigation=row.GetComponent<PhoneNavigationButton>();
+                        navigation.action=PhoneNavigationButton.Action.RecordDiscrepancy;
+                    }
                     if(item!=transientRequest)continue;
                     row.GetComponent<PhoneNavigationButton>().action=PhoneNavigationButton.Action.OpenTransientRequest;
                     row.GetComponent<PhoneIcon>().raycastTarget=true;
@@ -209,7 +191,13 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
                 Clear(recordsContent);recordCount=director.state.records.Count;recordsContent.sizeDelta=new Vector2(720,Mathf.Max(940,recordCount*275+25));
                 for(int i=0;i<recordCount;i++){var item=director.state.records[i];var row=Row(recordTemplate,recordsContent,-135-i*275,i);row.time.text=item.time+"  ·  "+item.location;row.title.text=item.title;row.body.text=item.description.Length>140?item.description.Substring(0,137)+"…":item.description;}
             }
-            beginButton.SetActive(director.CurrentId=="begin");reportButton.SetActive(director.CurrentId=="report");if(director.CurrentId!="report")reportForm.SetActive(false);
+            bool reportReady=director.CurrentId=="report";
+            beginButton.SetActive(director.CurrentId=="begin"||reportReady);
+            beginButton.GetComponentInChildren<Text>(true).text=reportReady?"Submit report":"Start shift";
+            beginButton.GetComponent<PhoneNavigationButton>().action=reportReady?
+                PhoneNavigationButton.Action.ShowReport:PhoneNavigationButton.Action.BeginShift;
+            reportButton.SetActive(reportReady);
+            if(!reportReady)reportForm.SetActive(false);
         }
         finally{refreshing=false;}
     }
@@ -329,7 +317,13 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
         if(!StoryActive||index<0||index>=StoryDirector.Active.state.records.Count)return;var record=StoryDirector.Active.state.records[index];var doc=ScriptableObject.CreateInstance<NarrativeDocument>();doc.title=record.title;doc.body=record.time+"\n"+record.location+"\n\n"+record.description;StoryDirector.Active.Presentation.Read(doc);Destroy(doc);
     }
     public void BeginShift()=>StoryDirector.Active?.TryBeginShift();
-    public void ShowReport(){reportInput.text="";reportForm.SetActive(true);}
+    public void ShowReport()
+    {
+        if(StoryDirector.Active?.CurrentId!="report")return;
+        apps.Open(PhoneApplications.Page.Records);
+        reportInput.text="";
+        reportForm.SetActive(true);
+    }
     public void CancelReport(){reportForm.SetActive(false);}
     public void SubmitReport(){if(StoryActive&&StoryDirector.Active.TrySubmitReport(reportInput.text))reportForm.SetActive(false);}
     public void TickReading(float dt)

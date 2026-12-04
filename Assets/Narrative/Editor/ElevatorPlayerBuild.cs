@@ -1,0 +1,40 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+public static class ElevatorPlayerBuild
+{
+    public const string Output="G:/Codex/Artifacts/The Elevator/Full Build/Elevator Horror.exe";
+
+    [MenuItem("Horror Game/Build/Full Game (Windows, Playtest Shortcuts)")]
+    public static void Build()
+    {
+        if(EditorApplication.isPlayingOrWillChangePlaymode||EditorApplication.isCompiling)
+            throw new BuildFailedException("Exit Play Mode and finish compilation before building.");
+        var scenes=EditorBuildSettings.scenes.Where(scene=>scene.enabled).Select(scene=>scene.path).ToArray();
+        if(scenes.Length==0||scenes[0]!="Assets/Scenes/Main Menu.unity")
+            throw new BuildFailedException("The full game must start at Main Menu.");
+        foreach(string required in new[]{"Assets/Scenes/Alley.unity","Assets/Scenes/Apartment.unity"})
+            if(!scenes.Contains(required))throw new BuildFailedException("Missing gameplay scene: "+required);
+        foreach(int night in Enumerable.Range(1,4))
+            if(Resources.Load<NightDefinition>("Narrative/Night "+night)==null)
+                throw new BuildFailedException("Missing Night "+night+" content.");
+        string defines=PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.Standalone);
+        if(defines.Split(';').Contains(ApartmentShowcase.BuildDefine))
+            throw new BuildFailedException("Remove the apartment-showcase define before building the full game.");
+        Directory.CreateDirectory(Path.GetDirectoryName(Output));
+        var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
+            scenes=scenes,locationPathName=Output,target=BuildTarget.StandaloneWindows64,
+            targetGroup=BuildTargetGroup.Standalone,
+            options=BuildOptions.CompressWithLz4|BuildOptions.DetailedBuildReport,
+            extraScriptingDefines=new[]{"ELEVATOR_PLAYTEST_SHORTCUTS"}
+        });
+        if(report.summary.result!=BuildResult.Succeeded)
+            throw new BuildFailedException("Full game build "+report.summary.result+" with "+report.summary.totalErrors+" errors.");
+        Debug.Log("Full game built at "+Output+" | Main Menu, Nights 1–4 | L and 1 shortcuts | "+report.summary.totalSize+" bytes");
+    }
+}

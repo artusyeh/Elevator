@@ -52,27 +52,49 @@ public static partial class NightOnePlaytest
     [MenuItem("Horror Game/Narrative/Run Night 1 Acceptance Test")]
     public static void Start()
     {
-        if(!Application.isPlaying){Result="Enter Play Mode first.";return;}EditorApplication.isPaused=false;routines.Clear();passed.Clear();
         string presentation=Environment.GetEnvironmentVariable("ELEVATOR_PRESENTATION_TEST");
-        routines.Push(Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_START")=="4"?RunNightFourOnly():
+        StartRoutine(Environment.GetEnvironmentVariable("ELEVATOR_REPAIR_TEST") switch
+        {
+            "records"=>RunRecordChecks(),
+            "electrical"=>RunRoom402Checks(),
+            "residents"=>RunResidentConversationChecks(),
+            "night4-routes"=>RunNightFourRepairRoutes(),
+            "night4-power"=>RunNightFourPowerChecks(),
+            "room404"=>RunRoom404Checks(),
+            "night2-tube"=>RunNightTwoTubeCheck(),
+            "night3-cctv"=>RunNightThreeCctvAfterRecord(),
+            _=>Environment.GetEnvironmentVariable("ELEVATOR_ROOM_TASKS_TEST")=="1"?RunRoomTaskChecks():
+            Environment.GetEnvironmentVariable("ELEVATOR_NIGHT4_WELFARE_TEST")=="1"?RunWelfareChecks():
+            Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_START")=="4"?RunNightFourOnly():
             Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_START")=="3"?RunNightThreeOnly():
             Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_START")=="2"?RunNightTwoOnly():
             !string.IsNullOrEmpty(presentation)?RunPresentation(presentation):
             Environment.GetEnvironmentVariable("ELEVATOR_OFFICE_CLOSEOUT_ONLY")=="1"?RunOfficeCloseoutOnly():
-            Environment.GetEnvironmentVariable("ELEVATOR_DESK_ONLY")=="1"?RunDeskOnly():Run());
+            Environment.GetEnvironmentVariable("ELEVATOR_DESK_ONLY")=="1"?RunDeskOnly():Run()
+        });
+    }
+    static void StartRoutine(IEnumerator routine)
+    {
+        if(!Application.isPlaying){Result="Enter Play Mode first.";return;}
+        EditorApplication.isPaused=false;
+        routines.Clear();
+        passed.Clear();
+        routines.Push(routine);
         waitUntil=0;Result="Running";oldBackground=Application.runInBackground;Application.runInBackground=true;EditorApplication.update-=Update;EditorApplication.update+=Update;
     }
     static void Update()
     {
         EditorApplication.QueuePlayerLoopUpdate();if(EditorApplication.timeSinceStartup<waitUntil)return;
         try{if(routines.Count==0){Finish("PASS: "+string.Join("; ",passed));return;}var routine=routines.Peek();if(!routine.MoveNext()){routines.Pop();return;}var nested=routine.Current as IEnumerator;if(nested!=null)routines.Push(nested);else if(routine.Current is float)waitUntil=EditorApplication.timeSinceStartup+(float)routine.Current;}
-        catch(Exception error){Finish("FAIL: "+error);Debug.LogError(Result);}
+        catch(Exception error){Finish("FAIL: "+error+Environment.NewLine+"Passed: "+string.Join("; ",passed));Debug.LogError(Result);}
     }
     static void Finish(string result)
     {
         Result=result;
         EditorApplication.update-=Update;
         Application.runInBackground=oldBackground;
+        if(!Application.isBatchMode&&result.StartsWith("PASS:"))Debug.Log(result);
+        if(Environment.GetEnvironmentVariable("ELEVATOR_EDITOR_CHECKPOINT_DIRECTORY")==null)return;
         string directory=Path.GetDirectoryName(StoryDirector.CheckpointPath);
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory,"Night1Acceptance.txt"),result);
@@ -90,7 +112,7 @@ public static partial class NightOnePlaytest
     static PhoneControls Phone=>UnityEngine.Object.FindFirstObjectByType<PhoneControls>();
     static void Check(bool condition,string description){if(!condition)throw new Exception(description+" (step "+(Director?.CurrentId??"menu")+")");passed.Add(description);}
     static IEnumerator WaitStep(string id,float timeout=15)
-    {double end=EditorApplication.timeSinceStartup+timeout;while(Director==null||Director.CurrentId!=id){if(EditorApplication.timeSinceStartup>end)throw new Exception("Expected "+id+", got "+(Director==null?"no director":Director.CurrentId));yield return null;}}
+    {double end=EditorApplication.timeSinceStartup+timeout;while(Director==null||Director.CurrentId!=id){if(EditorApplication.timeSinceStartup>end)throw new Exception("Expected "+id+", got "+(Director==null?"no director":Director.CurrentId)+"; "+Director?.ShiftCloseoutBlocker());yield return null;}}
     static IEnumerator Until(Func<bool> condition,string description,float timeout=15)
     {
         double end=EditorApplication.timeSinceStartup+timeout;
@@ -484,7 +506,7 @@ public static partial class NightOnePlaytest
 
         var desk=UnityEngine.Object.FindFirstObjectByType<OfficeDeskDuty>();
         var ito=UnityEngine.Object.FindFirstObjectByType<DeskNpcEncounter>().scenarios
-            .Single(scenario=>scenario.visit.id=="ito").visit;
+            .Single(scenario=>scenario.visit.id=="ito"&&scenario.night==Director.state.night).visit;
         var reception=UnityEngine.Object.FindObjectsByType<ReceptionControl>(FindObjectsSortMode.None)
             .Single(item=>!item.visitorSide);
         var windowApproach=new Vector3(-2.72f,.05f,4.69f);
@@ -878,6 +900,7 @@ public static partial class NightOnePlaytest
             yield return Ride(1);
             yield return CameraWork(false);
         }
+        foreach(int floor in new[]{2,4})yield return WalkCorridor(floor);
         yield return WaitStep("return");
         if(!fourthFirst)yield return Ride(1);
         Position(new Vector3(-4.05f,.05f,5.75f));

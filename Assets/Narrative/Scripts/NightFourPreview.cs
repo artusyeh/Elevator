@@ -40,6 +40,12 @@ internal sealed partial class NightFourScene
             yield break;
         }
         Mark("leak.done");
+        if(id=="N4-SUPPLY")
+        {
+            if(supply!=null)Aim(supply.position+new Vector3(.65f,-.90f,-.91f),supply.position);
+            Stage="Inspect the supply cabinet with E";
+            yield break;
+        }
         Mark("supply.done");
         if(id is "N4-07") { yield return PreviewLift(stage);yield break; }
         if(id is "N4-06" or "N4-09" or "N4-08" or "N4-C01" or "N4-MAIN" or "N4-P03")
@@ -51,6 +57,8 @@ internal sealed partial class NightFourScene
                 yield break;
             }
             Mark("outage");
+            ReleaseEmergencyStairs();
+            AssignPowerRestoration();
             BuildingPower.SetMain(false);
             if(id is "N4-08" or "N4-MAIN")
             {
@@ -82,10 +90,12 @@ internal sealed partial class NightFourScene
             yield break;
         }
         Mark("outage");
+        AssignPowerRestoration();
         Mark("power.restored");
+        Mark("power.return.presentation");
         if(id=="N4-402")
         {
-            BuildingKeys.Collect("Maintenance");
+            BuildingKeys.Collect("Room 402");
             Aim(new Vector3(.91f,8.75f,1.91f),new Vector3(1.94f,9.80f,1.91f));
             Stage="Unlock and check Room 402";
             yield break;
@@ -178,7 +188,7 @@ internal sealed partial class NightFourScene
         {
             Aim(Room503+Vector3.right*.70f,Room503+Vector3.up*.99f);
             OfferProtectionDecision();
-            if(stage==5)RefuseCleaning();
+            if(stage==5){Stage="Report suspicious request in the phone task";yield break;}
             else
             {
                 Mark("protection.0");Mark("protection.1");ApplyProtection();
@@ -206,7 +216,6 @@ internal sealed partial class NightFourScene
     {
         if(lift==null)yield break;
         BuildingKeys.Collect("Stairwell");
-        BuildingKeys.Collect("Maintenance");
         lift.RestoreAtFloor(1);
         var mirror=lift.cabin.GetComponentInChildren<ApartmentMirror>(true);
         var inCabin=lift.cabin.TransformPoint(new Vector3(0,.055f,.73f));
@@ -254,7 +263,8 @@ internal sealed partial class NightFourScene
             "N4-18"=>Has("yuri.missing")&&sequence==null,"N4-P01"=>Has("phone.changed"),"N4-P02"=>Has("yuri.text.gone"),
             "N4-P03"=>Has("flashlight.done"),"N4-C01"=>Has("stair.camera.captured"),"N4-MAIN"=>Has("power.restored"),
             "N4-402"=>Has("402.done"),"N4-SATO"=>Has("sato.done"),"N4-CLEAN"=>Has("cleaned"),"N4-REFUSE"=>Has("refused"),
-            "N4-DENIAL"=>Has("denial.done"),"N4-END"=>story.state.completed,_=>false
+            "N4-DENIAL"=>Has("incident.filed"),"N4-END"=>story.state.completed,
+            "N4-SUPPLY"=>Has("supply.done"),_=>false
         };
     }
 }

@@ -53,6 +53,7 @@ public static partial class ApartmentBuilder
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
+            UpdateReturningVisitors();
         }
         finally{if(opened)EditorSceneManager.CloseScene(scene,true);}
     }

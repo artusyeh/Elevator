@@ -14,7 +14,7 @@ internal static class ResidentDoorway
         bool doorClosed=!inner.open,doorLocked=inner.locked;
         bool gateClosed=gate!=null&&!gate.open,gateLocked=gate!=null&&gate.locked;
         Vector3 sill=access.transform.position;
-        var outward=Vector3.right;
+        var outward=sill.x<0?Vector3.right:Vector3.left;
         var inside=sill-outward*.72f+Vector3.up*.09f;
         var hallway=sill+outward*.58f+Vector3.up*.025f;
         try
@@ -36,7 +36,15 @@ internal static class ResidentDoorway
                 yield return WaitForLeaf(gate.leaf,gate.openingAngle,gate.degreesPerSecond);
             }
             yield return Walk(resident,actor,hallway);
-            if(resident.position.x<hallway.x-.13f)yield break;
+            if(Vector3.Dot(resident.position-hallway,outward)<-.13f)
+            {
+                // Allow the conversation at the threshold if Aki is standing in the doorway.
+                if(Vector3.Distance(resident.position,sill)>.42f)
+                {
+                    StoryDirector.Active?.Presentation.Notify("Give them room to open the door, then knock again.");
+                    yield break;
+                }
+            }
             yield return speak();
             yield return Walk(resident,actor,new Vector3(hallway.x,hallway.y,sill.z));
             yield return Walk(resident,actor,inside);

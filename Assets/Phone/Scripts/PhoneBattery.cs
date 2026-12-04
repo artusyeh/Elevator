@@ -23,7 +23,9 @@ public sealed class PhoneBattery : MonoBehaviour
     PhoneControls controls;
     public float Charge=>initialized?charge:startingPercentage;
     public int Percentage=>Charge<=0?0:Mathf.Clamp(Mathf.CeilToInt(Charge),1,100);
-    public bool CanUse=>Charge>0&&!shutdown&&!IsDocked;
+    public bool EmergencyReserve=>Charge<=0&&StoryDirector.Active?.state?.night==4&&
+        StoryDirector.Active.Has("n4.outage");
+    public bool CanUse=>(Charge>0||EmergencyReserve)&&!shutdown&&!IsDocked;
     public float ScreenBrightness=>!CanUse?0:Charge<=5?lowChargeBrightness:1;
     public static bool IsDocked=>!string.IsNullOrEmpty(dockId);
     public static string DockId=>dockId;
@@ -47,7 +49,7 @@ public sealed class PhoneBattery : MonoBehaviour
         if(previous>20&&charge<=20&&!notified20){notified20=true;notifications.Enqueue(20);lowBattery.Invoke(20);}
         if(previous>10&&charge<=10&&!notified10){notified10=true;notifications.Enqueue(10);lowBattery.Invoke(10);}
         if(!Mathf.Approximately(previous,charge)){chargeChanged.Invoke(charge);Changed?.Invoke(charge);}
-        if(previous>0&&charge<=0){depleted.Invoke();DisableUse();}
+        if(previous>0&&charge<=0){depleted.Invoke();if(!CanUse)DisableUse();}
     }
     public void BeginNight(float percentage){notified20=notified10=false;notifications.Clear();shutdown=false;drainMultiplier=1;SetCharge(percentage);}
     public void ResetForNight(float percentage){dockId=null;chargingRate=0;BeginNight(percentage);DockChanged?.Invoke(false);}

@@ -365,7 +365,7 @@ public sealed class GameShell : MonoBehaviour
     }
     void Controls()
     {
-        var keys=new[]{("W A S D","Move",""),("Mouse","Look",""),("E","Interact",""),
+        var keys=new[]{("W A S D","Move",""),("Mouse","Look",""),("E","Interact",""),("Q","Knock",""),
             ("","Phone","Tab_Key_Dark"),("F","Flashlight",""),("Shift","Sprint",""),("Ctrl","Crouch",""),
             ("","Drag to rotate an inspected object","Mouse_Left_Key_Dark"),("","Back / Pause","Esc_Key_Dark")};
         for(int i=0;i<keys.Length;i++)

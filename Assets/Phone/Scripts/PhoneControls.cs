@@ -32,12 +32,12 @@ public sealed class PhoneControls : MonoBehaviour
         Cursor.lockState=value||OtherInterface?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=value||OtherInterface;
         if(opening)messages?.OnPhoneOpened();
     }
-    public void SetFlashlight(bool value){if(value&&battery!=null&&!battery.CanUse)value=false;flashlight.SetEnabled(value);flashlightState=flashlight.IsOn;presentation.FlashlightActive=flashlightState;presentation.Tick(0);}
+    public void SetFlashlight(bool value){flashlight.SetEnabled(value);flashlightState=flashlight.IsOn;presentation.FlashlightActive=flashlightState;presentation.Tick(0);}
     public void ToggleFlashlight(){SetFlashlight(!flashlight.IsOn);}
     void Update()
     {
         if(GameShell.Paused||GameTransitions.Busy)return;
-        if(battery!=null&&!battery.CanUse){if(IsOpen)SetOpen(false);if(flashlight.IsOn)SetFlashlight(false);}
+        if(battery!=null&&!battery.CanUse){if(IsOpen)SetOpen(false);if(flashlight.IsOn&&!flashlight.CanPowerBeam)SetFlashlight(false);}
         if(OtherInterface){if(IsOpen)SetOpen(false);return;}
         var k=Keyboard.current;if(k==null)return;
         if(k.tabKey.wasPressedThisFrame)SetOpen(!IsOpen);
