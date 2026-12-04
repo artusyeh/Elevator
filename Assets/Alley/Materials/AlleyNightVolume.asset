@@ -21,7 +21,7 @@ MonoBehaviour:
     m_Value: 1.15
   intensity:
     m_OverrideState: 1
-    m_Value: 0.08
+    m_Value: 0.41
   scatter:
     m_OverrideState: 1
     m_Value: 0.35
@@ -133,6 +133,8 @@ MonoBehaviour:
   - {fileID: -4712010481936019348}
   - {fileID: 3710028342963234697}
   - {fileID: 5221148926866577530}
+  - {fileID: 3971169752320627348}
+  - {fileID: 4136414797874693851}
 --- !u!114 &3710028342963234697
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -148,8 +150,58 @@ MonoBehaviour:
   active: 1
   temperature:
     m_OverrideState: 1
-    m_Value: -4
+    m_Value: -38.5
   tint:
+    m_OverrideState: 1
+    m_Value: -16.7
+--- !u!114 &3971169752320627348
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 899c54efeace73346a0a16faa3afe726, type: 3}
+  m_Name: Vignette
+  m_EditorClassIdentifier: 
+  active: 1
+  color:
+    m_OverrideState: 1
+    m_Value: {r: 0, g: 0, b: 0, a: 1}
+  center:
+    m_OverrideState: 1
+    m_Value: {x: 0.5, y: 0.5}
+  intensity:
+    m_OverrideState: 1
+    m_Value: 0.372
+  smoothness:
+    m_OverrideState: 1
+    m_Value: 0.2
+  rounded:
+    m_OverrideState: 1
+    m_Value: 0
+--- !u!114 &4136414797874693851
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 70afe9e12c7a7ed47911bb608a23a8ff, type: 3}
+  m_Name: SplitToning
+  m_EditorClassIdentifier: 
+  active: 1
+  shadows:
+    m_OverrideState: 1
+    m_Value: {r: 0.35599858, g: 0.6037736, b: 0.5506052, a: 1}
+  highlights:
+    m_OverrideState: 1
+    m_Value: {r: 0.8584906, g: 0.3037113, b: 0.3037113, a: 1}
+  balance:
     m_OverrideState: 1
     m_Value: 0
 --- !u!114 &5221148926866577530
