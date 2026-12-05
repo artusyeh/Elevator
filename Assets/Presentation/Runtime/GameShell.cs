@@ -291,9 +291,11 @@ public sealed class GameShell : MonoBehaviour
                 break;
             default:
                 Cycle("Subtitles",y,values.subtitles?"On":"Off",()=>values.subtitles=!values.subtitles,false);
-                Slider("Subtitle size",y-.10f,.8f,1.5f,values.subtitleSize,v=>values.subtitleSize=v);
-                Slider("Camera shake",y-.20f,0,1,values.shake,v=>values.shake=v);
-                Cycle("Reduced flashing",y-.30f,values.reducedFlashing?"On":"Off",()=>values.reducedFlashing=!values.reducedFlashing,false);
+                Slider("Subtitle size",y-.076f,.8f,1.5f,values.subtitleSize,v=>values.subtitleSize=v);
+                Slider("Camera shake",y-.152f,0,1,values.shake,v=>values.shake=v);
+                Cycle("Reduced flashing",y-.228f,values.reducedFlashing?"On":"Off",()=>values.reducedFlashing=!values.reducedFlashing,false);
+                Cycle("Motion Blur",y-.304f,values.disableMotionBlur?"Off":"On",()=>values.disableMotionBlur=!values.disableMotionBlur,false);
+                Cycle("Walking Motion",y-.380f,values.disableWalkingMotion?"Off":"On",()=>values.disableWalkingMotion=!values.disableWalkingMotion,false);
                 break;
         }
         Button("Back","Back",.11f,.092f,.21f,Back,true,theme.muted,35);

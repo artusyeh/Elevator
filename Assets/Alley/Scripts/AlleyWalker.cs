@@ -27,30 +27,19 @@ namespace AlleyStudy
         public ProceduralCameraBob cameraBob = new ProceduralCameraBob();
         [Header("Breathing Animation")]
         public ProceduralBreathing breathing = new ProceduralBreathing();
-        public static bool RealisticCameraMotionEnabled { get; private set; } = true;
-
-        static int lastCameraMotionToggleFrame = -1;
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetCameraMotionPreference()
-        {
-            RealisticCameraMotionEnabled = true;
-            lastCameraMotionToggleFrame = -1;
-        }
+        public static bool RealisticCameraMotionEnabled => !GameOptions.Current.disableWalkingMotion;
 
         public void ToggleRealisticCameraMotion()
         {
-            RealisticCameraMotionEnabled = !RealisticCameraMotionEnabled;
+            GameOptions.Current.disableWalkingMotion = RealisticCameraMotionEnabled;
             cameraBob?.Reset();
+            if (Application.isPlaying) GameOptions.Save();
         }
 
-        internal static void ReadCameraMotionToggle(Keyboard keyboard)
+        void ReadCameraMotionToggle(Keyboard keyboard)
         {
-            if (keyboard == null || !keyboard.backquoteKey.wasPressedThisFrame ||
-                lastCameraMotionToggleFrame == Time.frameCount || TypingInTextField()) return;
-
-            lastCameraMotionToggleFrame = Time.frameCount;
-            RealisticCameraMotionEnabled = !RealisticCameraMotionEnabled;
+            if (keyboard == null || !keyboard.backquoteKey.wasPressedThisFrame || TypingInTextField()) return;
+            ToggleRealisticCameraMotion();
         }
 
         static bool TypingInTextField()
@@ -102,13 +91,13 @@ namespace AlleyStudy
             // Remove last frame's additive pose before any look/crouch/cinematic camera work.
             cameraBob?.Restore();
             GroundVelocity = Vector3.zero;
-            if (Application.isFocused) ReadCameraMotionToggle(Keyboard.current);
             if (!CameraBobAllowed) cameraBob?.Reset();
             if(GameTransitions.Busy||GameShell.Paused)return;
             var narrativeUi=GetComponent<InteractionScanner>();
             if(StoryDirector.Active!=null&&StoryDirector.Active.Opening||narrativeUi!=null&&(narrativeUi.documentOpen||narrativeUi.cutscenePlaying||narrativeUi.menuOpen)){Step(Vector2.zero,Time.deltaTime,false);return;}
             var k = Keyboard.current; var m = Mouse.current;
             if (k == null || m == null || eyes == null) { Step(Vector2.zero, Time.deltaTime, false); return; }
+            if (Application.isFocused) ReadCameraMotionToggle(k);
             var dialogue = StoryDirector.DialogueRestrictions;
             bool canMove = (dialogue & DialogueControls.Movement)==0;
             if(canMove && (Cursor.lockState==CursorLockMode.Locked||phoneInterfaceOpen))TickCrouch(k.leftCtrlKey.isPressed||k.rightCtrlKey.isPressed,Time.deltaTime);

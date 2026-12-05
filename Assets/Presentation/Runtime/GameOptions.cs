@@ -13,6 +13,7 @@ using UnityEngine.SceneManagement;
     public int width,height,display=-1,quality=-1,vsync=-1,fps=60;
     public float brightness=0,sensitivity=1,subtitleSize=1,shake=1;
     public bool subtitles=true,invertY,reducedFlashing;
+    public bool disableMotionBlur,disableWalkingMotion;
 }
 
 public static class GameOptions
