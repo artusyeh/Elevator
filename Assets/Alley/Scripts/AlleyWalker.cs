@@ -23,9 +23,50 @@ namespace AlleyStudy
         internal Vector3 GroundVelocity { get; private set; }
         float standingHeight,standingEyeHeight,bodyBottom;
         readonly Collider[] crouchHits=new Collider[16];
+        [Header("Procedural Camera Movement (toggle with `)")]
+        public ProceduralCameraBob cameraBob = new ProceduralCameraBob();
+        [Header("Breathing Animation")]
+        public ProceduralBreathing breathing = new ProceduralBreathing();
+        public static bool RealisticCameraMotionEnabled { get; private set; } = true;
+
+        static int lastCameraMotionToggleFrame = -1;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetCameraMotionPreference()
+        {
+            RealisticCameraMotionEnabled = true;
+            lastCameraMotionToggleFrame = -1;
+        }
+
+        public void ToggleRealisticCameraMotion()
+        {
+            RealisticCameraMotionEnabled = !RealisticCameraMotionEnabled;
+            cameraBob?.Reset();
+        }
+
+        internal static void ReadCameraMotionToggle(Keyboard keyboard)
+        {
+            if (keyboard == null || !keyboard.backquoteKey.wasPressedThisFrame ||
+                lastCameraMotionToggleFrame == Time.frameCount || TypingInTextField()) return;
+
+            lastCameraMotionToggleFrame = Time.frameCount;
+            RealisticCameraMotionEnabled = !RealisticCameraMotionEnabled;
+        }
+
+        static bool TypingInTextField()
+        {
+            var selected = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject;
+            return selected != null && (selected.GetComponent<UnityEngine.UI.InputField>() != null ||
+                selected.GetComponent("TMP_InputField") != null);
+        }
+
+        AkiPlayerVisual bodyVisual;
+        InteractionScanner cameraScanner;
+        float normalFieldOfView, fallbackGaitPhase;
+        internal float GaitCadenceMultiplier => cameraBob != null ? Mathf.Clamp(cameraBob.cadence, .5f, 1.5f) : 1;
         float pitch;
         float vertical;
-        public void SyncLookPitch(){pitch=eyes.transform.localEulerAngles.x;if(pitch>180)pitch-=360;}
+        public void SyncLookPitch(){cameraBob?.Reset();pitch=eyes.transform.localEulerAngles.x;if(pitch>180)pitch-=360;}
         CharacterController controller;
         void Awake()
         {
@@ -33,7 +74,10 @@ namespace AlleyStudy
             standingHeight = controller.height;
             bodyBottom = controller.center.y - controller.height * .5f;
             standingEyeHeight = eyes.transform.localPosition.y;
+            normalFieldOfView = eyes.fieldOfView;
+            cameraScanner = GetComponent<InteractionScanner>();
             AkiPlayerVisual.Install(this);
+            bodyVisual = GetComponent<AkiPlayerVisual>();
         }
         public void TickCrouch(bool held,float dt)
         {
@@ -52,9 +96,14 @@ namespace AlleyStudy
             var eye=eyes.transform.localPosition;eye.y=Mathf.Lerp(eye.y,held?crouchEyeHeight:standingEyeHeight,blend);eyes.transform.localPosition=eye;
         }
         void OnEnable() { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
-        void OnDisable() { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+        void OnDisable() { cameraBob?.Reset(); GroundVelocity = Vector3.zero; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         void Update()
         {
+            // Remove last frame's additive pose before any look/crouch/cinematic camera work.
+            cameraBob?.Restore();
+            GroundVelocity = Vector3.zero;
+            if (Application.isFocused) ReadCameraMotionToggle(Keyboard.current);
+            if (!CameraBobAllowed) cameraBob?.Reset();
             if(GameTransitions.Busy||GameShell.Paused)return;
             var narrativeUi=GetComponent<InteractionScanner>();
             if(StoryDirector.Active!=null&&StoryDirector.Active.Opening||narrativeUi!=null&&(narrativeUi.documentOpen||narrativeUi.cutscenePlaying||narrativeUi.menuOpen)){Step(Vector2.zero,Time.deltaTime,false);return;}
@@ -78,6 +127,39 @@ namespace AlleyStudy
             Vector2 move = new Vector2((k.dKey.isPressed ? 1 : 0)-(k.aKey.isPressed ? 1 : 0),(k.wKey.isPressed ? 1 : 0)-(k.sKey.isPressed ? 1 : 0));
             Step(canMove?move:Vector2.zero, Time.deltaTime, k.leftShiftKey.isPressed);
         }
+        bool CameraBobAllowed => RealisticCameraMotionEnabled && isActiveAndEnabled && eyes != null && eyes.isActiveAndEnabled &&
+            controller != null && controller.enabled && !seated && Time.timeScale > 0 &&
+            !GameShell.Paused && !GameTransitions.Busy &&
+            (StoryDirector.Active == null || !StoryDirector.Active.Opening) &&
+            (StoryDirector.DialogueRestrictions & (DialogueControls.Movement | DialogueControls.Look)) == 0 &&
+            (cameraScanner == null || (!cameraScanner.documentOpen && !cameraScanner.cutscenePlaying && !cameraScanner.menuOpen)) &&
+            (bodyVisual == null || !bodyVisual.CinematicCamera);
+
+        internal void ApplyCameraBob(float phase, float dt)
+        {
+            if (cameraBob == null) return;
+            if (!CameraBobAllowed) { cameraBob.Reset(); return; }
+            float movingSpeed = controller.isGrounded ? GroundVelocity.magnitude : 0;
+            float zoom = Mathf.InverseLerp(normalFieldOfView, normalFieldOfView * .5f, eyes.fieldOfView);
+            float speedRatio = movingSpeed / Mathf.Max(.1f, speed);
+            cameraBob.Tick(eyes.transform, phase, movingSpeed, speed, CrouchAmount, phoneInterfaceOpen, zoom, dt,
+                breathing != null ? breathing.CameraOffset(speedRatio) : Vector3.zero,
+                breathing != null ? breathing.CameraPitch(speedRatio) : 0);
+        }
+
+        void LateUpdate()
+        {
+            // Advance breathing once, even when camera motion is disabled. The character keeps breathing.
+            if (!GameShell.Paused && !GameTransitions.Busy)
+                breathing?.Tick(GroundVelocity.magnitude / Mathf.Max(.1f, speed), Time.deltaTime);
+            // The full body applies bob before solving the phone hand. Support players without that body too.
+            if (bodyVisual != null && bodyVisual.isActiveAndEnabled) return;
+            if (GroundVelocity.magnitude > .05f)
+                fallbackGaitPhase = Mathf.Repeat(fallbackGaitPhase + Time.deltaTime *
+                    AkiPlayerVisual.GaitCadence(GroundVelocity.magnitude, speed) * GaitCadenceMultiplier, 1);
+            ApplyCameraBob(fallbackGaitPhase, Time.deltaTime);
+        }
+
         void ApplyLook(Vector2 input)
         {
             Vector2 delta=input*sensitivity*GameOptions.Current.sensitivity;
@@ -87,8 +169,10 @@ namespace AlleyStudy
         }
         public void Step(Vector2 input, float dt, bool sprint)
         {
-            if(seated)return;
+            GroundVelocity = Vector3.zero;
+            if(seated || dt <= 0)return;
             if (controller == null) controller = GetComponent<CharacterController>();
+            if (!controller.enabled) return;
             input = Vector2.ClampMagnitude(input, 1);
             vertical = controller.isGrounded && vertical < 0 ? -2 : vertical - 20 * dt;
             Vector3 velocity = (transform.right * input.x + transform.forward * input.y) * speed * (phoneInterfaceOpen?phoneWalkMultiplier:1) * (IsCrouching?crouchSpeedMultiplier:!phoneInterfaceOpen&&sprint?1.55f:1);

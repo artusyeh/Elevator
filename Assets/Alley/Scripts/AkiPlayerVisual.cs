@@ -22,7 +22,7 @@ namespace AlleyStudy
         Transform rig, hips, spine, chest, head, leftEye, rightEye;
         Transform[] bones;
         Quaternion[] restRotations;
-        Vector3 hipsRest, movement, cameraRest;
+        Vector3 hipsRest, movement, cameraRest, chestRestPosition;
         Limb leftArm, rightArm, leftLeg, rightLeg;
         Transform rightClavicle;
         Vector3 clavicleRestPosition;
@@ -57,6 +57,7 @@ namespace AlleyStudy
         Quaternion leftPalmInWrist, rightPalmInWrist, leftFootFacing, rightFootFacing;
         float capsuleBottom, phase, crouch, sit, seatedDrop, seatedFloorHeight, deathFloorHeight, death, gaitReachDrop;
         bool cinematicCamera;
+        internal bool CinematicCamera => cinematicCamera || death > 0;
         internal float GaitPhase => phase;
         internal float DeathLeanSide { get; private set; } = 1;
         float deathSideTravel;
@@ -118,6 +119,7 @@ namespace AlleyStudy
             for (int joint = 0; joint < rightFingers.Length; joint++)
                 rightFingers[joint] = animator.GetBoneTransform(HumanBodyBones.RightThumbProximal + joint);
             hipsRest = hips.localPosition;
+            chestRestPosition = chest.localPosition;
             bones = hips.GetComponentsInChildren<Transform>();
             restRotations = new Quaternion[bones.Length];
             for (int i = 0; i < bones.Length; i++) restRotations[i] = bones[i].localRotation;
@@ -244,6 +246,7 @@ namespace AlleyStudy
             rig.position = new Vector3(transform.position.x,
                 walker.seated ? seatedFloorHeight : FloorHeight(), transform.position.z) - transform.forward * .070f;
             hips.localPosition = hipsRest;
+            chest.localPosition = chestRestPosition;
             if (rightClavicle != null) rightClavicle.localPosition = clavicleRestPosition;
             for (int i = 0; i < bones.Length; i++) bones[i].localRotation = restRotations[i];
 
@@ -255,13 +258,22 @@ namespace AlleyStudy
                 return;
             }
 
+            var breathing = walker.breathing;
+            float breath = breathing != null ? breathing.Sample : 0;
+            if (breathing != null)
+            {
+                // Restore the local rest pose each frame above, so this never accumulates into drift.
+                chest.position += rig.up * (breath * Mathf.Clamp(breathing.chestRise, 0, .02f));
+                Tilt(chest, rig.right, -breath * Mathf.Clamp(breathing.chestPitch, 0, 2));
+            }
+
             var localVelocity = transform.InverseTransformDirection(controller.enabled ? walker.GroundVelocity : Vector3.zero);
             movement = Vector3.Lerp(movement, walker.seated ? Vector3.zero : localVelocity, settle);
             crouch = walker.seated ? 0 : walker.CrouchAmount;
             sit = Mathf.Lerp(sit, walker.seated ? 1 : 0, settle);
             float speed = movement.magnitude;
             float gait = Mathf.Clamp01(speed / 1.45f) * (1 - sit);
-            float cadence = GaitCadence(speed, walker.speed);
+            float cadence = GaitCadence(speed, walker.speed) * walker.GaitCadenceMultiplier;
             float previousPhase = phase;
             float advancedPhase = speed > .05f ? phase + dt * cadence : phase;
             phase = Mathf.Repeat(advancedPhase, 1);
@@ -287,14 +299,18 @@ namespace AlleyStudy
             float gaitWave = Mathf.Sin(phase * Mathf.PI * 2);
             float counterSwing = Mathf.Cos(phase * Mathf.PI * 2);
             float bob = -Mathf.Cos(phase * Mathf.PI * 4) * .007f * gait;
-            float idle = Mathf.Sin(Time.time * 1.7f) * .003f * (1 - gait);
-            hips.position += rig.up * (-bend + bob + idle) + rig.forward * (-.09f * crouch) - rig.right * (gaitWave * .007f * gait);
+            // Breathing is animated at the chest, with its own shared camera cycle.
+            hips.position += rig.up * (-bend + bob) + rig.forward * (-.09f * crouch) - rig.right * (gaitWave * .007f * gait);
             Tilt(hips, rig.up, counterSwing * 2.1f * gait);
             Tilt(spine, rig.right, postureTilt + 2 * gait);
             Tilt(chest, rig.up, counterSwing * -3.4f * gait);
             float pitch = Mathf.DeltaAngle(0, walker.eyes.transform.localEulerAngles.x);
             Tilt(head, rig.right, Mathf.Clamp(pitch * .52f - 10 * crouch, -37, 37));
-            if (!cinematicCamera) FrameLookDown();
+            if (!cinematicCamera)
+            {
+                FrameLookDown();
+                walker.ApplyCameraBob(phase, dt);
+            }
 
             Vector3 direction = movement.normalized;
             float legLength = Mathf.Min(LimbLength(leftLeg), LimbLength(rightLeg));
