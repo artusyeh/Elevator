@@ -267828,13 +267828,13 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: d5cff9e0c1190b94999ccf009b08710e, type: 3}
   m_PlayOnAwake: 1
-  m_Volume: 0.066
+  m_Volume: 0.025
   m_Pitch: 1
   Loop: 1
   Mute: 0
   Spatialize: 0
   SpatializePostEffects: 0
-  Priority: 59
+  Priority: 134
   DopplerLevel: 1
   MinDistance: 1
   MaxDistance: 500
@@ -607740,8 +607740,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 80714fc6346e4b8498dd42391c606087, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  normalVolume: 0.027
-  brokenVolume: 0.055
+  normalVolume: 0.012
+  brokenVolume: 0.255
+  audibleDistance: 4
 --- !u!1 &1171474340
 GameObject:
   m_ObjectHideFlags: 0
@@ -933029,8 +933030,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 80714fc6346e4b8498dd42391c606087, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  normalVolume: 0.027
-  brokenVolume: 0.055
+  normalVolume: 0.012
+  brokenVolume: 0.255
+  audibleDistance: 4
 --- !u!1 &1772329362
 GameObject:
   m_ObjectHideFlags: 0
@@ -979021,8 +979023,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 80714fc6346e4b8498dd42391c606087, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  normalVolume: 0.027
-  brokenVolume: 0.055
+  normalVolume: 0.012
+  brokenVolume: 0.255
+  audibleDistance: 4
 --- !u!1 &1870227754
 GameObject:
   m_ObjectHideFlags: 0
@@ -990024,8 +990027,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 80714fc6346e4b8498dd42391c606087, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  normalVolume: 0.027
-  brokenVolume: 0.055
+  normalVolume: 0.012
+  brokenVolume: 0.255
+  audibleDistance: 4
 --- !u!1 &1891345843
 GameObject:
   m_ObjectHideFlags: 0
