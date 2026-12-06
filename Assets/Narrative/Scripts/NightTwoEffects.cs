@@ -369,6 +369,20 @@ internal sealed partial class NightTwoScene
         }
     }
 
+    void CatVoice(string clipName,float gain)
+    {
+        if(cat==null)return;
+        var clip=Resources.Load<AudioClip>(media+clipName);
+        if(clip==null)return;
+        var source=Emitter(clip.name,RenderBounds(cat).center,15);
+        // Keep the voice on the animal throughout its run, rather than at the cue position.
+        source.transform.SetParent(cat.transform,true);
+        source.minDistance=1;
+        source.spread=0;
+        source.PlayOneShot(clip,NarrativeSfx.Level(gain));
+        Destroy(source.gameObject,clip.length+.15f);
+    }
+
     IEnumerator CatRush(bool wary)
     {
         Mark(wary?"n2.cat.done":"n1.cat.done");
@@ -384,7 +398,6 @@ internal sealed partial class NightTwoScene
         bounce.intensity=.58f;
         bounce.range=3.2f;
         Destroy(bounce.gameObject,5f);
-        Cue(NightSound.Rustle,cat.transform.position,.74f,12);
         yield return new WaitForSeconds(.22f);
         PlayClip(cat,"Run","Trot","Walk");
         Vector3 start=cat.transform.position, end=new Vector3(-1.73f,.012f+groundOffset,25.75f);
@@ -395,8 +408,7 @@ internal sealed partial class NightTwoScene
             cat.transform.position=Vector3.Lerp(start,end,t/crossingSeconds);
             if(t>.92f&&t-Time.deltaTime<=.92f)
             {
-                Cue(Resources.Load<AudioClip>(media+"Cat Meow"),cat.transform.position,.70f,15,2.25f);
-                Cue(NightSound.Rustle,cat.transform.position,.40f,8);
+                CatVoice("Cat Meow Replacement",.70f);
             }
             yield return null;
         }
@@ -410,7 +422,7 @@ internal sealed partial class NightTwoScene
             cat.transform.rotation=Quaternion.LookRotation(behind-end);
             PlayClip(cat,"Idle","Sit");
             yield return new WaitForSeconds(.85f);
-            Cue(Resources.Load<AudioClip>(media+"Cat Hiss"),end,.74f,15,2.10f);
+            CatVoice("Cat Hiss",.74f);
             BeginCatPhotograph(behind);
             yield return new WaitForSeconds(1.65f);
             if(Seen(end+Vector3.up*.16f,6.5f))story.PlayDialogue("n2.cat.watch");

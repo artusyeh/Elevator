@@ -24,11 +24,18 @@ public sealed class CctvSystem : MonoBehaviour
     public static void RestoreSelections(IEnumerable<NarrativeValue> saved){selections.Clear();foreach(var item in saved){int value;if(int.TryParse(item.value,out value))selections[item.id]=value;}}
     public void NextChannel(CctvMonitor monitor)
     {
-        if(StoryDirector.CutCctvFeed(monitor,true))return;
+        if(monitor==null||!monitor.Powered||channels==null||channels.Length==0)return;
+        if(StoryDirector.CutCctvFeed(monitor,true)){PlaySwitch(monitor);return;}
         int next=monitor.ChannelIndex;for(int i=0;i<channels.Length;i++){next=(next+1)%channels.Length;bool used=false;foreach(var other in monitors)used|=other!=monitor&&other.ChannelIndex==next;if(!used)break;}
         if(next==monitor.ChannelIndex)return;
         monitor.Select(next);
+        PlaySwitch(monitor);
         StoryDirector.Active?.Publish(StoryEventKind.CctvSwitched,monitor.monitorId);
+    }
+    static void PlaySwitch(CctvMonitor monitor)
+    {
+        OfficeInteractionAudio.Play(monitor,"CCTV Switch Click",.5f,
+            monitor.screen!=null?monitor.screen.bounds.center:monitor.transform.position);
     }
     void LateUpdate()
     {

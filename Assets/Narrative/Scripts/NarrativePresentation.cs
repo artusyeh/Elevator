@@ -115,6 +115,8 @@ public sealed class NarrativePresentation : MonoBehaviour
     public void Inspect(NarrativeDocument document, Transform source)
     {
         if(document==null||Reading)return;
+        if(source!=null&&(document.documentId=="visitor-register"||document.documentId=="guard-logbook"))
+            OfficeInteractionAudio.Play(source,"Office Paper Shuffle",.55f);
         if(Inspection==null)
         {
             Inspection=gameObject.AddComponent<ObjectInspection>();

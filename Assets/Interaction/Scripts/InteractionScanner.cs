@@ -29,7 +29,6 @@ public sealed class InteractionScanner : MonoBehaviour
     public bool UiVisible=>GameplayInputAvailable&&Cursor.lockState==CursorLockMode.Locked;
     readonly RaycastHit[] buffer=new RaycastHit[32];
     AlleyStudy.AlleyWalker walker;
-    AudioClip knockClip;
     float nextKnockTime;
     void Awake(){walker=GetComponent<AlleyStudy.AlleyWalker>();}
     void OnEnable(){Active=this;}
@@ -95,22 +94,15 @@ public sealed class InteractionScanner : MonoBehaviour
         var door=ProbeKnock(ray,out var point);
         if(door==null)return false;
         nextKnockTime=Time.unscaledTime+.65f;
-        if(knockClip==null)knockClip=Resources.Load<NightThreeAssets>("Night 3/Media")?.knock;
-        if(knockClip!=null)
-        {
-            var sound=new GameObject("Door knock");
-            sound.transform.position=point;
-            var source=sound.AddComponent<AudioSource>();
-            source.spatialBlend=1;
-            source.minDistance=1.5f;
-            source.maxDistance=7f;
-            NarrativeSfx.Route(source);
-            source.PlayOneShot(knockClip,.65f);
-            Destroy(sound,knockClip.length+.1f);
-        }
+        DoorInteractionAudio.Play(door,DoorSound.Knock,point);
         if(door is RoomAccessLock room)room.Knock(this);
         else if(door is NpcHomeDoor home)home.Interact(this);
         return true;
+    }
+    static void PlayKnockIfPrompted(IInteractionTarget target)
+    {
+        if(target is Component door&&target.InteractionPrompt.StartsWith("Knock",System.StringComparison.Ordinal))
+            DoorInteractionAudio.Play(door,DoorSound.Knock);
     }
     public void RefreshFocus()
     {
@@ -140,12 +132,12 @@ public sealed class InteractionScanner : MonoBehaviour
     bool UseTarget(Ray ray,float maximumDistance,bool elevatorOnly)
     {
         var target=ResolveTarget(ray,maximumDistance,elevatorOnly);if(target==null||(elevatorOnly&&!(target is ElevatorButton)))return false;
-        target.Interact(this);Interacted?.Invoke(target);return true;
+        PlayKnockIfPrompted(target);target.Interact(this);Interacted?.Invoke(target);return true;
     }
     public bool InteractFocused()
     {
         RefreshFocus();if(FocusedTarget==null)return false;
-        var target=FocusedTarget;target.Interact(this);Interacted?.Invoke(target);return true;
+        var target=FocusedTarget;PlayKnockIfPrompted(target);target.Interact(this);Interacted?.Invoke(target);return true;
     }
     void LateUpdate()
     {

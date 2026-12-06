@@ -211,13 +211,13 @@ internal sealed partial class NightThreeScene
         lastStepSound=Time.time;
         var recorded=media?.figureFootsteps;
         bool hasFootsteps=recorded!=null&&recorded.Length>0;
-        if(footfall==null)footfall=media?.knock;
+        if(footfall==null)footfall=AlleyStudy.AkiFootsteps.BootClip;
         var clip=hasFootsteps?recorded[figureStepIndex++%recorded.Length]:footfall;
         var source=Sound("Hasshaku-sama · footfall",origin+Vector3.up*.07f,clip,gain*1.38f,20);
         if(source!=null)
         {
             source.minDistance=2.3f;
-            source.pitch=hasFootsteps?UnityEngine.Random.Range(.93f,1.02f):.54f;
+            source.pitch=UnityEngine.Random.Range(.93f,1.02f);
         }
     }
 

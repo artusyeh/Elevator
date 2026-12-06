@@ -96,10 +96,23 @@ internal sealed class HorrorEffects : MonoBehaviour
         }
         voice.spatialBlend=style==HorrorSensoryStyle.Footsteps||peripheral ? .96f : .22f;
         NarrativeSfx.RouteIfSpatial(voice);
-        voice.PlayOneShot(style==HorrorSensoryStyle.Breath&&breathing!=null?breathing:Sound(style),
-            NarrativeSfx.Level(peripheral ? .14f : .20f+intensity*.40f));
+        bool footsteps=style==HorrorSensoryStyle.Footsteps;
+        if(!footsteps)
+            voice.PlayOneShot(style==HorrorSensoryStyle.Breath&&breathing!=null?breathing:Sound(style),
+                NarrativeSfx.Level(peripheral ? .14f : .20f+intensity*.40f));
+        int stepIndex=0;
+        float nextStep=.14f;
         for(float time=0; time<seconds; time+=Time.deltaTime)
         {
+            // Preserve the three-step scare rhythm using the full supplied recording.
+            if(footsteps && stepIndex<3 && time>=nextStep)
+            {
+                var step=Sound(HorrorSensoryStyle.Footsteps);
+                float gain=stepIndex==0?1:stepIndex==1?.76f:.43f;
+                if(step!=null)voice.PlayOneShot(step,NarrativeSfx.Level((.20f+intensity*.40f)*gain));
+                stepIndex++;
+                nextStep=stepIndex==1?.77f:1.43f;
+            }
             float wave=Mathf.Sin(Mathf.PI*Mathf.Clamp01(time/seconds))*intensity;
             SetPerception(wave,style==HorrorSensoryStyle.Distortion?.70f:.17f);
             if(peripheral)
@@ -146,14 +159,7 @@ internal sealed class HorrorEffects : MonoBehaviour
             follower.maxDistance=13;
             NarrativeSfx.Route(follower);
         }
-        if(singleStep==null)
-        {
-            var source=Sound(HorrorSensoryStyle.Footsteps);
-            var samples=new float[Mathf.RoundToInt(source.frequency*.32f)];
-            source.GetData(samples,Mathf.RoundToInt(source.frequency*.14f));
-            singleStep=AudioClip.Create("Following shoe on concrete",samples.Length,1,source.frequency,false);
-            singleStep.SetData(samples,0);
-        }
+        if(singleStep==null)singleStep=Sound(HorrorSensoryStyle.Footsteps);
         gait=scanner.GetComponent<AlleyStudy.AkiPlayerVisual>();
         trailDirection=Vector3.ProjectOnPlane(scanner.eyes.transform.forward,Vector3.up).normalized;
         if(trailDirection.sqrMagnitude<.01f)trailDirection=scanner.transform.forward;
@@ -347,9 +353,10 @@ internal sealed class HorrorEffects : MonoBehaviour
 
     AudioClip Sound(HorrorSensoryStyle style)
     {
+        if(style==HorrorSensoryStyle.Footsteps)return AlleyStudy.AkiFootsteps.BootClip;
         if(synthesized.TryGetValue(style,out var clip))return clip;
         const int rate=22050;
-        float seconds=style==HorrorSensoryStyle.Footsteps?2.1f:1.7f;
+        const float seconds=1.7f;
         var samples=new float[Mathf.RoundToInt(rate*seconds)];
         var random=new System.Random(37+(int)style*19);
         float air=0;
@@ -358,10 +365,8 @@ internal sealed class HorrorEffects : MonoBehaviour
             float t=i/(float)rate;
             air=.87f*air+.13f*(float)(random.NextDouble()*2-1);
             float envelope=Mathf.Sin(Mathf.PI*t/seconds);
-            float steps=StepEnvelope(t-.14f)+.76f*StepEnvelope(t-.77f)+.43f*StepEnvelope(t-1.43f);
             samples[i]=style switch {
                 HorrorSensoryStyle.Tinnitus => .13f*envelope*envelope*(Mathf.Sin(t*12570)+.19f*Mathf.Sin(t*13121)),
-                HorrorSensoryStyle.Footsteps => steps*(.30f*Mathf.Sin(t*412)+.38f*air),
                 HorrorSensoryStyle.Distortion => envelope*(.27f*air+.13f*Mathf.Sin(t*115+t*t*38)),
                 _ => envelope*envelope*(.64f*air+.09f*Mathf.Sin(t*69))
             };
@@ -371,8 +376,6 @@ internal sealed class HorrorEffects : MonoBehaviour
         synthesized.Add(style,clip);
         return clip;
     }
-
-    static float StepEnvelope(float t)=>t<0?0:Mathf.Clamp01(t*105)*Mathf.Exp(-t*23);
 
     void StopPulse()
     {
@@ -410,7 +413,7 @@ internal sealed class HorrorEffects : MonoBehaviour
     {
         ResetEffects();
         if(volumeSettings!=null)Destroy(volumeSettings);
-        if(singleStep!=null)Destroy(singleStep);
+        // singleStep is a shared Resources asset; only synthesized clips are owned here.
         foreach(var clip in synthesized.Values)Destroy(clip);
     }
 }

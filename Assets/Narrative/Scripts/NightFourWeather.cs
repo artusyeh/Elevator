@@ -498,7 +498,7 @@ internal sealed partial class NightFourScene
     void Footstep(Vector3 point,int step,float level)
     {
         var clips=media?.figureFootsteps;
-        var clip=clips!=null&&clips.Length!=0?clips[step%clips.Length]:Metal;
+        var clip=clips!=null&&clips.Length!=0?clips[step%clips.Length]:AlleyStudy.AkiFootsteps.BootClip;
         var source=Sound("Heavy spatial footstep",point,clip,level,13);
         if(source!=null)source.pitch=.87f+(step%3)*.035f;
     }

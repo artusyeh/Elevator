@@ -12,6 +12,9 @@ namespace AlleyStudy
         readonly Dictionary<Surface, int> lastVariant = new();
         readonly RaycastHit[] floorHits = new RaycastHit[10];
         AudioSource voice;
+        static AudioClip bootClip;
+        internal static AudioClip BootClip => bootClip != null ? bootClip :
+            bootClip = Resources.Load<AudioClip>("Audio/Footsteps/Boot Footstep");
 
         internal void Plant(Vector3 ankle, bool soft, bool running)
         {
@@ -19,10 +22,11 @@ namespace AlleyStudy
             var surface = SurfaceAt(ankle, out var contact);
             if (!banks.TryGetValue(surface, out var clips))
             {
-                clips = Resources.LoadAll<AudioClip>("Audio/Footsteps/" + surface);
+                // All surfaces share the supplied boot recording. Keep contact placement and gait timing.
+                clips = new[] { BootClip };
                 banks.Add(surface, clips);
             }
-            if (clips.Length == 0) return;
+            if (clips.Length == 0 || clips[0] == null) return;
 
             int index = UnityEngine.Random.Range(0, clips.Length);
             if (clips.Length > 1 && lastVariant.TryGetValue(surface, out int last) && index == last)

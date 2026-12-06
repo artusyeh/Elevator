@@ -46,8 +46,4 @@ MonoBehaviour:
     fadeOut: 3.3
     impactDelay: 0.055
   figureFootsteps:
-  - {fileID: 8300000, guid: 11b3d5176f81a6b40a5a650818752891, type: 3}
-  - {fileID: 8300000, guid: 108b8ebe3a9b0fc44be17826df042b87, type: 3}
-  - {fileID: 8300000, guid: b4f1dafdb84112c4f86801359edb0aee, type: 3}
-  - {fileID: 8300000, guid: 575730029bb5c8a41bb08d62735c6ba2, type: 3}
-  - {fileID: 8300000, guid: d6dfe7eb8daf31c4d8f694fb71eb2d86, type: 3}
+  - {fileID: 8300000, guid: f71a662d88c14a19a2e6ca705ba620d9, type: 3}

@@ -325,6 +325,7 @@ public sealed partial class StoryDirector : MonoBehaviour
     public static void ProtectionRemoved(string binding)=>Active?.Publish(StoryEventKind.ProtectionRemoved,binding);
     public static void DoorInteraction(Component door, bool? opened, string reason=null, string id=null)
     {
+        if(!opened.HasValue)DoorInteractionAudio.Play(door,DoorSound.Locked);
         if(Active==null)return;
         if(string.IsNullOrEmpty(id))
         {

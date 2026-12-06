@@ -13,6 +13,8 @@ public sealed class CctvMonitor : MonoBehaviour,IInteractionTarget
     public float InteractionRange=>2;
     Material display;
     bool temporaryPowerOff;
+    internal bool AudioPowered=>Powered&&!temporaryPowerOff;
+    void Start(){if(Application.isPlaying&&GetComponent<CctvMonitorAudio>()==null)gameObject.AddComponent<CctvMonitorAudio>();}
     internal void SetTemporaryPowerOff(bool value){temporaryPowerOff=value;Refresh();}
     Vector3 localFaceNormal=Vector3.forward;
     public Vector3 FaceNormal=>screen!=null?screen.transform.TransformDirection(localFaceNormal):Vector3.forward;
