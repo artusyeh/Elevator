@@ -117,6 +117,8 @@ public sealed class NarrativePresentation : MonoBehaviour
         if(document==null||Reading)return;
         if(source!=null&&(document.documentId=="visitor-register"||document.documentId=="guard-logbook"))
             OfficeInteractionAudio.Play(source,"Office Paper Shuffle",.55f);
+        if(source!=null&&document.documentId=="guard-jacket")
+            OfficeInteractionAudio.Play(source,"Jacket Foley",.35f,maxDistance:5);
         if(Inspection==null)
         {
             Inspection=gameObject.AddComponent<ObjectInspection>();

@@ -129,6 +129,7 @@ public sealed partial class StoryDirector : MonoBehaviour
         work=new NarrativeWork(this);
         officeLift=new OfficeLiftEncounter(this);
         horror=new HorrorRuntime(this);
+        if(GetComponent<PlayerFearAudio>()==null)gameObject.AddComponent<PlayerFearAudio>();
     }
     void OnEnable(){SceneManager.sceneLoaded+=Loaded;InteractionScanner.Interacted+=Interacted;BuildingKeys.Changed+=KeysChanged;ChairSeat.OccupancyChanged+=SeatChanged;ElevatorController.Arrived+=LiftArrived;PhoneBattery.DockChanged+=PhoneDockChanged;}
     void OnDisable(){SceneManager.sceneLoaded-=Loaded;InteractionScanner.Interacted-=Interacted;BuildingKeys.Changed-=KeysChanged;ChairSeat.OccupancyChanged-=SeatChanged;ElevatorController.Arrived-=LiftArrived;PhoneBattery.DockChanged-=PhoneDockChanged;if(Active==this)Active=null;}
@@ -325,7 +326,13 @@ public sealed partial class StoryDirector : MonoBehaviour
     public static void ProtectionRemoved(string binding)=>Active?.Publish(StoryEventKind.ProtectionRemoved,binding);
     public static void DoorInteraction(Component door, bool? opened, string reason=null, string id=null)
     {
-        if(!opened.HasValue)DoorInteractionAudio.Play(door,DoorSound.Locked);
+        if(!opened.HasValue)
+        {
+            var gate=door as RoomGateLatch;
+            if(gate==null&&reason=="gate")gate=(door as RoomAccessLock)?.gate;
+            if(gate!=null&&gate.locked)DoorInteractionAudio.Play(gate,DoorSound.GateLocked);
+            else DoorInteractionAudio.Play(door,DoorSound.Locked);
+        }
         if(Active==null)return;
         if(string.IsNullOrEmpty(id))
         {

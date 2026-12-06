@@ -113,7 +113,9 @@ internal sealed partial class NightThreeScene
         root.SetActive(true);
         var animator=art.GetComponentInChildren<Animator>();
         if(animator!=null){animator.applyRootMotion=false;animator.Play("Idle",0,.27f);animator.Update(0);animator.speed=0;}
-        HasshakuPlacement.Fit(art,2.76f).Place(CameraWomanStart);
+        var presence=HasshakuPlacement.Fit(art,2.76f);
+        presence.reactionEnabled=false; // Do not reveal a camera-only figure before opening the viewfinder.
+        presence.Place(CameraWomanStart);
         phoneFigure=root;
         lookedThroughPhone=false;loweredCamera=false;shiftedCamera=false;
         cameraUntil=Time.time+36;
@@ -147,6 +149,8 @@ internal sealed partial class NightThreeScene
             if(!lookedThroughPhone)
             {
                 lookedThroughPhone=true;
+                var presence=phoneFigure.GetComponentInChildren<HasshakuPlacement>();
+                if(presence!=null)presence.reactionEnabled=true;
                 cameraUntil=Mathf.Min(cameraUntil,Time.time+23);
                 Stage="Camera-only figure";
                 Mark("n3.phone.figure.viewfinder");

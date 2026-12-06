@@ -166,7 +166,7 @@ public static partial class ApartmentBuilder
     static void AuthorNightTwoHorror(HorrorProfile profile)
     {
         profile.breathing=StoryAudio("Faint Breathing");
-        profile.distantVocalization=StoryAudio("Distant Po");
+        profile.distantVocalization=StoryAudio("Po Po Po");
         profile.recovery.steps=new[]{"work","return","closeout","report"};
         profile.encounters=new[]
         {

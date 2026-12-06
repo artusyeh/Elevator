@@ -14,17 +14,17 @@ public sealed class OfficeInteractionAudio : MonoBehaviour
         return renderer!=null?renderer.bounds.center:item.transform.position;
     }
 
-    internal static void Play(Component item,string resource,float volume=.55f,Vector3? position=null)
+    internal static void Play(Component item,string resource,float volume=.55f,Vector3? position=null,bool allowOverlap=false,float maxDistance=9)
     {
         if(!Application.isPlaying||item==null)return;
         var audio=item.GetComponent<OfficeInteractionAudio>();
         if(audio==null)audio=item.gameObject.AddComponent<OfficeInteractionAudio>();
-        audio.PlayAt(resource,volume,position??Position(item));
+        audio.PlayAt(resource,volume,position??Position(item),allowOverlap,maxDistance);
     }
 
-    void PlayAt(string resource,float volume,Vector3 position)
+    void PlayAt(string resource,float volume,Vector3 position,bool allowOverlap,float maxDistance)
     {
-        if(voices.TryGetValue(resource,out var existing)&&existing!=null&&existing.isPlaying)return;
+        if(!allowOverlap&&voices.TryGetValue(resource,out var existing)&&existing!=null&&existing.isPlaying)return;
         var clip=Resources.Load<AudioClip>("Audio/"+resource);
         if(clip==null)return;
         // Independent of the prop: collecting a key or hiding a book must not cut off its sound.
@@ -37,9 +37,9 @@ public sealed class OfficeInteractionAudio : MonoBehaviour
         source.spatialBlend=1;
         source.spread=0;
         source.dopplerLevel=0;
-        source.rolloffMode=AudioRolloffMode.Logarithmic;
+        source.rolloffMode=AudioRolloffMode.Linear;
         source.minDistance=.8f;
-        source.maxDistance=9;
+        source.maxDistance=Mathf.Max(1,maxDistance);
         NarrativeSfx.Route(source);
         voices[resource]=source;
         source.Play();

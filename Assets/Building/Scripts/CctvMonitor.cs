@@ -21,7 +21,22 @@ public sealed class CctvMonitor : MonoBehaviour,IInteractionTarget
     public bool CanInteract(InteractionScanner source)=>Powered&&system!=null;
     public void Interact(InteractionScanner source){if(CanInteract(source))system.NextChannel(this);}
     void Awake(){ChannelIndex=CctvSystem.ReadChannel(monitorId,initialChannel);if(screen==null||screen.sharedMaterial==null)return;display=new Material(screen.sharedMaterial);screen.sharedMaterial=display;var mesh=screen.GetComponent<MeshFilter>();if(mesh!=null&&mesh.sharedMesh!=null&&mesh.sharedMesh.isReadable){var normals=mesh.sharedMesh.normals;if(normals.Length>0)localFaceNormal=normals[0];}}
-    public void Select(int index){ChannelIndex=index;CctvSystem.RememberChannel(monitorId,index);}
+    public void Select(int index)
+    {
+        bool changed=ChannelIndex!=index;
+        ChannelIndex=index;CctvSystem.RememberChannel(monitorId,index);
+        if(changed)PlaySwitchClick();
+    }
+    internal void PlaySwitchClick()
+    {
+        var view=Camera.main;
+        float baseY=0;
+        for(var parent=transform;parent!=null;parent=parent.parent)
+            if(parent.name=="Apartment"){baseY=parent.position.y;break;}
+        if(view==null||CctvMonitorAudio.FirstFloorGain(view.transform.position.y-baseY)<=0)return;
+        OfficeInteractionAudio.Play(this,"CCTV Switch Click",.4f,
+            screen!=null?screen.bounds.center:transform.position,allowOverlap:true,maxDistance:4);
+    }
     public void Refresh()
     {
         if(display==null||system==null)return;var channel=system.channels[Mathf.Clamp(ChannelIndex,0,system.channels.Length-1)];

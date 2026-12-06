@@ -146,7 +146,11 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         deliveredNote=Piece("Folded note · Room 503",transform,new Vector3(-1.76f,12.51f,5.44f),new Vector3(.02f,.10f,.079f),paper);
         deliveredNote.rotation=Quaternion.Euler(7,0,12);
         Target(note,"Take Mrs. Sato's note",Vector3.zero,Vector3.one*1.2f,
-            ()=>story.Working&&Has("n2.sato.note.offered")&&!Has("n2.note.taken"),()=>Mark("n2.note.taken"),true);
+            ()=>story.Working&&Has("n2.sato.note.offered")&&!Has("n2.note.taken"),()=>
+            {
+                OfficeInteractionAudio.Play(note,"Office Paper Shuffle",.45f,maxDistance:5);
+                Mark("n2.note.taken");
+            },true);
     }
 
     void SpeakToSato()

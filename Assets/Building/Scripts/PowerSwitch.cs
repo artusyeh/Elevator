@@ -14,9 +14,17 @@ public sealed class PowerSwitch : MonoBehaviour,IInteractionTarget
     public bool CanInteract(InteractionScanner source)=>isActiveAndEnabled;
     public void Interact(InteractionScanner source)
     {
-        if(ChapterInteraction?.Invoke()==true)return;
-        if(mainBreaker)BuildingPower.SetMain(!Setting);
-        else BuildingPower.SetCircuit(circuit,!Setting);
+        if(!CanInteract(source))return;
+        bool before=Setting;
+        bool handled=ChapterInteraction?.Invoke()==true;
+        if(!handled)
+        {
+            if(mainBreaker)BuildingPower.SetMain(!Setting);
+            else BuildingPower.SetCircuit(circuit,!Setting);
+        }
+        if(before!=Setting)
+            OfficeInteractionAudio.Play(this,"Utility Switch",.5f,
+                lever!=null?lever.position:OfficeInteractionAudio.Position(this),allowOverlap:true,maxDistance:6);
     }
     void OnEnable(){BuildingPower.Changed+=Refresh;Refresh();}
     void OnDisable(){BuildingPower.Changed-=Refresh;}

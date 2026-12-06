@@ -18,7 +18,7 @@ MonoBehaviour:
   breathing: {fileID: 8300000, guid: b0452ea29465fb0488aea894d40d44e2, type: 3}
   impact: {fileID: 8300000, guid: b56641c0fa443474f9d95496def901ff, type: 3}
   knock: {fileID: 8300000, guid: f988afc242ead9e4cab9aa180d489fe3, type: 3}
-  po: {fileID: 8300000, guid: 6189eca966075644280939a6cfd937c0, type: 3}
+  po: {fileID: 8300000, guid: d95a569032494fd0813962c93a911400, type: 3}
   alleyAppearance:
     drone: {fileID: 8300000, guid: fd77e10026dcaa44e985da6f62219ed4, type: 3}
     texture: {fileID: 8300000, guid: 342c00365bea42649ad7a0406260e8fc, type: 3}

@@ -74,15 +74,15 @@ internal sealed class HorrorEffects : MonoBehaviour
         volume.weight=0;
     }
 
-    public void Pulse(HorrorSensoryStyle style,float intensity,float seconds,AudioClip breathing)
+    public void Pulse(HorrorSensoryStyle style,float intensity,float seconds,AudioClip breathing,bool playAudio=true)
     {
         if(suspended||CinematicRunning||seconds<=0||intensity<=0)return;
         StopPulse();
         EnsureFx();
-        playback=StartCoroutine(PulseFor(style,intensity,seconds,breathing));
+        playback=StartCoroutine(PulseFor(style,intensity,seconds,breathing,playAudio));
     }
 
-    IEnumerator PulseFor(HorrorSensoryStyle style,float intensity,float seconds,AudioClip breathing)
+    IEnumerator PulseFor(HorrorSensoryStyle style,float intensity,float seconds,AudioClip breathing,bool playAudio)
     {
         var view=InteractionScanner.Active?.eyes;
         bool peripheral=style==HorrorSensoryStyle.PeripheralShadow;
@@ -97,7 +97,7 @@ internal sealed class HorrorEffects : MonoBehaviour
         voice.spatialBlend=style==HorrorSensoryStyle.Footsteps||peripheral ? .96f : .22f;
         NarrativeSfx.RouteIfSpatial(voice);
         bool footsteps=style==HorrorSensoryStyle.Footsteps;
-        if(!footsteps)
+        if(!footsteps&&playAudio)
             voice.PlayOneShot(style==HorrorSensoryStyle.Breath&&breathing!=null?breathing:Sound(style),
                 NarrativeSfx.Level(peripheral ? .14f : .20f+intensity*.40f));
         int stepIndex=0;
@@ -105,7 +105,7 @@ internal sealed class HorrorEffects : MonoBehaviour
         for(float time=0; time<seconds; time+=Time.deltaTime)
         {
             // Preserve the three-step scare rhythm using the full supplied recording.
-            if(footsteps && stepIndex<3 && time>=nextStep)
+            if(playAudio && footsteps && stepIndex<3 && time>=nextStep)
             {
                 var step=Sound(HorrorSensoryStyle.Footsteps);
                 float gain=stepIndex==0?1:stepIndex==1?.76f:.43f;
@@ -377,7 +377,7 @@ internal sealed class HorrorEffects : MonoBehaviour
         return clip;
     }
 
-    void StopPulse()
+    internal void StopPulse()
     {
         if(playback!=null){StopCoroutine(playback);playback=null;}
         if(voice!=null){voice.Stop();voice.pitch=1;}

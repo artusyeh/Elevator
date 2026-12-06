@@ -152,7 +152,7 @@ public static partial class ApartmentBuilder
             Rule("prints",HorrorPenalty.Major,"n4.retry.stairs"),Rule("dark",HorrorPenalty.Moderate),
             Rule("po",HorrorPenalty.Moderate),Rule("candle",HorrorPenalty.Moderate),Rule("clean",HorrorPenalty.Moderate)};
         profile.breathing=StoryAudio("Faint Breathing");
-        profile.distantVocalization=StoryAudio("Distant Po");
+        profile.distantVocalization=StoryAudio("Po Po Po");
         profile.recovery.steps=new[]{"work","report"};
     }
 

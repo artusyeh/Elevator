@@ -144,7 +144,7 @@ public static partial class ApartmentBuilder
             E("n3.register",Rule("write",HorrorRuleTest.Interact,"n3.register.write",HorrorPenalty.Moderate,"n3.register.violation"))
         };
         profile.breathing=StoryAudio("Faint Breathing");
-        profile.distantVocalization=StoryAudio("Distant Po");
+        profile.distantVocalization=StoryAudio("Po Po Po");
         profile.recovery.steps=new[]{"work","return","closeout","report"};
     }
 
@@ -206,7 +206,7 @@ public static partial class ApartmentBuilder
         media.breathing=StoryAudio("Faint Breathing");
         media.impact=StoryAudio("Door Slam");
         media.knock=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Narrative/Desk Audio/Window Knock.wav");
-        media.po=StoryAudio("Distant Po");
+        media.po=StoryAudio("Po Po Po");
         string path=ThirdNightPath+"Passenger.fbx";
         if(AssetImporter.GetAtPath(path) is ModelImporter importer)
         {
