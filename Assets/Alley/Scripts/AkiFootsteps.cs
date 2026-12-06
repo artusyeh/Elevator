@@ -11,7 +11,15 @@ namespace AlleyStudy
         readonly Dictionary<Surface, AudioClip[]> banks = new();
         readonly Dictionary<Surface, int> lastVariant = new();
         readonly RaycastHit[] floorHits = new RaycastHit[10];
-        AudioSource voice;
+        AudioSource voice, stairVoice;
+        AudioReverbFilter stairReverb;
+        AudioEchoFilter stairEcho;
+        [Header("Stairwell Footsteps")]
+        [Range(1f, 1.5f)] public float stairVolumeMultiplier = 1.2f;
+        [Range(.2f, 5f)] public float stairReverbDecay = 2.6f;
+        [Range(-3000f, 0f)] public float stairReverbLevel = -150f;
+        [Range(0f, .5f)] public float stairEchoMix = .22f;
+        [Range(40f, 250f)] public float stairEchoDelayMs = 115f;
         static AudioClip bootClip;
         internal static AudioClip BootClip => bootClip != null ? bootClip :
             bootClip = Resources.Load<AudioClip>("Audio/Footsteps/Boot Footstep");
@@ -32,9 +40,20 @@ namespace AlleyStudy
             if (clips.Length > 1 && lastVariant.TryGetValue(surface, out int last) && index == last)
                 index = (index + UnityEngine.Random.Range(1, clips.Length)) % clips.Length;
             lastVariant[surface] = index;
-            voice.transform.position = contact + Vector3.up * .07f;
-            voice.pitch = UnityEngine.Random.Range(.92f, 1.02f) * (running ? 1.07f : 1);
-            voice.PlayOneShot(clips[index], soft ? .42f : running ? .83f : .62f);
+            bool onStairs = surface == Surface.Stairs;
+            if (onStairs && stairVoice == null) CreateStairVoice();
+            var source = onStairs ? stairVoice : voice;
+            if (onStairs)
+            {
+                stairReverb.decayTime = stairReverbDecay;
+                stairReverb.reverbLevel = stairReverbLevel;
+                stairEcho.wetMix = stairEchoMix;
+                stairEcho.delay = stairEchoDelayMs;
+            }
+            source.transform.position = contact + Vector3.up * .07f;
+            source.pitch = UnityEngine.Random.Range(.92f, 1.02f) * (running ? 1.07f : 1);
+            float gain = soft ? .42f : running ? .83f : .62f;
+            source.PlayOneShot(clips[index], gain * (onStairs ? stairVolumeMultiplier : 1f));
         }
 
         void CreateVoice()
@@ -48,6 +67,39 @@ namespace AlleyStudy
             voice.maxDistance = 7.5f;
             voice.dopplerLevel = 0;
             GameOptions.Route(voice, "Effects");
+        }
+
+        void CreateStairVoice()
+        {
+            // A separate source lets the last stair step decay after returning to the corridor.
+            var foot = new GameObject("Aki · stairwell boots");
+            foot.transform.SetParent(transform, false);
+            stairVoice = foot.AddComponent<AudioSource>();
+            stairVoice.playOnAwake = false;
+            stairVoice.spatialBlend = 1f;
+            stairVoice.minDistance = 1.6f;
+            stairVoice.maxDistance = 7.5f;
+            stairVoice.dopplerLevel = 0;
+            GameOptions.Route(stairVoice, "Effects");
+            // Short repeating reflections give concrete stairwells a distinct slap before the tail.
+            stairEcho = foot.AddComponent<AudioEchoFilter>();
+            stairEcho.delay = stairEchoDelayMs;
+            stairEcho.decayRatio = .3f;
+            stairEcho.dryMix = 1f;
+            stairEcho.wetMix = stairEchoMix;
+            stairReverb = foot.AddComponent<AudioReverbFilter>();
+            stairReverb.reverbPreset = AudioReverbPreset.User;
+            stairReverb.dryLevel = 0;
+            stairReverb.room = -350;
+            stairReverb.roomHF = -250;
+            stairReverb.decayTime = stairReverbDecay;
+            stairReverb.decayHFRatio = .85f;
+            stairReverb.reflectionsLevel = -650;
+            stairReverb.reflectionsDelay = .045f;
+            stairReverb.reverbLevel = stairReverbLevel;
+            stairReverb.reverbDelay = .065f;
+            stairReverb.diffusion = 70;
+            stairReverb.density = 85;
         }
 
         Surface SurfaceAt(Vector3 ankle, out Vector3 contact)
