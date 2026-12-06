@@ -34,13 +34,17 @@ public sealed class NpcEntranceDoor : MonoBehaviour
         bool openGate=requested&&(entering||fraction>.93f)||!requested&&fraction>.15f;
         if(hasGate)
         {
+            float previousGate=gateFraction;
             gateFraction=Mathf.MoveTowards(gateFraction,openGate?1:0,Time.deltaTime*(openGate?2.7f:1.8f));
             var swing=Quaternion.AngleAxis(97*Mathf.SmoothStep(0,1,gateFraction),outerGate.parent.up);
             outerGate.SetPositionAndRotation(gateHinge+swing*(closedGatePosition-gateHinge),swing*closedGateRotation);
+            if(!openGate)DoorInteractionAudio.PlayOnClosed(outerGate,previousGate,gateFraction);
         }
+        float previousGlass=fraction;
         fraction=Mathf.MoveTowards(fraction,openGlass?1:0,Time.deltaTime*(openGlass?2.65f:1.7f));
         float smooth=Mathf.SmoothStep(0,1,fraction);
         movingPane.localRotation=Quaternion.Euler(0,-smooth*openDegrees,0);
+        if(!openGlass)DoorInteractionAudio.PlayOnClosed(closedDoor,previousGlass,fraction,closedDoor.bounds.center);
         bool open=fraction>.001f;
         if(closedDoor.enabled==open)closedDoor.enabled=!open;
         if(fixedPane.activeSelf!=open)fixedPane.SetActive(open);

@@ -351,7 +351,6 @@ internal sealed partial class NightFourScene
         Sound("Distant Po",entry+Vector3.up*1.8f,media?.po,.49f,14);
         BeginScore(.68f);
         yield return new WaitForSeconds(startDelay);
-        Sound("Second Po",entry+Vector3.up*1.8f,media?.po,.62f,12);
         Stage="The presence passes";
         var figure=SpawnPartialFigure(entry,along,HasshakuPlacement.IndoorHeight,null,true,bend:true);
         float downTime=0,upTime=0;
@@ -362,7 +361,7 @@ internal sealed partial class NightFourScene
             var point=entry-along*Mathf.SmoothStep(0,5.6f,Mathf.InverseLerp(0,9,time));
             if(figure!=null)figure.transform.position=point;
             if(time>step*.99f&&step<9){Footstep(point,step,.85f);step++;}
-            if(step==4){Sound("Po beside Aki",point+Vector3.up*1.38f,media?.po,.77f,8);step++;}
+            if(step==4)step++; // Preserve the original footstep timing without replaying the vocalization.
             score.SetProximity(1-Mathf.Clamp01(Vector3.Distance(point,Feet)/4));
             bool down=Vector3.Dot(Eyes.forward,Vector3.down)>.58f;
             lowered|=down;

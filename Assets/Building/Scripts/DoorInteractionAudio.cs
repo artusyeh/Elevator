@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum DoorSound { Knock, Locked, Open, GateOpen, GateLocked }
+public enum DoorSound { Knock, Locked, Open, GateOpen, GateLocked, Closed }
 
 [DisallowMultipleComponent]
 public sealed class DoorInteractionAudio : MonoBehaviour
@@ -16,6 +16,12 @@ public sealed class DoorInteractionAudio : MonoBehaviour
         audio.PlaySound(sound, position);
     }
 
+    // Call after moving the door. A transition to zero gap is the actual closing contact.
+    public static void PlayOnClosed(Component door,float previousGap,float remainingGap,Vector3? position=null)
+    {
+        if(previousGap>0&&remainingGap<=0)Play(door,DoorSound.Closed,position);
+    }
+
     void PlaySound(DoorSound sound, Vector3? position)
     {
         if (!voices.TryGetValue(sound, out var voice) || voice == null)
@@ -26,6 +32,7 @@ public sealed class DoorInteractionAudio : MonoBehaviour
                 DoorSound.Locked => "Audio/Door Locked",
                 DoorSound.GateLocked => "Audio/Metal Gate Locked",
                 DoorSound.Open => "Audio/Door Open",
+                DoorSound.Closed => "Audio/Door Closed",
                 _ => "Audio/Front Gate Open"
             };
             var clip = Resources.Load<AudioClip>(resource);
@@ -37,13 +44,13 @@ public sealed class DoorInteractionAudio : MonoBehaviour
             voice = emitter.AddComponent<AudioSource>();
             voice.playOnAwake = false;
             voice.clip = clip;
-            voice.volume = sound == DoorSound.GateLocked ? .6f : sound == DoorSound.Locked ? .65f : .75f;
+            voice.volume = sound == DoorSound.GateLocked || sound == DoorSound.Closed ? .6f : sound == DoorSound.Locked ? .65f : .75f;
             voice.spatialBlend = 1;
             voice.spread = 0;
             voice.dopplerLevel = 0;
-            voice.rolloffMode = sound == DoorSound.GateLocked ? AudioRolloffMode.Linear : AudioRolloffMode.Logarithmic;
+            voice.rolloffMode = sound == DoorSound.GateLocked || sound == DoorSound.Closed ? AudioRolloffMode.Linear : AudioRolloffMode.Logarithmic;
             voice.minDistance = 1.3f;
-            voice.maxDistance = sound == DoorSound.GateLocked ? 7 : 14;
+            voice.maxDistance = sound == DoorSound.GateLocked ? 7 : sound == DoorSound.Closed ? 10 : 14;
             NarrativeSfx.Route(voice);
             voices[sound] = voice;
         }

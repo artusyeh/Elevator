@@ -143,7 +143,9 @@ public sealed class ElevatorController : MonoBehaviour
             if(settle<=0)dwell=Mathf.Max(0,dwell-dt);
             if(next>=0&&settle<=0&&dwell<=0)wantOpen=false;
             if(!wantOpen&&DoorwayOccupied()){wantOpen=true;dwell=1;}
+            float previousGap=DoorAmount;
             DoorAmount=Mathf.MoveTowards(DoorAmount,wantOpen?1:0,dt*.8f);ApplyDoors();
+            if(!wantOpen&&cabin!=null)DoorInteractionAudio.PlayOnClosed(cabin,previousGap,DoorAmount,cabin.TransformPoint(new Vector3(0,1.05f,0)));
             if(next>=0&&DoorAmount<=.0001f&&settle<=0&&dwell<=0)
             {
                 TargetFloor=next;Direction=TargetFloor>currentFloor?1:-1;startHeight=cabin.position.y;

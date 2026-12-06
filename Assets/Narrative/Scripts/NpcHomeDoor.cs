@@ -27,8 +27,14 @@ public sealed class NpcHomeDoor : MonoBehaviour,IInteractionTarget
             if(gate!=null)DoorInteractionAudio.Play(gate,DoorSound.GateOpen);
         }
         wasOpen=Open;
+        float gap=Quaternion.Angle(door.localRotation,Quaternion.identity);
         door.localRotation=Quaternion.RotateTowards(door.localRotation,Open?DoorTarget:Quaternion.identity,120*Time.deltaTime);
+        if(!Open)DoorInteractionAudio.PlayOnClosed(door,gap,Quaternion.Angle(door.localRotation,Quaternion.identity));
         if(gate!=null)
+        {
+            float gateGap=Quaternion.Angle(gate.localRotation,Quaternion.identity);
             gate.localRotation=Quaternion.RotateTowards(gate.localRotation,Open?Quaternion.Euler(0,100,0):Quaternion.identity,155*Time.deltaTime);
+            if(!Open)DoorInteractionAudio.PlayOnClosed(gate,gateGap,Quaternion.Angle(gate.localRotation,Quaternion.identity));
+        }
     }
 }

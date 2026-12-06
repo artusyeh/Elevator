@@ -24,6 +24,15 @@ public sealed class StairAccessDoor : MonoBehaviour,IInteractionTarget
         open=!open;
         StoryDirector.DoorInteraction(this,open);
     }
-    public void Tick(float dt){bool opening=open&&!locked;if(opening&&!wasOpen)DoorInteractionAudio.Play(this,DoorSound.Open);wasOpen=opening;if(leaf!=null)leaf.localRotation=Quaternion.RotateTowards(leaf.localRotation,Quaternion.Euler(0,open&&!locked?openingAngle:0,0),degreesPerSecond*Mathf.Max(0,dt));}
+    public void Tick(float dt)
+    {
+        bool opening=open&&!locked;
+        if(opening&&!wasOpen)DoorInteractionAudio.Play(this,DoorSound.Open);
+        wasOpen=opening;
+        if(leaf==null)return;
+        float gap=Quaternion.Angle(leaf.localRotation,Quaternion.identity);
+        leaf.localRotation=Quaternion.RotateTowards(leaf.localRotation,Quaternion.Euler(0,opening?openingAngle:0,0),degreesPerSecond*Mathf.Max(0,dt));
+        if(!opening)DoorInteractionAudio.PlayOnClosed(this,gap,Quaternion.Angle(leaf.localRotation,Quaternion.identity));
+    }
     void Update(){Tick(Time.deltaTime);}
 }

@@ -56,7 +56,9 @@ public sealed class RoomAccessLock : MonoBehaviour,IInteractionTarget
         bool opening=entrance.open&&!entrance.locked;
         if(opening&&!foldingWasOpen)DoorInteractionAudio.Play(foldingGate,DoorSound.GateOpen);
         foldingWasOpen=opening;
+        float previousGap=gateAmount;
         gateAmount=Mathf.MoveTowards(gateAmount,entrance.open&&!entrance.locked?1:0,Time.deltaTime*1.5f);
         foldingGate.localScale=new Vector3(Mathf.Lerp(1,.10f,gateAmount),1,1);
+        if(!opening)DoorInteractionAudio.PlayOnClosed(foldingGate,previousGap,gateAmount);
     }
 }
