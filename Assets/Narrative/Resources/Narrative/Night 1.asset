@@ -172,7 +172,7 @@ MonoBehaviour:
         number: 1
         value: 0
         circuit: {fileID: 0}
-        audio: {fileID: 8300000, guid: b56641c0fa443474f9d95496def901ff, type: 3}
+        audio: {fileID: 8300000, guid: c6684b8b29c84eb7b1a0457b7abcf09a, type: 3}
         sequence: {fileID: 0}
       waitForCompletion: 1
       completion:

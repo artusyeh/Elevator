@@ -6,7 +6,7 @@ namespace AlleyStudy
 {
     internal sealed class AkiFootsteps : MonoBehaviour
     {
-        internal enum Surface { Asphalt, Concrete, Interior, Stairs, Elevator, Wet }
+        internal enum Surface { Asphalt, Concrete, Interior, Stairs, Elevator, Wet, Basement }
 
         readonly Dictionary<Surface, AudioClip[]> banks = new();
         readonly Dictionary<Surface, int> lastVariant = new();
@@ -14,7 +14,7 @@ namespace AlleyStudy
         AudioSource voice, stairVoice;
         AudioReverbFilter stairReverb;
         AudioEchoFilter stairEcho;
-        [Header("Stairwell Footsteps")]
+        [Header("Stairwell and Basement Footsteps")]
         [Range(1f, 1.5f)] public float stairVolumeMultiplier = 1.2f;
         [Range(.2f, 5f)] public float stairReverbDecay = 2.6f;
         [Range(-3000f, 0f)] public float stairReverbLevel = -150f;
@@ -40,10 +40,10 @@ namespace AlleyStudy
             if (clips.Length > 1 && lastVariant.TryGetValue(surface, out int last) && index == last)
                 index = (index + UnityEngine.Random.Range(1, clips.Length)) % clips.Length;
             lastVariant[surface] = index;
-            bool onStairs = surface == Surface.Stairs;
-            if (onStairs && stairVoice == null) CreateStairVoice();
-            var source = onStairs ? stairVoice : voice;
-            if (onStairs)
+            bool reverberant = surface == Surface.Stairs || surface == Surface.Basement;
+            if (reverberant && stairVoice == null) CreateStairVoice();
+            var source = reverberant ? stairVoice : voice;
+            if (reverberant)
             {
                 stairReverb.decayTime = stairReverbDecay;
                 stairReverb.reverbLevel = stairReverbLevel;
@@ -53,7 +53,7 @@ namespace AlleyStudy
             source.transform.position = contact + Vector3.up * .07f;
             source.pitch = UnityEngine.Random.Range(.92f, 1.02f) * (running ? 1.07f : 1);
             float gain = soft ? .42f : running ? .83f : .62f;
-            source.PlayOneShot(clips[index], gain * (onStairs ? stairVolumeMultiplier : 1f));
+            source.PlayOneShot(clips[index], gain * (reverberant ? stairVolumeMultiplier : 1f));
         }
 
         void CreateVoice()
@@ -71,8 +71,8 @@ namespace AlleyStudy
 
         void CreateStairVoice()
         {
-            // A separate source lets the last stair step decay after returning to the corridor.
-            var foot = new GameObject("Aki · stairwell boots");
+            // A separate source lets stairwell and basement echoes decay after leaving those areas.
+            var foot = new GameObject("Aki · stairwell and basement boots");
             foot.transform.SetParent(transform, false);
             stairVoice = foot.AddComponent<AudioSource>();
             stairVoice.playOnAwake = false;
@@ -132,6 +132,9 @@ namespace AlleyStudy
                     return Surface.Elevator;
                 if (Has(name, "Stair") || Has(name, "Tread") || Has(name, "Landing Steps"))
                     return Surface.Stairs;
+                if (!alley && (name.Equals("B1", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("B1 Services", StringComparison.OrdinalIgnoreCase) || Has(name, "Basement")))
+                    return Surface.Basement;
                 if (!alley) continue;
                 var material = part.GetComponent<Renderer>()?.sharedMaterial;
                 if (material != null && material.HasProperty("_Wetness") || name.Equals("Road", StringComparison.OrdinalIgnoreCase) ||

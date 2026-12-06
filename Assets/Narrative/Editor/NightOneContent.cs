@@ -9,7 +9,7 @@ public static partial class ApartmentBuilder
 {
     const string StoryResources="Assets/Narrative/Resources/Narrative/";
     static T StoryAsset<T>(string path) where T:ScriptableObject {var asset=AssetDatabase.LoadAssetAtPath<T>(path);if(asset==null){asset=ScriptableObject.CreateInstance<T>();AssetDatabase.CreateAsset(asset,path);}return asset;}
-    static AudioClip StoryAudio(string name)=>AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Narrative/Audio/"+name+".wav");
+    static AudioClip StoryAudio(string name)=>AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Narrative/Audio/"+name+".wav")??AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Narrative/Audio/"+name+".mp3");
     static StoryCondition Condition(StoryEventKind kind,string target,string value="",bool current=false)=>new StoryCondition{kind=kind,target=target,value=value,checkCurrentStateOnEnter=current};
     static NarrativeAction Action(NarrativeActionKind kind,string target="",string text="",float number=0,bool value=false,string audio=null,string completion=null)=>new NarrativeAction{kind=kind,target=target,text=text,number=number,value=value,audio=audio==null?null:StoryAudio(audio),completionId=completion};
     static NarrativeAction Circuit(string id,bool on){var path=AssetDatabase.FindAssets("t:PowerCircuit").Select(AssetDatabase.GUIDToAssetPath).First(p=>AssetDatabase.LoadAssetAtPath<PowerCircuit>(p).id==id);return new NarrativeAction{kind=NarrativeActionKind.SetCircuit,circuit=AssetDatabase.LoadAssetAtPath<PowerCircuit>(path),value=on};}
@@ -68,7 +68,7 @@ public static partial class ApartmentBuilder
                 id="fourth-floor-slam",trigger=Condition(StoryEventKind.AreaEntered,"floor.4.leave"),
                 priority=20,requiredForCloseout=true,prerequisiteTasks=new[]{"light.4"},
                 cues=new[]{
-                    Cue(new[]{Action(NarrativeActionKind.Sound,"door.slam",number:1f,audio:"Door Slam",completion:"door.slam.done")},
+                    Cue(new[]{Action(NarrativeActionKind.Sound,"door.slam",number:1f,audio:"Sudden Door Bang",completion:"door.slam.done")},
                         Condition(StoryEventKind.AudioCompleted,"door.slam.done")),
                     Cue(new[]{Action(NarrativeActionKind.Dialogue,"slam.reaction",completion:"work.slam.reaction")},
                         Condition(StoryEventKind.DialogueCompleted,"work.slam.reaction"))}
