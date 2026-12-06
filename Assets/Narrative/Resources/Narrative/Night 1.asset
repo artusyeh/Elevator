@@ -688,7 +688,7 @@ MonoBehaviour:
       target: alley.voice
       completionId: alley.voice.done
       text:
-      number: 0.35
+      number: 0.55
       value: 0
       circuit: {fileID: 0}
       audio: {fileID: 8300000, guid: d95a569032494fd0813962c93a911400, type: 3}

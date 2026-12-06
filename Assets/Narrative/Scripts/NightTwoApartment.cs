@@ -120,7 +120,7 @@ internal sealed partial class NightTwoScene
     void Unplug()
     {
         washerRunning=false;
-        Cue(NightSound.Latch,socket,.52f,6);
+        OfficeInteractionAudio.Play(this,"Washer Unplug",.5f,socket,maxDistance:4);
         story.PlayDialogue("n2.unplugged");
         washerUnpluggedAt=Time.time;
         Mark("n2.washer.unplugged");

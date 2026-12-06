@@ -342,6 +342,7 @@ internal sealed partial class NightThreeScene
     void PackBelongings()
     {
         EventId="N3-15";Stage="Packing the jacket, mug and notebook";
+        OfficeInteractionAudio.Play(this,"Guard Belongings Packing",.5f,packedDeskContact+Vector3.up*.12f,maxDistance:6);
         story.PlayDialogue("n3.storage");
         story.AddRecord("Former guard's notebook","Several pages have been torn out. On the last intact page: 'Don't put a time in the book. There's no camera in the office.'");
         Mark("n3.storage.packed");

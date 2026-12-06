@@ -155,7 +155,7 @@ public static partial class ApartmentBuilder
             new[]{Action(NarrativeActionKind.SetTime,number:29*3600+45*60)}));
         beats.Add(Beat("leave","","",new[]{Condition(StoryEventKind.AreaEntered,"Alley")},new[]{Action(NarrativeActionKind.SetFlag,"leave.allowed",value:true),Action(NarrativeActionKind.TaskStatus,"entrance","Completed"),Action(NarrativeActionKind.SetTime,number:30*3600)},message:"Got it, thanks. Head home. I'll read through it in the morning."));
         beats.Add(Beat("alley.trigger","","",new[]{Condition(StoryEventKind.AreaEntered,"alley.voice.zone")}));
-        var voice=Beat("alley.voice","","",new[]{Condition(StoryEventKind.AudioCompleted,"alley.voice.done")},new[]{Action(NarrativeActionKind.Sound,"alley.voice",number:.35f,audio:"Po Po Po",completion:"alley.voice.done")});beats.Add(voice);
+        var voice=Beat("alley.voice","","",new[]{Condition(StoryEventKind.AudioCompleted,"alley.voice.done")},new[]{Action(NarrativeActionKind.Sound,"alley.voice",number:.55f,audio:"Po Po Po",completion:"alley.voice.done")});beats.Add(voice);
         beats.Add(Beat("home","","",new[]{Condition(StoryEventKind.AreaEntered,"alley.exit")}));
         beats.Add(Beat("fade","","",new[]{Condition(StoryEventKind.Signal,"night.fade.done")},new[]{Action(NarrativeActionKind.Fade,number:1.6f,value:true,completion:"night.fade.done")}));
         for(int i=0;i<beats.Count;i++){beats[i].nextStepId=i+1<beats.Count?beats[i+1].id:"";beats[i].spawnBinding=beats[i].id=="arrival"?"spawn.alley":new[]{"alley.trigger","alley.voice","home","fade"}.Contains(beats[i].id)?"spawn.voice":"spawn.office";if(new[]{"arrival","alley.trigger","alley.voice","home","fade"}.Contains(beats[i].id))beats[i].scene="Alley";}night.beats=beats.ToArray();

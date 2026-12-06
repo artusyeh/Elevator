@@ -189,7 +189,7 @@ internal sealed partial class NightTwoScene : MonoBehaviour
             story.Presentation.Notify("I need the screwdriver from the utility room.");
             return;
         }
-        Cue(NightSound.Latch,satoLatch,.65f);
+        OfficeInteractionAudio.Play(this,"Gate Screw Tightening",.5f,satoLatch,allowOverlap:true,maxDistance:5);
         Mark("n2.latch.fixed");
     }
 

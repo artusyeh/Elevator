@@ -26,6 +26,8 @@ public sealed class ElevatorButton : MonoBehaviour, IInteractionTarget
     void Awake(){cachedLift=Object.FindFirstObjectByType<ElevatorController>();if(cap!=null)rest=cap.localPosition;}
     public void Press()
     {
+        OfficeInteractionAudio.Play(this,"Elevator Button Click",.4f,
+            cap!=null?cap.position:OfficeInteractionAudio.Position(this),allowOverlap:true,maxDistance:4);
         flash=.35f;travel=.15f;
         var lift=Lift;
         if(lift!=null){if(action==Action.Floor||action==Action.Call)lift.RequestFloor(floor);else if(action==Action.Open)lift.OpenDoors();else if(action==Action.Close)lift.CloseDoors();}

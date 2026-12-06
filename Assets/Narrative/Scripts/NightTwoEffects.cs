@@ -312,7 +312,6 @@ internal sealed partial class NightTwoScene
         var lying=Quaternion.AngleAxis(-90,vending.forward)*vending.rotation;
         Vector3 trayStart=drop-outward*.049f;
         Vector3 rim=drop+outward*.125f-Vector3.up*.023f;
-        Cue(NightSound.Can,drop,.55f);
         const float traySeconds=.29f;
         for(float t=0;t<traySeconds;t+=Time.deltaTime)
         {
@@ -338,7 +337,8 @@ internal sealed partial class NightTwoScene
             yield return null;
         }
         SetFlap(0);
-        Cue(NightSound.Can,landing,.43f);
+        bottle.transform.position=landing;
+        OfficeInteractionAudio.Play(bottle.transform,"Soda Can Impact",.6f,landing,maxDistance:10);
         if(Seen(landing,4.5f))story.PlayDialogue("n2.vending");
         float rollDistance=.16f;
         for(float t=0;t<.62f;t+=Time.deltaTime)
