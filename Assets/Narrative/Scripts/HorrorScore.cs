@@ -66,6 +66,7 @@ internal sealed class HorrorScore : MonoBehaviour
     {
         if (active?.impact == null || playedImpact) return;
         playedImpact = true;
+        PlayerFearAudio.Scare();
         impact.clip = active.impact;
         impact.volume = active.impactVolume * Mathf.Clamp01(strength);
         float delay = Mathf.Max(.02f, active.impactDelay);

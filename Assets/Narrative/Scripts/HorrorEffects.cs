@@ -217,6 +217,7 @@ internal sealed class HorrorEffects : MonoBehaviour
 
     public void FollowingScare()
     {
+        PlayerFearAudio.Scare();
         var player=InteractionScanner.Active;
         if(follower==null||player==null)return;
         follower.Stop();

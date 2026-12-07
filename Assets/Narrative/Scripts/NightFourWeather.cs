@@ -341,7 +341,6 @@ internal sealed partial class NightFourScene
         {
             var at=AwningPosition+new Vector3(.44f,.12f,-1.4f+step*.58f);
             Footstep(at,step,.86f);
-            Sound("Metal roof flex",at,Metal,.31f,8);
             for(int i=0;i<14;i++)
                 Drop(rain,at+new Vector3(.36f,0,UnityEngine.Random.Range(-.45f,.45f)),new Vector3(.18f,-6.5f,.2f),.016f,.49f);
             for(float t=0;t<.36f;t+=Time.deltaTime)
@@ -383,8 +382,10 @@ internal sealed partial class NightFourScene
         if(InMachineFallPath())StartCoroutine(WaitForMachineClearance());
         else SettleMachineCollision();
         Mark("vending.damaged");
-        Sound("Vending machine strikes pavement",machineHinge+Vector3.left*.8f,media?.impact,.98f,24);
-        Sound("Metal shell buckles",machineHinge+Vector3.left*.8f,Metal,.66f,18);
+        var impact=Sound("Vending machine strikes pavement",machineHinge+Vector3.left*.8f,
+            Resources.Load<AudioClip>("Audio/Vending Machine Fall"),1f,32);
+        // Keep the heavy crash strong near the machine, then fade with distance.
+        if(impact!=null)impact.minDistance=6f;
         score.Reveal(.8f);
         EmitBurst(machineHinge+Vector3.left*.75f,false);
         DropDrinks();
@@ -478,6 +479,7 @@ internal sealed partial class NightFourScene
     AudioSource Sound(string title,Vector3 point,AudioClip audio,float volume,float range,bool loop=false,float spatial=1,bool background=false)
     {
         if(audio==null)return null;
+        if(!background)PlayerFearAudio.ReactToCue(title);
         var source=Child(title,point).AddComponent<AudioSource>();
         source.playOnAwake=false;
         source.spatialBlend=spatial;

@@ -458,10 +458,12 @@ internal sealed partial class NightThreeScene
         var panels=new[]{lift.cabinLeft,lift.cabinRight}.Where(t=>t!=null).ToArray();
         var impactAt=lift.cabin.position+Vector3.up*1.17f+lift.cabin.forward*.9f;
         var mounts=panels.Select(t=>t.localRotation).ToArray();
+        var banging=Sound("Impact inside the elevator",impactAt,
+            Resources.Load<AudioClip>("Audio/Elevator Banging"),.55f,12,true);
+        restore.Add(()=>{if(banging!=null){banging.Stop();Destroy(banging.gameObject);}});
         for(float t=0;t<9&&story.ActiveRuleId=="n3.banging";t+=Time.deltaTime)
         {
-            if(t<.05f||Mathf.FloorToInt(t*2.18f)!=Mathf.FloorToInt((t-Time.deltaTime)*2.18f))
-                Sound("Impact inside the elevator",impactAt,media?.impact,t<3?.92f:.66f,12);
+            if(banging!=null)banging.volume=NarrativeSfx.Level(t<3?.55f:.42f);
             for(int i=0;i<panels.Length;i++)panels[i].localRotation=mounts[i]*Quaternion.Euler(0,Mathf.Sin(t*84)*.8f,0);
             if(t>1.1f&&t-Time.deltaTime<=1.1f)story.PlayDialogue("n3.banging");
             if(lift.IsInside(scan.transform)&&!punished)
@@ -473,13 +475,23 @@ internal sealed partial class NightThreeScene
                     Stage="Inside the banging cabin";
                     lift.CloseDoors();
                     foreach(var light in lights)light.intensity=0;
-                    Sound("Heavy movement above the cabin",lift.cabin.position+Vector3.up*2.07f,media?.impact,1,10);
+                    if(banging!=null)
+                    {
+                        banging.transform.position=lift.cabin.position+Vector3.up*2.07f;
+                        banging.volume=NarrativeSfx.Level(.60f);
+                    }
                     yield return new WaitForSeconds(2.3f);
                     break;
                 }
             }
             if(t>5&&!punished){lift.CloseDoors();if(lift.DoorAmount<.04f)break;}
             yield return null;
+        }
+        if(banging!=null)
+        {
+            float gain=banging.volume;
+            for(float t=0;t<.25f;t+=Time.deltaTime){banging.volume=gain*(1-t/.25f);yield return null;}
+            StopSource(ref banging);
         }
         for(int i=0;i<lights.Length;i++)lights[i].intensity=previous[i];
         for(int i=0;i<panels.Length;i++)panels[i].localRotation=mounts[i];

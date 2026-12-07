@@ -375,7 +375,8 @@ internal sealed partial class NightTwoScene
         var landed=new Vector3(start.x-.51f,5.94f,start.z+.15f);
         extinguisher.position=landed;
         extinguisher.rotation=Quaternion.Euler(0,-90,-90);
-        Cue(Resources.Load<AudioClip>("Audio/Extinguisher Floor Impact"),landed,.65f,13,1.5f);
+        PlayerFearAudio.Scare();
+        Cue(Resources.Load<AudioClip>("Audio/Extinguisher Floor Impact"),landed,.80f,15,2.4f);
         story.PlayDialogue("n2.extinguisher");
         for(float t=0;t<.89f;t+=Time.deltaTime)
         {
@@ -400,7 +401,8 @@ internal sealed partial class NightTwoScene
         Destroy(flash.gameObject);
         Mark("n2.tube.broken");
         DisableTube();
-        Cue(Resources.Load<AudioClip>("Audio/Light Breaking"),tubeSite,.55f,12,1.5f);
+        PlayerFearAudio.Scare();
+        Cue(Resources.Load<AudioClip>("Audio/Light Breaking"),tubeSite,.80f,15,2.4f);
         story.PlayDialogue("n2.tube");
         story.SetMaintenance("N2-TUBE","Open");
         story.AddRecord("Broken 5F tube","One ceiling tube shattered on 5F. The other corridor lights still work.");
@@ -428,6 +430,7 @@ internal sealed partial class NightTwoScene
     IEnumerator WindowHit()
     {
         Mark("n2.window.done");
+        PlayerFearAudio.Scare();
         Cue(Resources.Load<AudioClip>("Audio/Entity/Window Pressure"),reception+Vector3.right*.12f,.92f,14);
         story.PlayDialogue("n2.window");
         if(officeGlass==null)yield break;

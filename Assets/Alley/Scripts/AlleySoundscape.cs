@@ -25,6 +25,7 @@ internal sealed class AlleySoundscape : MonoBehaviour
     AlleyAudioProfile.Night look;
     float nextRay, duck = 1;
     int nextEmitter;
+    bool suppressShopShutter;
 
     internal static void Install(Scene scene, int chapter)
     {
@@ -84,6 +85,7 @@ internal sealed class AlleySoundscape : MonoBehaviour
 
     void SetNight(int chapter)
     {
+        suppressShopShutter=chapter is 1 or 4;
         look = profile.nights[Mathf.Clamp(chapter - 1, 0, profile.nights.Length - 1)];
         duck = 1;
         foreach (var emitter in emitters)
@@ -113,6 +115,11 @@ internal sealed class AlleySoundscape : MonoBehaviour
         {
             var point = emitter.settings;
             var source = emitter.source;
+            if (suppressShopShutter && string.Equals(point.objectName,"Closed Aluminium Shutter",StringComparison.OrdinalIgnoreCase))
+            {
+                source.Stop();
+                continue;
+            }
             float gain = duck * look.Gain(point.layer) * point.gain;
             if (emitter.powerIndicator != null && emitter.powerIndicator.intensity <= .001f)
                 gain = 0;

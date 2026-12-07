@@ -200,6 +200,8 @@ internal sealed partial class NightFourScene : MonoBehaviour
 
     void CheckSupply()
     {
+        OfficeInteractionAudio.Play(this,"Electrical Equipment Check",.6f,
+            supply!=null?supply.position:Feet,maxDistance:8);
         Mark("supply.done");
         story.SetMaintenance("N4-SUPPLY","Incoming supply unstable");
         story.SetManagementNotice("Residential rounds","The stairwell, B1 maintenance and Room 402 keys are on the office key board.");

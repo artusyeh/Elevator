@@ -166,6 +166,7 @@ internal sealed partial class NightThreeScene : MonoBehaviour
     AudioSource Sound(string name,Vector3 pos,AudioClip clip,float volume,float range=12,bool loop=false)
     {
         if(clip==null)return null;
+        PlayerFearAudio.ReactToCue(name);
         Transform root=new GameObject(name).transform;
         root.SetParent(transform,false);root.position=pos;
         var source=root.gameObject.AddComponent<AudioSource>();
