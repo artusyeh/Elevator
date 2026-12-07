@@ -26,6 +26,7 @@ public sealed class NarrativePresentation : MonoBehaviour
     public ObjectInspection Inspection { get; private set; }
     public bool Reading => modal.activeSelf || (Inspection != null && Inspection.IsOpen);
     public bool Busy=>Reading||blackout.alpha>.01f;
+    internal bool IllustratedDialogue=>StoryDirector.Active?.Dialogue?.IllustratedFocus==true;
     public void ResetView()
     {
         StoryDirector.Active.Dialogue.Clear();
@@ -107,6 +108,7 @@ public sealed class NarrativePresentation : MonoBehaviour
         if(Reading && Keyboard.current!=null && Keyboard.current.escapeKey.wasPressedThisFrame)Close();
         if(Time.unscaledTime>notificationUntil)notification.text="";
     }
+    void LateUpdate()=>RefreshObjectiveVisibility();
     void BeginModal(bool legacy=true)
     {
         var phone=Object.FindFirstObjectByType<PhoneControls>();restorePhone=phone!=null&&phone.IsOpen;if(restorePhone)phone.SetOpen(false);
@@ -131,8 +133,13 @@ public sealed class NarrativePresentation : MonoBehaviour
     }
     void SetInspectionHud(bool visible)
     {
-        objectiveGroup.gameObject.SetActive(visible);
+        RefreshObjectiveVisibility();
         notification.gameObject.SetActive(visible);
+    }
+    void RefreshObjectiveVisibility()
+    {
+        bool visible=Inspection?.IsOpen!=true&&!IllustratedDialogue;
+        if(objectiveGroup.gameObject.activeSelf!=visible)objectiveGroup.gameObject.SetActive(visible);
     }
     public void Read(NarrativeDocument document)
     {

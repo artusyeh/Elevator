@@ -146,7 +146,7 @@ internal sealed class NarrativeWork
     public bool CanClose=>Assignments.All(task=>!task.requiredForCloseout||Finished(State,task.id))&&
         Encounters.All(item=>!item.requiredForCloseout||State.completedWorkEncounters.Contains(item.id))&&
         (State.night!=1||!State.officeDesk.VisitorNeedsRegister)&&
-        !State.officeDesk.signedIn.Any(row=>row.RequiresSignIn&&!row.left);
+        (director.AcceptsVisitorHandover||!State.officeDesk.signedIn.Any(row=>row.RequiresSignIn&&!row.left));
 
     public void Tick(float seconds,bool allowEncounters)
     {

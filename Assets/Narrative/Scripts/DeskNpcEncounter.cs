@@ -130,7 +130,8 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         {
             var visit=DeskState.signedIn.Find(row=>row.id==Current.id);
             if(visit?.left==true)Leave();
-            else if(!Story.Working){desk.Depart(Current.id);Leave();}
+            else if(!Story.Working&&(!Story.AcceptsVisitorHandover||Story.CurrentId=="leave"))
+            {desk.Depart(Current.id);Leave();}
         }
     }
 

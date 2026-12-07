@@ -11,86 +11,118 @@ public sealed class ResidentDialogueView : MonoBehaviour
     [Range(0,1)] public float typingPopVolume=.10f;
     public Vector2 typingPopPitch=new Vector2(.92f,1.08f);
     [Header("Portrait emphasis")]
-    [Range(0,1)] public float inactiveOpacity=.34f;
-    [Min(.01f)] public float speakerFadeSeconds=.24f;
-    [Min(0)] public float bobPixels=6;
-    [Min(0)] public float bobCyclesPerSecond=1.15f;
+    [Range(0,1)] public float inactiveBrightness=.68f;
+    [Min(.01f)] public float speakerFadeSeconds=.22f;
 
-    RectTransform root,panel;
+    const float PortraitBottom=.105f;
+    const float PortraitSlotAspect=.83f;
+    const float ListenerOpacity=.70f;
+
+    RectTransform root,panel,brush;
+    Texture2D shadeTexture;
+    Material portraitMaterial;
     CanvasGroup group;
     RawImage aki,resident;
     TMP_Text speakerLabel,body;
     readonly TMP_Text[] choices=new TMP_Text[3];
+    readonly RawImage[] choiceInk=new RawImage[3];
     Texture2D akiTexture,yuriTexture,satoTexture;
     readonly AudioSource[] typingVoices=new AudioSource[6];
     int nextTypingVoice;
     string residentName;
+    DialogueLine lastLine;
     int speaking=-1,characterCount;
-    float typed,bobTime,opening;
-    bool active,choiceMode;
+    float typed,opening;
+    bool active,choiceMode,layoutDirty,visible=true;
     Vector2 lastSize;
     float lastTextScale=-1;
 
     internal bool Active=>active;
+    internal bool FocusesHud=>active||opening>0;
+    internal bool ChoicesVisible=>active&&choiceMode&&visible;
     internal bool IsTyping=>active&&!choiceMode&&body.gameObject.activeSelf&&body.maxVisibleCharacters<characterCount;
     internal float RevealSeconds=>characterCount/Mathf.Max(1,charactersPerSecond);
 
-    // A physical conversation is required: phone impersonations and monologues stay as subtitles.
+    // Use portraits for the major in-person story exchanges. Routine work and calls use subtitles.
     internal static string ResidentFor(DialogueEntry entry,bool physicalConversation)
     {
-        if(!physicalConversation||entry?.lines==null)return null;
-        foreach(var line in entry.lines)
+        if(!physicalConversation)return null;
+        return entry?.id switch
         {
-            if(string.Equals(line?.speaker,"Yuri",StringComparison.OrdinalIgnoreCase))return "Yuri";
-            if(string.Equals(line?.speaker,"Mrs. Sato",StringComparison.OrdinalIgnoreCase)||
-                string.Equals(line?.speaker,"Sato",StringComparison.OrdinalIgnoreCase))return "Mrs. Sato";
-        }
-        return null;
+            "n2.yuri.lift" or "n2.yuri.noise" or "n2.yuri.time" or "n2.yuri.clock.live" or "n2.yuri.note" or
+                "n3.yuri" or "n4.yuri" or "n4.stay" => "Yuri",
+            "n2.sato.first" or "n2.sato.paper" or "n2.sato.loose" or "n2.sato.note" or
+                "n3.sato.saw" or "n3.sato.missed" or "n4.sato" => "Mrs. Sato",
+            _ => null
+        };
     }
 
-    internal void Initialize(Transform parent)
+    internal void Initialize(Text subtitle)
     {
-        root=Rect("Resident portrait dialogue",parent,Vector2.zero,Vector2.one);
+        root=Rect("Resident portrait dialogue",subtitle.transform.parent,Vector2.zero,Vector2.one);
         group=root.gameObject.AddComponent<CanvasGroup>();
         group.interactable=false;group.blocksRaycasts=false;
-        var shade=Rect("Conversation shade",root,Vector2.zero,Vector2.one).gameObject.AddComponent<Image>();
-        shade.color=new Color(0,0,0,.18f);shade.raycastTarget=false;
-        aki=Portrait("Aki portrait",.18f);
-        resident=Portrait("Resident portrait",.82f);
-        panel=Rect("Dialogue box",root,new Vector2(.5f,0),new Vector2(.5f,0));
-        panel.pivot=new Vector2(.5f,0);
-        var plate=panel.gameObject.AddComponent<Image>();
-        plate.color=new Color(0,0,0,1);plate.raycastTarget=false;
-        var border=panel.gameObject.AddComponent<Outline>();
-        border.effectColor=new Color(.72f,.72f,.69f,.34f);border.effectDistance=new Vector2(1,-1);
-        speakerLabel=Label("Speaker",panel,new Vector2(0,.75f),Vector2.one,UiTextRole.Heading);
-        body=Label("Dialogue text",panel,Vector2.zero,new Vector2(1,.75f),UiTextRole.Body);
+        var shade=Rect("Dialogue gradient",root,Vector2.zero,new Vector2(1,.47f));
+        shadeTexture=CreateShade();
+        PresentationUI.Ink(shade,shadeTexture,Color.black);
+        var shader=Resources.Load<Shader>("Dialogue Portraits/Portrait Tone");
+        if(shader!=null)portraitMaterial=new Material(shader);
+        aki=Portrait("Aki portrait");
+        resident=Portrait("Resident portrait");
+
+        var bottomCenter=new Vector2(.5f,0);
+        panel=Rect("Dialogue subtitles",root,bottomCenter,bottomCenter);
+        panel.pivot=new Vector2(.5f,1);
+
+        var theme=PresentationTheme.Current;
+        if(theme!=null&&theme.brush!=null)
+        {
+            brush=Rect("Speaker ink",panel,Vector2.up,Vector2.up);
+            brush.pivot=new Vector2(0,1);
+            PresentationUI.Ink(brush,theme.brush,theme.ink);
+        }
+
+        var typography=GameTypography.Current;
+        var font=typography?.regularSdf;
+        speakerLabel=Label("Speaker",panel,typography?.mediumSdf??font,
+            Color.Lerp(subtitle.color,theme!=null?theme.paper:subtitle.color,.35f));
+        speakerLabel.characterSpacing=4;
+        body=Label("Dialogue text",panel,font,subtitle.color);
         for(int i=0;i<choices.Length;i++)
         {
-            float top=1-i/3f;
-            choices[i]=Label("Choice "+(i+1),panel,new Vector2(0,top-1/3f),new Vector2(1,top),UiTextRole.Body);
-            choices[i].alignment=TextAlignmentOptions.MidlineLeft;
+            if(theme!=null&&theme.brush!=null)
+            {
+                var underlay=Rect("Choice ink "+(i+1),panel,Vector2.up,Vector2.up);
+                underlay.pivot=new Vector2(0,.5f);
+                choiceInk[i]=PresentationUI.Ink(underlay,theme.brush,new Color(.47f,.11f,.095f,.70f));
+            }
+            choices[i]=Label("Choice "+(i+1),panel,font,subtitle.color);
         }
-        Hide();
+        Hide(true);
     }
 
     internal bool Begin(DialogueEntry entry,bool physicalConversation)
     {
-        Hide();
-        residentName=ResidentFor(entry,physicalConversation);
-        if(residentName==null)return false;
+        string name=ResidentFor(entry,physicalConversation);
+        if(name==null)return false;
         if(akiTexture==null)akiTexture=Resources.Load<Texture2D>("Dialogue Portraits/Aki");
         if(yuriTexture==null)yuriTexture=Resources.Load<Texture2D>("Dialogue Portraits/Yuri");
         if(satoTexture==null)satoTexture=Resources.Load<Texture2D>("Dialogue Portraits/Mrs.Sato");
-        var other=residentName=="Yuri"?yuriTexture:satoTexture;
+        var other=name=="Yuri"?yuriTexture:satoTexture;
         // If art is unavailable, use the working subtitle presentation instead of an empty UI.
-        if(akiTexture==null||other==null)return false;
-        aki.texture=akiTexture;resident.texture=other;
+        if(akiTexture==null||other==null||portraitMaterial==null)return false;
+        Hide(true);
+        residentName=name;
+        aki.texture=akiTexture;
+        resident.texture=other;
+        CropPortrait(aki,.885f);
+        CropPortrait(resident,name=="Yuri"?.915f:.75f);
         PrepareTypingAudio();
-        active=true;root.gameObject.SetActive(true);
+        active=true;root.gameObject.SetActive(visible);
         group.alpha=0;opening=0;
-        aki.color=resident.color=new Color(1,1,1,inactiveOpacity);
-        Layout();
+        aki.color=resident.color=PortraitTint(inactiveBrightness,ListenerOpacity);
+        panel.gameObject.SetActive(false);
+        layoutDirty=true;
         return true;
     }
 
@@ -100,14 +132,15 @@ public sealed class ResidentDialogueView : MonoBehaviour
         choiceMode=false;
         StopTypingAudio();
         foreach(var label in choices)label.gameObject.SetActive(false);
-        speakerLabel.gameObject.SetActive(true);body.gameObject.SetActive(true);
-        speakerLabel.text=string.IsNullOrWhiteSpace(line.speaker)?"Aki":line.speaker;
-        body.text=line.text;body.maxVisibleCharacters=int.MaxValue;
-        body.ForceMeshUpdate();
+        SelectChoice(-1);
+        lastLine=line;
+        DisplayLine(line);
+        Layout();
+        body.ForceMeshUpdate(true);
         characterCount=body.textInfo.characterCount;typed=0;body.maxVisibleCharacters=0;
-        SetSpeaker(string.Equals(speakerLabel.text,"Aki",StringComparison.OrdinalIgnoreCase)?0:
+        speaking=string.Equals(speakerLabel.text,"Aki",StringComparison.OrdinalIgnoreCase)?0:
             string.Equals(speakerLabel.text,residentName,StringComparison.OrdinalIgnoreCase)||
-            residentName=="Mrs. Sato"&&speakerLabel.text=="Sato"?1:-1);
+            residentName=="Mrs. Sato"&&speakerLabel.text=="Sato"?1:-1;
     }
 
     internal void ShowChoices(DialogueResponse[] options)
@@ -115,37 +148,65 @@ public sealed class ResidentDialogueView : MonoBehaviour
         if(!active)return;
         choiceMode=true;
         StopTypingAudio();
-        body.text="";speakerLabel.text="";
-        body.gameObject.SetActive(false);speakerLabel.gameObject.SetActive(false);
-        SetSpeaker(-1);
+        DisplayLine(lastLine);
+        speaking=0;
         for(int i=0;i<choices.Length;i++)
         {
             bool shown=i<options.Length;
             choices[i].text=shown?$"{i+1}   {options[i].label}":"";
             choices[i].gameObject.SetActive(shown);
         }
+        SelectChoice(0);
+        Layout();
+    }
+
+    internal void SelectChoice(int index)
+    {
+        for(int i=0;i<choiceInk.Length;i++)
+            if(choiceInk[i]!=null)choiceInk[i].gameObject.SetActive(choiceMode&&i==index);
+    }
+
+    void DisplayLine(DialogueLine line)
+    {
+        bool hasLine=!string.IsNullOrWhiteSpace(line?.text);
+        panel.gameObject.SetActive(hasLine||choiceMode);
+        speakerLabel.gameObject.SetActive(hasLine);
+        body.gameObject.SetActive(hasLine);
+        if(brush!=null)brush.gameObject.SetActive(hasLine);
+        speakerLabel.text=hasLine?(string.IsNullOrWhiteSpace(line.speaker)?"Aki":line.speaker):"";
+        body.text=hasLine?line.text:"";
+        body.maxVisibleCharacters=int.MaxValue;
+        layoutDirty=true;
     }
 
     internal void ClearLine()
     {
         if(!active)return;
         StopTypingAudio();
-        body.text="";speakerLabel.text="";characterCount=0;
-        SetSpeaker(-1);
+        DisplayLine(null);
+        characterCount=0;
+        // Keep the current portrait through the small pause between lines.
     }
 
     internal void SetVisible(bool visible)
     {
-        if(!visible)StopTypingAudio();
-        if(root!=null)root.gameObject.SetActive(active&&visible);
+        if(this.visible&&!visible)StopTypingAudio();
+        this.visible=visible;
+        if(!visible&&!active&&opening>0)Hide(true);
+        if(root!=null)root.gameObject.SetActive(visible&&FocusesHud);
     }
 
     internal void Tick(float dt)
     {
-        if(!active)return;
+        if(!visible||!FocusesHud)return;
+        opening=Mathf.MoveTowards(opening,active?1:0,dt/Mathf.Max(.01f,speakerFadeSeconds));
+        group.alpha=Mathf.SmoothStep(0,1,opening);
+        if(!active)
+        {
+            if(opening<=0)Hide(true);
+            return;
+        }
         Layout();
-        opening=Mathf.MoveTowards(opening,1,dt/Mathf.Max(.01f,speakerFadeSeconds));
-        group.alpha=opening;
         if(IsTyping)
         {
             int previous=body.maxVisibleCharacters;
@@ -153,8 +214,8 @@ public sealed class ResidentDialogueView : MonoBehaviour
             body.maxVisibleCharacters=Mathf.Min(characterCount,Mathf.FloorToInt(typed));
             PlayTypingPops(previous,body.maxVisibleCharacters);
         }
-        bobTime+=dt;
-        Emphasize(aki,0,dt);Emphasize(resident,1,dt);
+        Emphasize(aki,0,dt);
+        Emphasize(resident,1,dt);
     }
 
     void PrepareTypingAudio()
@@ -197,60 +258,139 @@ public sealed class ResidentDialogueView : MonoBehaviour
         nextTypingVoice=0;
     }
 
-    void SetSpeaker(int value)
-    {
-        if(speaking==value)return;
-        speaking=value;bobTime=0;
-        aki.rectTransform.anchoredPosition=Vector2.zero;
-        resident.rectTransform.anchoredPosition=Vector2.zero;
-    }
-
     void Emphasize(RawImage portrait,int index,float dt)
     {
-        bool talking=speaking==index;
-        float alpha=Mathf.MoveTowards(portrait.color.a,talking?1:inactiveOpacity,dt/Mathf.Max(.01f,speakerFadeSeconds));
-        portrait.color=new Color(1,1,1,alpha);
-        // Only the current speaker moves. Listening and choice portraits remain completely still.
-        float bob=talking?Mathf.Sin(bobTime*Mathf.PI*2*bobCyclesPerSecond)*bobPixels:0;
-        portrait.rectTransform.anchoredPosition=Vector2.up*bob;
+        bool speakingHere=speaking==index;
+        var previous=portrait.color;
+        float step=dt/Mathf.Max(.01f,speakerFadeSeconds);
+        float brightness=Mathf.MoveTowards(previous.r,speakingHere?1:inactiveBrightness,(1-inactiveBrightness)*step);
+        float opacity=Mathf.MoveTowards(previous.a,speakingHere?1:ListenerOpacity,(1-ListenerOpacity)*step);
+        if(brightness!=previous.r||opacity!=previous.a)portrait.color=PortraitTint(brightness,opacity);
     }
+
+    static Color PortraitTint(float brightness,float opacity)=>new Color(brightness,brightness,brightness,opacity);
 
     void Layout()
     {
         var size=root.rect.size;
         float scale=GameOptions.Current.subtitleSize;
-        if(size==lastSize&&Mathf.Approximately(scale,lastTextScale))return;
-        lastSize=size;lastTextScale=scale;
-        panel.sizeDelta=new Vector2(size.x*.68f,Mathf.Max(236,size.y*.25f));
-        panel.anchoredPosition=new Vector2(0,size.y*.055f);
-        foreach(var portrait in new[]{aki,resident})
+        if(!layoutDirty&&size==lastSize&&Mathf.Approximately(scale,lastTextScale))return;
+        if(size.x<=0||size.y<=0)return;
+        lastSize=size;
+        lastTextScale=scale;
+        layoutDirty=false;
+
+        float width=Mathf.Min(size.x*.445f,size.y*.75f);
+        float gap=size.y*.014f;
+        float gutter=size.x*.026f;
+        float portraitHeight=Mathf.Min(size.y*.50f,(size.x-width-2*(gap+gutter))/(2*PortraitSlotAspect));
+        float portraitCenter=width*.5f+gap+portraitHeight*PortraitSlotAspect*.5f;
+        SizePortrait(aki,portraitHeight,-portraitCenter);
+        SizePortrait(resident,portraitHeight,portraitCenter);
+        if(!panel.gameObject.activeSelf)return;
+
+        float y=0;
+        if(speakerLabel.gameObject.activeSelf)
         {
-            if(portrait.texture==null)continue;
-            float aspect=(float)portrait.texture.width/portrait.texture.height;
-            float height=Mathf.Min(size.y*.79f,size.x*.36f/aspect);
-            portrait.rectTransform.sizeDelta=new Vector2(height*aspect,height);
+            if(brush!=null)
+            {
+                brush.anchoredPosition=new Vector2(0,-12*scale);
+                brush.sizeDelta=new Vector2(25,6);
+            }
+            float nameInset=brush!=null?35:0;
+            y+=PlaceLabel(speakerLabel,nameInset,y,width-nameInset,25*scale)+6;
+            y+=PlaceLabel(body,0,y,width,31*scale);
         }
-        speakerLabel.fontSizeMax=32*scale;speakerLabel.fontSizeMin=22;
-        body.fontSizeMax=30*scale;body.fontSizeMin=20;
-        foreach(var label in choices){label.fontSizeMax=29*scale;label.fontSizeMin=18;}
+
+        if(choiceMode)
+        {
+            y=Mathf.Max(y+15,104*scale);
+            for(int i=0;i<choices.Length;i++)
+            {
+                var label=choices[i];
+                if(!label.gameObject.activeSelf)continue;
+                float rowHeight=PlaceLabel(label,10,y,width-10,27*scale);
+                if(choiceInk[i]!=null)
+                {
+                    var ink=choiceInk[i].rectTransform;
+                    float inkWidth=label.GetPreferredValues(label.text,width-10,0).x;
+                    ink.anchoredPosition=new Vector2(-7,-y-rowHeight*.87f);
+                    ink.sizeDelta=new Vector2(Mathf.Min(width,inkWidth+42*scale),rowHeight+2);
+                }
+                y+=rowHeight+3;
+            }
+        }
+
+        panel.sizeDelta=new Vector2(width,y);
+        panel.anchoredPosition=new Vector2(0,Mathf.Max(size.y*.275f+(scale-1)*140,y+size.y*.036f));
     }
 
-    internal void Hide()
+    static void CropPortrait(RawImage portrait,float top)
+        =>portrait.uvRect=new Rect(0,PortraitBottom,1,top-PortraitBottom);
+
+    static void SizePortrait(RawImage portrait,float height,float center)
+    {
+        if(portrait.texture==null)return;
+        float aspect=(float)portrait.texture.width/portrait.texture.height/portrait.uvRect.height;
+        portrait.rectTransform.sizeDelta=new Vector2(height*aspect,height);
+        portrait.rectTransform.anchoredPosition=new Vector2(center,0);
+    }
+
+    static float PlaceLabel(TMP_Text label,float x,float y,float width,float fontSize)
+    {
+        label.fontSize=fontSize;
+        var measurement=label.GetPreferredValues(label.text,width,0);
+        float height=Mathf.Ceil(measurement.y)+2;
+        label.rectTransform.anchoredPosition=new Vector2(x,-y);
+        label.rectTransform.sizeDelta=new Vector2(width,height);
+        return height;
+    }
+
+    static Texture2D CreateShade()
+    {
+        const int height=256;
+        var texture=new Texture2D(1,height,TextureFormat.RGBA32,false,true)
+            {name="Dialogue gradient",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
+        var pixels=new Color32[height];
+        for(int y=0;y<height;y++)
+        {
+            float v=(float)y/(height-1);
+            float alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,1,v));
+            pixels[y]=new Color32(255,255,255,(byte)(alpha*202));
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply(false,true);
+        return texture;
+    }
+
+    internal void Hide(bool immediate=false)
     {
         StopTypingAudio();
-        active=false;choiceMode=false;speaking=-1;characterCount=0;typed=0;
-        lastSize=Vector2.zero;lastTextScale=-1;
+        active=false;
+        if(!immediate&&visible&&opening>0)return;
+        opening=0;
+        choiceMode=false;speaking=-1;characterCount=0;typed=0;
+        lastLine=null;
+        layoutDirty=true;
         if(root!=null)root.gameObject.SetActive(false);
     }
 
-    void OnDisable(){Hide();}
-    void OnDestroy(){if(root!=null)Destroy(root.gameObject);}
-
-    RawImage Portrait(string title,float x)
+    void OnDisable(){Hide(true);}
+    void OnDestroy()
     {
-        var rect=Rect(title,root,new Vector2(x,0),new Vector2(x,0));
-        rect.pivot=new Vector2(.5f,0);
-        var image=rect.gameObject.AddComponent<RawImage>();image.raycastTarget=false;
+        if(root!=null)Destroy(root.gameObject);
+        if(shadeTexture!=null)Destroy(shadeTexture);
+        if(portraitMaterial!=null)Destroy(portraitMaterial);
+    }
+
+    RawImage Portrait(string title)
+    {
+        var anchor=new Vector2(.5f,0);
+        var rect=Rect(title,root,anchor,anchor);
+        rect.pivot=anchor;
+        var image=rect.gameObject.AddComponent<RawImage>();
+        image.raycastTarget=false;
+        if(portraitMaterial!=null)image.material=portraitMaterial;
         return image;
     }
 
@@ -262,17 +402,16 @@ public sealed class ResidentDialogueView : MonoBehaviour
         return rect;
     }
 
-    static TMP_Text Label(string title,Transform parent,Vector2 min,Vector2 max,UiTextRole role)
+    static TMP_Text Label(string title,Transform parent,TMP_FontAsset font,Color color)
     {
-        var rect=Rect(title,parent,min,max);
-        rect.offsetMin=new Vector2(32,12);rect.offsetMax=new Vector2(-32,-12);
+        var rect=Rect(title,parent,Vector2.up,Vector2.up);
+        rect.pivot=Vector2.up;
         var text=rect.gameObject.AddComponent<TextMeshProUGUI>();
-        text.font=GameTypography.Current?.Sdf(role)??TMP_Settings.defaultFontAsset;
-        text.color=new Color(.94f,.93f,.90f);
+        text.font=font!=null?font:TMP_Settings.defaultFontAsset;
+        text.color=color;
         text.alignment=TextAlignmentOptions.TopLeft;
-        text.richText=false;text.raycastTarget=false;
-        text.enableAutoSizing=true;text.fontSize=30;text.fontSizeMin=20;text.fontSizeMax=30;
-        text.overflowMode=TextOverflowModes.Overflow;
+        text.richText=false;
+        text.raycastTarget=false;
         return text;
     }
 }

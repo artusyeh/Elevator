@@ -236,7 +236,8 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         }
         charmReach=0;
         Face(sato,WorkPosition);
-        if(Near(sato.transform.position,4f))story.PlayConversation("n2.sato.loose",sato.transform);
+        while(story.Dialogue.Has("n2.sato.paper"))yield return null;
+        if(Near(sato.transform.position,4f))yield return ResidentDoorway.Talk(story,"n2.sato.loose",sato.transform);
     }
 
     void LateUpdate()

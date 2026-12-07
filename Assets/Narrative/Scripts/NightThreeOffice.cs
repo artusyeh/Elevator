@@ -210,7 +210,9 @@ internal sealed partial class NightThreeScene
         discrepancySlip=MakeDiscrepancySlip(paperAt,ink!=null?ink.font:null);
         discrepancySlip.gameObject.SetActive(false);
         var report=AddTarget("Report the maintenance discrepancy",paperAt+Vector3.up*.018f,new Vector3(.15f,.04f,.20f),
-            ()=>AtWork&&Has("n3.register.seen")&&!Has("n3.records.reported"),()=>ReportDiscrepancy());
+            ()=>AtWork&&Has("n3.register.seen")&&!Has("n3.records.reported"),()=>{
+                if(ReviewDiscrepancy())ReportDiscrepancy();
+            });
         report.transform.SetParent(discrepancySlip,true);
     }
 

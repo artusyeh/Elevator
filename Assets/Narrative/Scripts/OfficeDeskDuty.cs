@@ -17,7 +17,9 @@ public sealed class OfficeDeskDuty : MonoBehaviour
     public OfficeVisit Waiting => !string.IsNullOrEmpty(State?.waiting?.id)?State.waiting:null;
     public bool CanAnswer => WorkingHere && Story.OfficeEncounterAvailable && Waiting!=null&&!Waiting.answered&&!talking;
     public bool CanSignIn => WorkingHere && Story.OfficeEncounterAvailable && Waiting!=null&&Waiting.answered&&Waiting.RequiresSignIn;
-    public bool CanSignOut => WorkingHere && Story.OfficeEncounterAvailable && !string.IsNullOrEmpty(State?.returningVisit);
+    public bool CanSignOut => !string.IsNullOrEmpty(State?.returningVisit)&&
+        (WorkingHere&&Story.OfficeEncounterAvailable||Story!=null&&Story.AcceptsVisitorHandover&&
+            (Story.CurrentId is "return" or "closeout" or "report")&&Story.IsInArea("office.zone"));
     bool WorkingHere => Story!=null&&Story.Working&&Story.IsInArea("office.zone");
     public bool CanAcceptArrival => Story?.OfficeEncounterAvailable==true&&Waiting==null;
 

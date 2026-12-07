@@ -208,7 +208,9 @@ internal sealed partial class NightFourScene
             Stage="Inspect the empty room";
             yield break;
         }
-        AimAtTelephone();
+        var officeSpawn=story.Binding("spawn.office");
+        var office=officeSpawn!=null?officeSpawn.transform.position:new Vector3(-4.3f,.05f,4.6f);
+        Aim(office,telephone!=null?telephone.transform.position:office+Vector3.forward+Vector3.up*1.65f);
         StartEvent("N4-DENIAL",SupervisorDenial());
     }
 
@@ -235,10 +237,7 @@ internal sealed partial class NightFourScene
         StartEvent("N4-07",MirrorFailure(stage));
     }
 
-    void AimAtTelephone()
-    {
-        if(telephone!=null)Aim(telephone.transform.position+new Vector3(.32f,-.72f,.94f),telephone.transform.position);
-    }
+    void AimAtTelephone()=>NightTwoScene.PreviewTelephone(telephone);
 
     void OpenCameraPreview()
     {

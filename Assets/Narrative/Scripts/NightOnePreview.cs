@@ -121,7 +121,7 @@ public sealed partial class StoryDirector
             case "N1-CALL":
                 if(Binding("desk.telephone") is NarrativeBinding handset)
                 {
-                    AimAt(handset.transform.position,new Vector3(.36f,-.72f,.94f));
+                    NightTwoScene.PreviewTelephone(handset.telephone);
                     handset.telephone?.Ring();
                 }
                 break;

@@ -26,15 +26,18 @@ public static class ElevatorPlayerBuild
         string defines=PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.Standalone);
         if(defines.Split(';').Contains(ApartmentShowcase.BuildDefine))
             throw new BuildFailedException("Remove the apartment-showcase define before building the full game.");
-        Directory.CreateDirectory(Path.GetDirectoryName(Output));
+        string output=Environment.GetEnvironmentVariable("ELEVATOR_BUILD_OUTPUT");
+        if(string.IsNullOrWhiteSpace(output))output=Output;
+        output=Path.GetFullPath(output);
+        Directory.CreateDirectory(Path.GetDirectoryName(output));
         var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
-            scenes=scenes,locationPathName=Output,target=BuildTarget.StandaloneWindows64,
+            scenes=scenes,locationPathName=output,target=BuildTarget.StandaloneWindows64,
             targetGroup=BuildTargetGroup.Standalone,
             options=BuildOptions.CompressWithLz4|BuildOptions.DetailedBuildReport,
             extraScriptingDefines=new[]{"ELEVATOR_PLAYTEST_SHORTCUTS"}
         });
         if(report.summary.result!=BuildResult.Succeeded)
             throw new BuildFailedException("Full game build "+report.summary.result+" with "+report.summary.totalErrors+" errors.");
-        Debug.Log("Full game built at "+Output+" | Main Menu, Nights 1–4 | L and 1 shortcuts | "+report.summary.totalSize+" bytes");
+        Debug.Log("Full game built at "+output+" | Main Menu, Nights 1–4 | L, 1 and 5–8 shortcuts | "+report.summary.totalSize+" bytes");
     }
 }
