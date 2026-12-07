@@ -25,6 +25,7 @@ internal sealed partial class NightFourScene : MonoBehaviour
     PhoneControls phone;
     PowerSwitch breaker;
     RoomAccessLock room201Door,room503Door;
+    RoomAccessLock pendingResidentKnock;
     Transform sato, yuri, supply, mainPanel;
     HorrorScore score;
     bool alley;
@@ -51,8 +52,7 @@ internal sealed partial class NightFourScene : MonoBehaviour
     bool Has(string id)=>story.Has("n4."+id);
     bool Done(string task)=>NarrativeWork.Finished(story.state,"n4."+task);
     bool Near(Vector3 point,float distance)=>Vector3.Distance(Feet,point)<distance;
-    bool ApartmentWorkReady=>Done("402")&&Done("patrol")&&Done("welfare")&&
-        Has("po.done")&&Has("dark.done");
+    bool ApartmentWorkReady=>Done("402")&&Done("patrol")&&Done("welfare");
     bool EligibleForBlackout=>Done("leak")&&Done("supply")&&!Has("outage");
 
     internal static NightFourScene Install(StoryDirector director,Scene scene)
@@ -87,7 +87,11 @@ internal sealed partial class NightFourScene : MonoBehaviour
                 .OrderBy(item=>(item.transform.position-Feet).sqrMagnitude).FirstOrDefault();
             if(light!=null)StartCoroutine(Flicker(light,.56f,.10f));
         }
-        if(!Working)return;
+        if(!Working)
+        {
+            if(story.CurrentId=="report"&&Has("power.restored")&&Ready)TickElectricalScares();
+            return;
+        }
         if(room402Panel!=null&&Has("power.restored")&&!room402CircuitInitialized)
         {
             BuildingPower.SetCircuit(room402Panel.circuit,Has("402.done"));
@@ -98,12 +102,18 @@ internal sealed partial class NightFourScene : MonoBehaviour
         if(Has("outage")&&BuildingPower.MainSupply&&!Has("power.restored"))Mark("power.restored");
         if(Has("power.restored")&&sequence==null&&!Has("power.return.presentation"))
             StartEvent("N4-MAIN",RestorePower());
-        if(Has("power.restored"))UpdateResidentialProgress();
+        if(Has("power.restored"))
+        {
+            AnswerResidentKnock();
+            UpdateResidentialProgress();
+        }
         if(Has("yuri.missing")&&!Has("denial.done")&&InOffice&&Ready&&Time.time>=aftermathAt)
             StartEvent("N4-DENIAL",SupervisorDenial());
-        if(EligibleForBlackout&&Ready&&lift!=null&&lift.CanInterruptTrip&&lift.IsInside(scan.transform)&&
-            lift.GetComponent<ElevatorPassengerService>()?.HasTrips!=true)
+        if(EligibleForBlackout&&Ready&&lift!=null&&lift.CanInterruptTrip&&lift.IsInside(scan.transform))
             StartEvent("N4-07",MirrorFailure());
+        else if(EligibleForBlackout&&Ready&&Has("instability.done")&&Feet.y>2.55f&&
+            (lift==null||!lift.IsInside(scan.transform)))
+            StartEvent("N4-07",LandingPowerFailure());
         else if(Ready)TickElectricalScares();
     }
 
@@ -158,10 +168,12 @@ internal sealed partial class NightFourScene : MonoBehaviour
             undo.Add(()=>{if(breaker!=null){breaker.ChapterPrompt=null;breaker.ChapterInteraction=null;}});
         }
         var satoKnock=AddTarget("Knock on Room 201",Room201+Vector3.up*1.12f,new Vector3(.20f,.75f,.56f),
-            ()=>Working&&Has("power.restored")&&!Has("sato.done")&&Ready&&sato!=null,TalkSato);
+            ()=>Working&&Has("power.restored")&&!Has("sato.done")&&sato!=null&&!sato.gameObject.activeSelf,
+            ()=>pendingResidentKnock=room201Door);
         var yuriKnock=AddTarget("Knock on Room 503",Room503+Vector3.up*1.12f,new Vector3(.22f,.75f,.57f),
             ()=>Working&&Has("power.restored")&&!Has("yuri.missing")&&!Has("call.done")&&
-                (!Has("yuri.done")||!Has("yuri.stay.finished"))&&Ready&&yuri!=null,TalkYuri);
+                (!Has("yuri.done")||!Has("yuri.stay.finished"))&&yuri!=null&&!yuri.gameObject.activeSelf,
+            ()=>pendingResidentKnock=room503Door);
         room201Door?.BindKnock(satoKnock);
         room503Door?.BindKnock(yuriKnock);
         room201Door?.SetKnockFeedback(()=>!Has("power.restored")?"I should get the main power back first.":
@@ -175,9 +187,25 @@ internal sealed partial class NightFourScene : MonoBehaviour
         story.Rebind();
     }
 
+    void AnswerResidentKnock()
+    {
+        if(pendingResidentKnock==null)return;
+        bool isSato=pendingResidentKnock==room201Door;
+        if(!Near(pendingResidentKnock.transform.position,3.2f)||
+            (isSato?Has("sato.done"):Has("call.done")||Has("yuri.missing")))
+        {
+            pendingResidentKnock=null;
+            return;
+        }
+        if(!Ready)return;
+        pendingResidentKnock=null;
+        if(isSato)TalkSato();
+        else TalkYuri();
+    }
+
     void UpdateResidentialProgress()
     {
-        if(ApartmentWorkReady&&!Has("board.altered")&&!InOffice&&Ready)
+        if(ApartmentWorkReady&&!Has("board.altered")&&Ready)
         {
             Mark("board.altered");
             if(!Has("protection.sent"))
@@ -185,12 +213,18 @@ internal sealed partial class NightFourScene : MonoBehaviour
                 story.Send("Supervisor",OriginalProtection,messageId:ProtectionMessage);
                 Mark("protection.sent");
             }
+            story.Presentation.Objective("Return to the security office","Check the handover board on your way back.");
+            story.SetManagementNotice("Residential rounds complete","Return to the security office and check the handover board.");
         }
-        if(Has("board.altered")&&!Has("call.done")&&InOffice&&Ready)
+        if(Has("board.altered")&&!Has("call.done")&&Ready)
         {
-            if(!Has("board.noticed")){Mark("board.noticed");Say("board");quietUntil=Time.time+4;}
-            else if(!Has("call.ringing")||telephone!=null&&!telephone.Ringing&&!Has("call.started"))
-                StartEvent("N4-16",RingMaintenanceCall());
+            if(Has("call.started")&&!story.Dialogue.Has("n4.call"))
+                ReceiveCleaningRequest(answered:true);
+            else if(InOffice&&!Has("call.started")&&(!Has("call.ringing")||telephone?.Ringing!=true))
+            {
+                if(!Has("board.noticed")){Mark("board.noticed");Say("board");quietUntil=Time.time+2;}
+                else StartEvent("N4-16",RingMaintenanceCall());
+            }
         }
         if(Has("call.done")&&!Has("yuri.missing")&&Ready&&Feet.y>11.2f&&Near(Room503,2.3f))
             OfferProtectionDecision();
@@ -200,6 +234,8 @@ internal sealed partial class NightFourScene : MonoBehaviour
 
     void CheckSupply()
     {
+        OfficeInteractionAudio.Play(this,"Electrical Equipment Check",.6f,
+            supply!=null?supply.position:Feet,maxDistance:8);
         Mark("supply.done");
         story.SetMaintenance("N4-SUPPLY","Incoming supply unstable");
         story.SetManagementNotice("Residential rounds","The stairwell, B1 maintenance and Room 402 keys are on the office key board.");
@@ -262,11 +298,14 @@ internal sealed partial class NightFourScene : MonoBehaviour
     {
         if(Has("call.started")||Has("call.done"))return;
         Stage="Instructions for 503";
-        if(story.PlayConversation("n4.call",null,()=>ReceiveCleaningRequest(answered:true)))Mark("call.started");
+        Mark("call.started");
+        if(!story.PlayConversation("n4.call",null,()=>ReceiveCleaningRequest(answered:true)))
+            ReceiveCleaningRequest(answered:true);
     }
 
     void ReceiveCleaningRequest(bool answered)
     {
+        if(Has("call.done"))return;
         if(answered)Mark("call.answered");
         if(!Has("protection.sent"))
         {
@@ -277,6 +316,7 @@ internal sealed partial class NightFourScene : MonoBehaviour
         Mark("phone.changed");
         Mark("call.done");
         story.SetManagementNotice("Unconfirmed request · 503","Check on Yuri or report the suspicious request from the task on your phone.");
+        story.Presentation.Notify("Apartment Management · Emergency cleaning request for Room 503");
         story.Presentation.Objective("Check on Yuri","Room 503 · 5F");
         StartCoroutine(VanishingYuriText());
     }
@@ -309,16 +349,22 @@ internal sealed partial class NightFourScene : MonoBehaviour
             "Yuri could not be located after the unauthorized removal of the protective materials.":
             "Yuri could not be located. The guard declined the request before discovering the damaged materials.");
         Mark("denial.done");
+        story.Presentation.Objective("File the incident report","Use the security office desk or the Apartment Management app.");
+        story.SetManagementNotice("Incident report","File the incident at the desk or in Apartment Management.");
     }
+
+    internal bool IncidentReportAvailable=>Working&&Has("denial.done")&&!Has("incident.filed");
 
     internal bool FileDisappearanceIncident()
     {
-        if(!Working||!Has("denial.done")||Has("incident.filed"))return false;
+        if(!IncidentReportAvailable)return false;
         story.AddRecord("Incident report",Has("refused")?
             "Main power failed. I reported the request about 503 and left the protections alone. Yuri is missing.":
             "Main power failed. I acted on the request about 503. Yuri is missing.");
         Mark("incident.filed");
         story.Presentation.Notify("Incident recorded.");
+        story.Presentation.Objective("Finish the shift","Return borrowed keys, record any visitor departures, and submit the shift report.");
+        story.SetManagementNotice("Finish the shift","Return borrowed keys and record any remaining visitor departures before submitting your shift report.");
         return true;
     }
 
@@ -397,9 +443,9 @@ internal sealed partial class NightFourScene : MonoBehaviour
     void Talk(string id,Transform source,Action finished)=>story.PlayConversation("n4."+id,source,finished);
     IEnumerator Conversation(string id)
     {
-        bool complete=false;
-        if(!story.PlayDialogue("n4."+id,()=>complete=true))yield break;
-        while(!complete&&!story.FatalSequenceActive)yield return null;
+        string dialogueId="n4."+id;
+        if(!story.PlayDialogue(dialogueId))yield break;
+        while(story.Dialogue.Has(dialogueId)&&!story.FatalSequenceActive)yield return null;
     }
 
     IEnumerator Spoken(string person,string line,float seconds)

@@ -1,7 +1,18 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 internal sealed class HasshakuPlacement : MonoBehaviour
 {
+    static readonly HashSet<HasshakuPlacement> present=new();
+    internal bool reactionEnabled=true;
+    internal static bool AnyPresent
+    {
+        get{foreach(var item in present)if(item!=null&&item.isActiveAndEnabled&&item.reactionEnabled)return true;return false;}
+    }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetPresence(){present.Clear();}
+    void OnEnable(){present.Add(this);}
+    void OnDisable(){present.Remove(this);}
     internal const float OutdoorHeight=5.65f;
     internal const float IndoorHeight=2.88f;
     float soleOffset,shoeReference;

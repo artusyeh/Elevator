@@ -108,6 +108,7 @@ internal sealed class HorrorRuntime
         foreach(var item in rules)
             if(item.rule!=null && item.rule.test is HorrorRuleTest.ApproachCharacter or HorrorRuleTest.LeaveCharacter)
                 TryCharacterProximity(item.rule,scanner.transform.position,out item.nearCharacter);
+        if(entry.id is "n3.infant" or "n4.candle")effects.StopPulse();
         story.Run(entry.introduction);
         if(entry.followingFootsteps) effects.BeginFollowing(scanner);
         if(entry.openingCue)effects.Pulse(entry.openingEffect,.55f,2.6f,Profile.breathing);
@@ -292,7 +293,8 @@ internal sealed class HorrorRuntime
         }
         if(active.footstepsAheadOnReturn)return;
         if(active.followingFootsteps)effects.FollowingScare();
-        else effects.Pulse(rule.effect,rule.intensity,rule.effectSeconds,Profile.breathing);
+        else effects.Pulse(rule.effect,rule.intensity,rule.effectSeconds,Profile.breathing,
+            playAudio:active.id is not ("n3.infant" or "n4.candle"));
     }
 
     static bool MatchesResponse(HorrorRule rule,string response)=>

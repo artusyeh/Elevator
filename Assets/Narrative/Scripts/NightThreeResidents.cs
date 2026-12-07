@@ -52,9 +52,8 @@ internal sealed partial class NightThreeScene
         foreach(int room in new[]{201,503})
         {
             bool ground=room==201;
-            var point=ground?ofuda201.position:new Vector3(-1.78f,12.77f,5.57f);
-            if(!ground)
-                Prop("Mrs. Sato's note at 503",point,new Vector3(.018f,.10f,.074f),RoomMaterial(new Color(.56f,.49f,.35f)));
+            if(!ground&&yuriEntrance==null)continue;
+            var point=ground?ofuda201.position:ProtectivePaper.BesideRoom503Door(transform,yuriEntrance.transform.position).position;
             AddTarget("Check protective materials · "+room,point+Vector3.right*.06f,new Vector3(.22f,.48f,.32f),
                 ()=>AtWork&&!Has("n3.protection."+room),()=>CheckProtection(room));
         }
@@ -129,7 +128,6 @@ internal sealed partial class NightThreeScene
     void TalkAt503()
     {
         if(yuri==null||yuriTrip||yuriAnswering||story.Dialogue.Has("n3.yuri"))return;
-        if(yuriNearDoor&&yuri.gameObject.activeInHierarchy){TalkYuri();return;}
         StartCoroutine(AnswerYuri());
     }
 
@@ -366,8 +364,24 @@ internal sealed partial class NightThreeScene
         yuri.transform.position=transport.HallPoint(floor,-.60f,1.66f);
         yuri.gameObject.SetActive(true);Face(yuri.transform,lift.cabin.position);
         yuriTrip=transport.Travel(yuri,floor,5,false,()=>{if(lift.IsInside(scan.transform))TalkYuri();},null,
-            landed=>{yuriTrip=false;if(landed==5){yuriNearDoor=true;yuri.Follow(new[]{transport.HallPoint(5),new Vector3(-.91f,11.64f,5.24f),new Vector3(-1.38f,11.64f,5.18f)});}else yuri.gameObject.SetActive(false);},
+            YuriArrived,
             ()=>!lift.IsInside(scan.transform)||!story.Dialogue.Has("n3.yuri"));
+    }
+
+    void YuriArrived(int floor)
+    {
+        yuriTrip=false;
+        if(floor!=5){yuri.gameObject.SetActive(false);return;}
+        yuriNearDoor=true;
+        StartCoroutine(YuriReturnHome());
+    }
+
+    IEnumerator YuriReturnHome()
+    {
+        yuriAnswering=true;
+        yield return ResidentDoorway.ReturnHome(yuriEntrance,yuri,
+            new[]{transport.HallPoint(5),new Vector3(-.91f,11.64f,5.24f)});
+        yuriAnswering=false;
     }
 
     void QueuePassenger(int floor)
@@ -458,10 +472,12 @@ internal sealed partial class NightThreeScene
         var panels=new[]{lift.cabinLeft,lift.cabinRight}.Where(t=>t!=null).ToArray();
         var impactAt=lift.cabin.position+Vector3.up*1.17f+lift.cabin.forward*.9f;
         var mounts=panels.Select(t=>t.localRotation).ToArray();
+        var banging=Sound("Impact inside the elevator",impactAt,
+            Resources.Load<AudioClip>("Audio/Elevator Banging"),.55f,12,true);
+        restore.Add(()=>{if(banging!=null){banging.Stop();Destroy(banging.gameObject);}});
         for(float t=0;t<9&&story.ActiveRuleId=="n3.banging";t+=Time.deltaTime)
         {
-            if(t<.05f||Mathf.FloorToInt(t*2.18f)!=Mathf.FloorToInt((t-Time.deltaTime)*2.18f))
-                Sound("Impact inside the elevator",impactAt,media?.impact,t<3?.92f:.66f,12);
+            if(banging!=null)banging.volume=NarrativeSfx.Level(t<3?.55f:.42f);
             for(int i=0;i<panels.Length;i++)panels[i].localRotation=mounts[i]*Quaternion.Euler(0,Mathf.Sin(t*84)*.8f,0);
             if(t>1.1f&&t-Time.deltaTime<=1.1f)story.PlayDialogue("n3.banging");
             if(lift.IsInside(scan.transform)&&!punished)
@@ -473,13 +489,23 @@ internal sealed partial class NightThreeScene
                     Stage="Inside the banging cabin";
                     lift.CloseDoors();
                     foreach(var light in lights)light.intensity=0;
-                    Sound("Heavy movement above the cabin",lift.cabin.position+Vector3.up*2.07f,media?.impact,1,10);
+                    if(banging!=null)
+                    {
+                        banging.transform.position=lift.cabin.position+Vector3.up*2.07f;
+                        banging.volume=NarrativeSfx.Level(.60f);
+                    }
                     yield return new WaitForSeconds(2.3f);
                     break;
                 }
             }
             if(t>5&&!punished){lift.CloseDoors();if(lift.DoorAmount<.04f)break;}
             yield return null;
+        }
+        if(banging!=null)
+        {
+            float gain=banging.volume;
+            for(float t=0;t<.25f;t+=Time.deltaTime){banging.volume=gain*(1-t/.25f);yield return null;}
+            StopSource(ref banging);
         }
         for(int i=0;i<lights.Length;i++)lights[i].intensity=previous[i];
         for(int i=0;i<panels.Length;i++)panels[i].localRotation=mounts[i];

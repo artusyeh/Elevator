@@ -33,6 +33,7 @@ internal sealed partial class NightFourScene
             {
                 story.SetMaintenance("N4-402","Loose connection secured · circuit operational");
                 Mark("402.done");
+                Say("402.reconnected");
             };
         BuildingPower.SetCircuit(panel.circuit,Has("402.done"));
     }
@@ -55,12 +56,13 @@ internal sealed partial class NightFourScene
         var salt=MaterialOf(new Color(.89f,.88f,.83f),.23f);
         ProtectiveSalt.Room201(transform,salt);
         ProtectivePaper.BesideRoom201Note(transform);
-        var entrance=new Vector3(-1.80f,12.99f,5.58f);
+        var entrancePaper=ProtectivePaper.BesideRoom503Door(transform,room503Door!=null?room503Door.transform.position:Room503);
+        var entrance=entrancePaper.position;
         var window=new Vector3(-5.91f,13.19f,5.60f);
         var saltPoint=new Vector3(-2.22f,11.619f,5.02f);
         protection=new[]
         {
-            MakeCharm("503 · entrance charm",entrance,paper),
+            entrancePaper.gameObject,
             Child("503 · window charms",window),ProtectiveSalt.Place(transform,saltPoint,.54f,salt,503)
         };
         for(int i=0;i<3;i++)

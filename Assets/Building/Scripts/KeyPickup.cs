@@ -15,8 +15,9 @@ public sealed class KeyPickup : MonoBehaviour,IInteractionTarget
     public void Interact(InteractionScanner source)
     {
         if(!CanInteract(source))return;
-        if(allowReturn&&BuildingKeys.IsCollected(keyId))BuildingKeys.Return(keyId);
-        else BuildingKeys.Collect(keyId);
+        Vector3 position=OfficeInteractionAudio.Position(this);
+        bool changed=allowReturn&&BuildingKeys.IsCollected(keyId)?BuildingKeys.Return(keyId):BuildingKeys.Collect(keyId);
+        if(changed)OfficeInteractionAudio.Play(this,"Key Jingle",.6f,position);
     }
     void OnEnable(){if(Application.isPlaying){BuildingKeys.Changed+=Refresh;Refresh();}}
     void OnDisable(){BuildingKeys.Changed-=Refresh;}

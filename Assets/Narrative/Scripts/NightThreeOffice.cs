@@ -200,15 +200,69 @@ internal sealed partial class NightThreeScene
         Vector3 write=ink!=null?ink.transform.position:register.transform.position;
         AddTarget("Fill Aki's departure time",write+Vector3.up*.024f,new Vector3(.155f,.040f,.11f),
             ()=>AtWork&&registerRuleArmed&&!Has("n3.register.violation")&&!scan.documentOpen,WriteDeparture);
-        var paperAt=register.transform.position+new Vector3(-.22f,.034f,.32f);
-        var paper=Prop("Maintenance discrepancy slip",paperAt,new Vector3(.14f,.008f,.19f),RoomMaterial(new Color(.63f,.56f,.42f)));
-        paper.gameObject.SetActive(false);
-        discrepancySlip=paper;
-        AddTarget("Report the maintenance discrepancy",paperAt+Vector3.up*.027f,new Vector3(.18f,.068f,.22f),
-            ()=>AtWork&&Has("n3.register.seen")&&!Has("n3.records.reported"),()=>ReportDiscrepancy());
+        var desk=SceneObjects<Transform>().FirstOrDefault(item=>item.name=="Management Desk");
+        if(desk==null)return;
+        var paperAt=register.transform.position+new Vector3(-.22f,0,.32f);
+        var desktop=BoundsOf(desk.gameObject);
+        paperAt.x=Mathf.Clamp(paperAt.x,desktop.min.x+.13f,desktop.max.x-.13f);
+        paperAt.z=Mathf.Clamp(paperAt.z,desktop.min.z+.13f,desktop.max.z-.13f);
+        paperAt.y=desktop.max.y+.0006f;
+        discrepancySlip=MakeDiscrepancySlip(paperAt,ink!=null?ink.font:null);
+        discrepancySlip.gameObject.SetActive(false);
+        var report=AddTarget("Report the maintenance discrepancy",paperAt+Vector3.up*.018f,new Vector3(.15f,.04f,.20f),
+            ()=>AtWork&&Has("n3.register.seen")&&!Has("n3.records.reported"),()=>{
+                if(ReviewDiscrepancy())ReportDiscrepancy();
+            });
+        report.transform.SetParent(discrepancySlip,true);
     }
 
     Transform discrepancySlip;
+
+    Transform MakeDiscrepancySlip(Vector3 at,Font registeredFont)
+    {
+        var paper=new GameObject("Maintenance discrepancy slip",typeof(MeshFilter),typeof(MeshRenderer));
+        paper.transform.SetParent(transform,false);
+        paper.transform.SetPositionAndRotation(at,Quaternion.Euler(0,register.transform.eulerAngles.y+6,0));
+        var sheet=new Mesh{name="Desk slip · curled edge"};
+        sheet.vertices=new[]{
+            new Vector3(-.065f,0,-.09f),new Vector3(.065f,0,-.09f),
+            new Vector3(-.065f,0,.062f),new Vector3(.065f,0,.062f),
+            new Vector3(-.065f,.0010f,.09f),new Vector3(.065f,.0023f,.09f)
+        };
+        sheet.uv=new[]{new Vector2(0,0),new Vector2(1,0),new Vector2(0,.84f),new Vector2(1,.84f),
+            new Vector2(0,1),new Vector2(1,1)};
+        sheet.triangles=new[]{0,2,1,1,2,3,2,4,3,3,4,5};
+        sheet.RecalculateNormals();
+        sheet.RecalculateBounds();
+        paper.GetComponent<MeshFilter>().sharedMesh=sheet;
+        restore.Add(()=>Destroy(sheet));
+        var stock=RoomMaterial(new Color(.83f,.78f,.66f));
+        var page=register.GetComponent<DeskPageInk>();
+        if(page!=null)stock.SetTexture("_BaseMap",page.paperTexture);
+        paper.GetComponent<MeshRenderer>().sharedMaterial=stock;
+
+        var shader=Shader.Find("Apartment/World Text");
+        if(shader!=null)
+        {
+            const string copy="MAINTENANCE\n\nREF. N3-ERR\nROOM 502\n\nLatch inspection\n\nMarked complete";
+            var print=new GameObject("Printed maintenance record",typeof(TextMesh));
+            print.transform.SetParent(paper.transform,false);
+            print.transform.localPosition=new Vector3(-.051f,.0008f,.051f);
+            print.transform.localRotation=Quaternion.Euler(90,0,0);
+            var label=print.GetComponent<TextMesh>();
+            label.font=registeredFont!=null?registeredFont:Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            label.fontSize=48;
+            label.characterSize=.0075f;
+            label.anchor=TextAnchor.UpperLeft;
+            label.color=new Color(.11f,.10f,.085f);
+            label.text=copy;
+            label.font.RequestCharactersInTexture(copy,label.fontSize);
+            var printMaterial=new Material(shader){mainTexture=label.font.material.mainTexture};
+            print.GetComponent<MeshRenderer>().sharedMaterial=printMaterial;
+            restore.Add(()=>Destroy(printMaterial));
+        }
+        return paper.transform;
+    }
     internal void OnRegisterInspection(VisitorRegisterBook book)
     {
         if(book!=register||!story.Working||Has("n3.register.seen"))return;
@@ -342,6 +396,7 @@ internal sealed partial class NightThreeScene
     void PackBelongings()
     {
         EventId="N3-15";Stage="Packing the jacket, mug and notebook";
+        OfficeInteractionAudio.Play(this,"Guard Belongings Packing",.5f,packedDeskContact+Vector3.up*.12f,maxDistance:6);
         story.PlayDialogue("n3.storage");
         story.AddRecord("Former guard's notebook","Several pages have been torn out. On the last intact page: 'Don't put a time in the book. There's no camera in the office.'");
         Mark("n3.storage.packed");

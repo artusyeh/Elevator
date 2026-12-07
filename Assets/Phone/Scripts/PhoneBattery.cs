@@ -9,7 +9,7 @@ public sealed class PhoneBattery : MonoBehaviour
 {
     [FormerlySerializedAs("percentage"),Range(0,100)] public float startingPercentage=100;
     [Header("Percentage per real gameplay minute (exclusive modes)")]
-    [Min(0)] public float idleDrain=.35f,screenDrain=1.5f,flashlightDrain=6.5f,screenAndFlashlightDrain=7.5f;
+    [Min(0)] public float idleDrain=.7f,screenDrain=4.5f,flashlightDrain=17f,screenAndFlashlightDrain=20f;
     [Range(.5f,1)] public float lowChargeBrightness=.78f;
     public UnityEvent<float> chargeChanged=new UnityEvent<float>();
     public UnityEvent<int> lowBattery=new UnityEvent<int>();
@@ -23,7 +23,7 @@ public sealed class PhoneBattery : MonoBehaviour
     PhoneControls controls;
     public float Charge=>initialized?charge:startingPercentage;
     public int Percentage=>Charge<=0?0:Mathf.Clamp(Mathf.CeilToInt(Charge),1,100);
-    public bool EmergencyReserve=>Charge<=0&&StoryDirector.Active?.state?.night==4&&
+    public bool EmergencyReserve=>Charge<=0&&!BuildingPower.MainSupply&&StoryDirector.Active?.state?.night==4&&
         StoryDirector.Active.Has("n4.outage");
     public bool CanUse=>(Charge>0||EmergencyReserve)&&!shutdown&&!IsDocked;
     public float ScreenBrightness=>!CanUse?0:Charge<=5?lowChargeBrightness:1;

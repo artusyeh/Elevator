@@ -46,8 +46,9 @@ internal sealed partial class NightThreeScene
         var shutterParts=shutter.parent.Cast<Transform>().Where(part=>part==shutter||
             part.name.StartsWith("Shutter Slat",StringComparison.OrdinalIgnoreCase)||part.name.Equals("Shutter Bottom Handle",StringComparison.OrdinalIgnoreCase)).ToArray();
         var rest=shutterParts.Select(part=>part.localPosition).ToArray();
-        Sound("Shutter buckles inward",shutter.position+shutter.parent.forward*.42f,
-            Resources.Load<AudioClip>("Audio/Entity/Window Pressure"),.86f,12);
+        var banging=Sound("Shutter buckles inward",shutter.position+shutter.parent.forward*.42f,
+            Resources.Load<AudioClip>("Audio/Elevator Banging"),.55f,12);
+        if(banging!=null)banging.rolloffMode=AudioRolloffMode.Linear;
         for(float t=0;t<.55f;t+=Time.deltaTime)
         {
             var movement=Vector3.forward*(Mathf.Sin(t*83)*.045f*Mathf.Exp(-t*7));
@@ -57,7 +58,6 @@ internal sealed partial class NightThreeScene
         for(int i=0;i<shutterParts.Length;i++)shutterParts[i].localPosition=rest[i];
         story.PlayDialogue("n3.shutter");
         yield return new WaitForSeconds(.82f);
-        Sound("Shutter settling",shutter.position+shutter.parent.forward*.2f,media?.knock,.37f,7);
     }
 
     GameObject SpawnFigure(Vector3 start,Vector3 facing,bool tallInLobby=false)
@@ -211,48 +211,54 @@ internal sealed partial class NightThreeScene
         lastStepSound=Time.time;
         var recorded=media?.figureFootsteps;
         bool hasFootsteps=recorded!=null&&recorded.Length>0;
-        if(footfall==null)footfall=media?.knock;
+        if(footfall==null)footfall=AlleyStudy.AkiFootsteps.BootClip;
         var clip=hasFootsteps?recorded[figureStepIndex++%recorded.Length]:footfall;
         var source=Sound("Hasshaku-sama · footfall",origin+Vector3.up*.07f,clip,gain*1.38f,20);
         if(source!=null)
         {
             source.minDistance=2.3f;
-            source.pitch=hasFootsteps?UnityEngine.Random.Range(.93f,1.02f):.54f;
+            source.pitch=UnityEngine.Random.Range(.93f,1.02f);
         }
     }
 
-    IEnumerator OfficeWindow()
+    IEnumerator OfficeWindow(bool useLift)
     {
-        Stage="Elevator moving";
-        if(lift.currentFloor==1)
+        if(useLift)
         {
-            lift.RequestStoryFloor(2);
-            yield return WaitForLift(2);
+            Stage="Elevator moving";
+            if(lift.currentFloor==1)
+            {
+                lift.RequestStoryFloor(2);
+                yield return WaitForLift(2);
+            }
+            lift.RequestStoryFloor(1);
+            yield return WaitForLift(1);
+            useLift=lift.DoorsReady(1);
         }
-        lift.RequestStoryFloor(1);
-        yield return WaitForLift(1);
-        if(!lift.DoorsReady(1)){Mark("n3.window.done");yield break;}
         Stage="Passing the office glass";
-        var start=lift.cabin.TransformPoint(new Vector3(.03f,.03f,1.17f));
-        var lip=transport!=null?transport.HallPoint(1,0,.68f):new Vector3(2.51f,.04f,10.8f);
         var turn=new Vector3(-1.08f,.035f,8.58f);
+        var lip=useLift&&transport!=null?transport.HallPoint(1,0,.68f):turn;
+        var start=useLift?lift.cabin.TransformPoint(new Vector3(.03f,.03f,1.17f)):new Vector3(-.86f,.035f,9.95f);
         var pass=new Vector3(-1.36f,.035f,2.11f);
         var exit=new Vector3(-.56f,.035f,-.65f);
         if(SpawnFigure(start,lip-start,true)!=null)
         {
             entityScore.Begin(media?.officeAppearance);
-            PoseForCabinHeader();
+            if(useLift)PoseForCabinHeader();
+            else PlayFigure("SlowWalk",.74f);
             yield return MoveFigure(start,lip,2.6f);
             Sound("Pressure across the office glass",lip,Resources.Load<AudioClip>("Audio/Entity/Window Pressure"),.68f,16);
-            lift.CloseDoors();
-            yield return WalkPastOffice(new[]{lip,turn,pass,exit,exit+Vector3.back*2.1f});
+            if(useLift)lift.CloseDoors();
+            var path=useLift?new[]{lip,turn,pass,exit,exit+Vector3.back*2.1f}:
+                new[]{lip,pass,exit,exit+Vector3.back*2.1f};
+            yield return WalkPastOffice(path,useLift);
             Destroy(figure);
             entityScore.Release();
         }
         Mark("n3.window.done");
     }
 
-    IEnumerator WalkPastOffice(Vector3[] path)
+    IEnumerator WalkPastOffice(Vector3[] path,bool straightenFromCabin)
     {
         const float metersPerSecond=.65f;
         const float straightenSeconds=1.65f;
@@ -260,8 +266,8 @@ internal sealed partial class NightThreeScene
         for(int i=1;i<path.Length;i++)lengths[i]=lengths[i-1]+Vector3.Distance(path[i-1],path[i]);
         float total=lengths[lengths.Length-1];
         if(apparitionAnimator!=null)apparitionAnimator.enabled=true;
-        PlayFigure("StraightenUp",3.2f);
-        bool walking=false,reacted=false;
+        if(straightenFromCabin)PlayFigure("StraightenUp",3.2f);
+        bool walking=!straightenFromCabin,reacted=false;
         for(float distance=0;distance<=total;distance+=Time.deltaTime*metersPerSecond)
         {
             if(!walking&&distance>=straightenSeconds*metersPerSecond)

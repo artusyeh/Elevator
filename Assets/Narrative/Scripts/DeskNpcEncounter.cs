@@ -44,6 +44,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
     OfficeDeskState appliedState;
     Scenario active;
     Transform head, shoulder, elbow, hand;
+    DialogueEntry catchUpDialogue;
     float attentionTime, nextSpawnCheck, phaseTime;
     bool liftJourneyActive,waitingForEntrance,entranceColliderIgnored;
 
@@ -93,12 +94,15 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         phaseTime+=Time.deltaTime;
         UpdateEntrance();
         CaptureProgress();
+        if(UpdateCatchUpConversation())return;
         if(!Story.Working&&(Current.phase==OfficeNpcPhase.Entering||Current.phase==OfficeNpcPhase.Attention||
-            Current.phase==OfficeNpcPhase.Waiting||Current.phase==OfficeNpcPhase.ToElevator))
+            Current.phase==OfficeNpcPhase.Waiting||Current.phase==OfficeNpcPhase.ToElevator||
+            Current.phase==OfficeNpcPhase.WaitingForPower))
         {
             Leave();
             return;
         }
+        if(HandleOutageWait())return;
         if(Current.phase==OfficeNpcPhase.Attention||Current.phase==OfficeNpcPhase.Waiting)
         {
             var forward=desk.visitorWindowMark.forward;
@@ -119,14 +123,15 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         }
         else if(Current.phase==OfficeNpcPhase.Waiting&&!active.visit.RequiresSignIn&&phaseTime>10&&
             !Story.Dialogue.Has(ActiveConversation.id))
-            desk.FinishAnswer(desk.Waiting);
+            desk.Depart(Current.id);
 
         if(Current.phase==OfficeNpcPhase.AtRoom)VisitRoom();
         if(Current.phase==OfficeNpcPhase.AtDesk)
         {
             var visit=DeskState.signedIn.Find(row=>row.id==Current.id);
             if(visit?.left==true)Leave();
-            else if(!Story.Working){desk.Depart(Current.id);Leave();}
+            else if(!Story.Working&&(!Story.AcceptsVisitorHandover||Story.CurrentId=="leave"))
+            {desk.Depart(Current.id);Leave();}
         }
     }
 
@@ -219,8 +224,21 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         elbow=Array.Find(bones,bone=>bone.name=="LowerArm_R");
         hand=Array.Find(bones,bone=>bone.name=="Hand_R");
         attentionTime=phaseTime=0;
+        catchUpDialogue=null;
         liftJourneyActive=false;
         KnocksPlayed=0;
+        if(Current.id=="nakamura")
+        {
+            var talk=new GameObject("Speak to Nakamura");
+            talk.transform.SetParent(Actor.transform,false);
+            talk.transform.localPosition=Vector3.up*1.25f;
+            var hit=talk.AddComponent<BoxCollider>();
+            hit.size=new Vector3(.64f,.83f,.58f);
+            var target=talk.AddComponent<NightTwoInteraction>();
+            target.Prompt="Speak to Nakamura";
+            target.Available=CanCatchUp;
+            target.Action=TalkInPerson;
+        }
         switch(Current.phase)
         {
             case OfficeNpcPhase.Entering:Follow(entryRoute,Current.waypoint);break;
@@ -231,6 +249,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
             case OfficeNpcPhase.ToRoom:Follow(active.roomRoute,Current.waypoint);break;
             case OfficeNpcPhase.GoingInside:if(active.home!=null){active.home.Open=true;WalkInside();}break;
             case OfficeNpcPhase.ReturningToDesk:FollowToDesk(Current.waypoint);break;
+            case OfficeNpcPhase.WaitingForPower:FollowToPowerWait();break;
         }
     }
 
@@ -275,7 +294,8 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         liftJourneyActive=elevator.Travel(Actor,from,to,escort,
             ()=>Story.Publish(StoryEventKind.Signal,"npc.elevator.boarded",Current.id),
             escort?()=>PlayRideDialogue():null,
-            floor=>FinishLiftTrip(floor,returning));
+            floor=>FinishLiftTrip(floor,returning),
+            canContinue:()=>catchUpDialogue==null);
         if(!liftJourneyActive)
             Debug.LogError("Could not schedule the elevator trip for "+active.visit.name,this);
     }
@@ -320,6 +340,38 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         var route=new[]{elevatorRoute[2].position,elevatorRoute[1].position,
             elevatorRoute[0].position,desk.visitorWindowMark.position};
         Actor.Follow(route,start);
+    }
+
+    bool HandleOutageWait()
+    {
+        if(Story.state.night!=4||!active.visit.RequiresSignIn||elevator==null)return false;
+        var lift=elevator.GetComponent<ElevatorController>();
+        if(Current.phase==OfficeNpcPhase.WaitingForPower)
+        {
+            if(lift.HasPower&&!Actor.Walking)
+            {
+                ChangePhase(OfficeNpcPhase.ToElevator);
+                Follow(elevatorRoute);
+            }
+            return true;
+        }
+        if(lift.HasPower||Current.floor!=1||
+            Current.phase is not (OfficeNpcPhase.ToElevator or OfficeNpcPhase.AtElevator)||
+            lift.HasPassenger(Actor.Body)||lift.IsCrossing(Actor.Body))return false;
+        elevator.Cancel(Actor);
+        liftJourneyActive=false;
+        ChangePhase(OfficeNpcPhase.WaitingForPower);
+        FollowToPowerWait();
+        return true;
+    }
+
+    void FollowToPowerWait()
+    {
+        var route=new System.Collections.Generic.List<Vector3>();
+        for(int i=elevatorRoute.Length-2;i>=0;i--)
+            if(elevatorRoute[i].position.z<Actor.transform.position.z-.10f)route.Add(elevatorRoute[i].position);
+        route.Add(desk.visitorWindowMark.position);
+        Actor.Follow(route.ToArray());
     }
 
     void VisitRoom()
@@ -383,8 +435,56 @@ public sealed class DeskNpcEncounter : MonoBehaviour
 
     bool Talk(OfficeVisit visit)
     {
-        return Current?.phase==OfficeNpcPhase.Waiting&&visit.id==Current.id&&
-            Story.PlayOfficeDialogue(ActiveConversation,()=>desk.FinishAnswer(visit));
+        var progress=Current;
+        return progress?.phase==OfficeNpcPhase.Waiting&&visit.id==progress.id&&
+            Story.PlayOfficeDialogue(ActiveConversation,()=>
+            {
+                progress.conversationFinished=true;
+                desk.FinishAnswer(visit);
+            });
+    }
+
+    bool CanCatchUp()
+    {
+        var progress=Current;
+        return progress?.id=="nakamura"&&!progress.conversationFinished&&catchUpDialogue==null&&
+            Story.OfficeEncounterAvailable&&!Story.Dialogue.Has(ActiveConversation.id)&&
+            (progress.phase is OfficeNpcPhase.ToElevator or OfficeNpcPhase.ToRoom or OfficeNpcPhase.AtRoom||
+                progress.phase==OfficeNpcPhase.AtElevator&&!Actor.Walking&&!elevator.GetComponent<ElevatorController>().Moving);
+    }
+
+    void TalkInPerson()
+    {
+        var progress=Current;
+        var entry=ActiveConversation;
+        if(!Story.PlayOfficeDialogue(entry,()=>
+        {
+            progress.conversationFinished=true;
+            Story.SaveCheckpoint();
+        },Actor.transform))return;
+        catchUpDialogue=entry;
+        Actor.StopWalking();
+    }
+
+    bool UpdateCatchUpConversation()
+    {
+        if(catchUpDialogue==null)return false;
+        if(Story.Dialogue.Has(catchUpDialogue.id))
+        {
+            var player=InteractionScanner.Active;
+            if(player!=null)
+            {
+                var toward=Vector3.ProjectOnPlane(player.transform.position-Actor.transform.position,Vector3.up);
+                if(toward.sqrMagnitude>.01f)
+                    Actor.transform.rotation=Quaternion.RotateTowards(Actor.transform.rotation,
+                        Quaternion.LookRotation(toward),220*Time.deltaTime);
+            }
+            return true;
+        }
+        catchUpDialogue=null;
+        if(Current.phase==OfficeNpcPhase.ToElevator)Follow(elevatorRoute,Actor.Waypoint);
+        else if(Current.phase==OfficeNpcPhase.ToRoom)Follow(active.roomRoute,Actor.Waypoint);
+        return false;
     }
 
     void ChangePhase(OfficeNpcPhase phase,int waypoint=0)
@@ -407,6 +507,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
     {
         if(GameShell.Paused)return;
         if(Actor==null||Current==null)return;
+        if(catchUpDialogue!=null)return;
         if(Current.phase==OfficeNpcPhase.AtElevator)
         {
             if(!Actor.Walking)

@@ -192,11 +192,16 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
                 for(int i=0;i<recordCount;i++){var item=director.state.records[i];var row=Row(recordTemplate,recordsContent,-135-i*275,i);row.time.text=item.time+"  ·  "+item.location;row.title.text=item.title;row.body.text=item.description.Length>140?item.description.Substring(0,137)+"…":item.description;}
             }
             bool reportReady=director.CurrentId=="report";
-            beginButton.SetActive(director.CurrentId=="begin"||reportReady);
-            beginButton.GetComponentInChildren<Text>(true).text=reportReady?"Submit report":"Start shift";
-            beginButton.GetComponent<PhoneNavigationButton>().action=reportReady?
-                PhoneNavigationButton.Action.ShowReport:PhoneNavigationButton.Action.BeginShift;
-            reportButton.SetActive(reportReady);
+            bool incidentReady=director.CanFileDisappearanceIncident;
+            string title=incidentReady?"File incident report":"Submit report";
+            var reportAction=incidentReady?PhoneNavigationButton.Action.FileIncidentReport:PhoneNavigationButton.Action.ShowReport;
+            beginButton.SetActive(director.CurrentId=="begin"||reportReady||incidentReady);
+            beginButton.GetComponentInChildren<Text>(true).text=reportReady||incidentReady?title:"Start shift";
+            beginButton.GetComponent<PhoneNavigationButton>().action=reportReady||incidentReady?
+                reportAction:PhoneNavigationButton.Action.BeginShift;
+            reportButton.SetActive(reportReady||incidentReady);
+            reportButton.GetComponentInChildren<Text>(true).text=title;
+            reportButton.GetComponent<PhoneNavigationButton>().action=reportAction;
             if(!reportReady)reportForm.SetActive(false);
         }
         finally{refreshing=false;}

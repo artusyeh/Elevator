@@ -40,6 +40,7 @@ public sealed class OfficeNpcProgress
     public int floor=1;
     public UnityEngine.Vector3 position;
     public float yaw;
+    public bool conversationFinished;
 }
 
-public enum OfficeNpcPhase { Entering, Attention, Waiting, ToElevator, AtElevator, Leaving, ToRoom, AtRoom, GoingInside, ReturningToLift, ReturningToDesk, AtDesk }
+public enum OfficeNpcPhase { Entering, Attention, Waiting, ToElevator, AtElevator, Leaving, ToRoom, AtRoom, GoingInside, ReturningToLift, ReturningToDesk, AtDesk, WaitingForPower }

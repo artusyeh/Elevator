@@ -71,9 +71,26 @@ public sealed class GameShell : MonoBehaviour
     void Update()
     {
         if(saveAt>=0&&Time.unscaledTime>=saveAt){GameOptions.Save();saveAt=-1;}
-        if(GameTransitions.Busy||page==Page.Death||StoryDirector.Active?.FatalSequenceActive==true)return;
+        if(GameTransitions.Busy)return;
         var keys=Keyboard.current;
-        if(keys==null||!keys.escapeKey.wasPressedThisFrame)return;
+        if(keys==null)return;
+#if UNITY_EDITOR || ELEVATOR_PLAYTEST_SHORTCUTS
+        var chapter=keys.digit5Key.wasPressedThisFrame?1:keys.digit6Key.wasPressedThisFrame?2:
+            keys.digit7Key.wasPressedThisFrame?3:keys.digit8Key.wasPressedThisFrame?4:0;
+        var focus=InteractionScanner.Active;
+        if(chapter>0&&(page==Page.Death||StoryDirector.Active?.FatalSequenceActive!=true)&&
+            (!title&&!paused||page==Page.Home)&&
+            (focus==null||!focus.phoneOpen&&!focus.documentOpen)&&
+            StoryDirector.Active?.Dialogue?.ConsumesNumberKeys!=true)
+        {
+            if(paused)Resume();
+            canvas.gameObject.SetActive(false);
+            StoryDirector.EnsureRuntime()?.StartPlaytestNight(chapter);
+            return;
+        }
+#endif
+        if(page==Page.Death||StoryDirector.Active?.FatalSequenceActive==true)return;
+        if(!keys.escapeKey.wasPressedThisFrame)return;
         var scanner=InteractionScanner.Active;
         if(title||paused)
         {
@@ -369,11 +386,16 @@ public sealed class GameShell : MonoBehaviour
     {
         var keys=new[]{("W A S D","Move",""),("Mouse","Look",""),("E","Interact",""),("Q","Knock",""),
             ("","Phone","Tab_Key_Dark"),("F","Flashlight",""),("Shift","Sprint",""),("Ctrl","Crouch",""),
-            ("","Drag to rotate an inspected object","Mouse_Left_Key_Dark"),("","Back / Pause","Esc_Key_Dark")};
+            ("","Drag to rotate an inspected object","Mouse_Left_Key_Dark"),("","Back / Pause","Esc_Key_Dark")
+#if UNITY_EDITOR || ELEVATOR_PLAYTEST_SHORTCUTS
+            ,("5–8","Start Nights I–IV","")
+#endif
+        };
+        float spacing=keys.Length>10?.0595f:.068f;
         for(int i=0;i<keys.Length;i++)
         {
             var (key,description,icon)=keys[i];
-            float y=.726f-i*.068f;
+            float y=.726f-i*spacing;
             var glyph=string.IsNullOrEmpty(icon)?null:InputHint.Load(icon);
             if(glyph!=null)
             {

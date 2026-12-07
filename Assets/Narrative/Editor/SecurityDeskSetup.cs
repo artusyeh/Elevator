@@ -55,7 +55,7 @@ public static partial class ApartmentBuilder
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
-            Debug.Log("Radio, physical visitor register, reception intercom and bell installed on the existing desk and sill.");
+            Debug.Log("Installed the radio, visitor register, wall-mounted reception intercom and service bell.");
         }
         finally { if(openHere)EditorSceneManager.CloseScene(scene,true); }
     }
@@ -259,8 +259,9 @@ public static partial class ApartmentBuilder
         duty.bell=DeskSound(outer,"Reception Bell",8,.72f);
 
         var inside=G("Reception Intercom",lobby);
-        inside.SetPositionAndRotation(new Vector3(-2.149f,sill.max.y,3.735f),Quaternion.Euler(0,-90,0));
-        B("Weighted intercom body",inside,new Vector3(0,.025f,0),new Vector3(.127f,.05f,.076f),"Aged Plastic",true,.006f);
+        inside.SetPositionAndRotation(new Vector3(-2.181f,1.43f,5.10f),Quaternion.LookRotation(Vector3.up,Vector3.left));
+        inside.localScale=Vector3.one*1.45f;
+        B("Intercom housing",inside,new Vector3(0,.025f,0),new Vector3(.127f,.05f,.076f),"Aged Plastic",true,.006f);
         for(int i=0;i<4;i++)
             DeskBox("Speaker slot",inside,new Vector3(-.019f,.051f,-.015f+i*.009f),new Vector3(.058f,.0014f,.0032f),"Radio Charcoal");
         DeskBox("Push to talk key",inside,new Vector3(.035f,.052f,0),new Vector3(.026f,.008f,.031f),"Radio Charcoal");

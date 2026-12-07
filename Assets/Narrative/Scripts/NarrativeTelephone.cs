@@ -21,6 +21,7 @@ public sealed class NarrativeTelephone : MonoBehaviour,IInteractionTarget
         if(!CanInteract(source))return;
         if(!Ringing){StoryDirector.Active.Publish(StoryEventKind.IncorrectInteraction,"desk.telephone","quiet");return;}
         Ringing=false;if(ringSource!=null)ringSource.Stop();
+        OfficeInteractionAudio.Play(this,"Telephone Pickup",.6f);
         StoryDirector.Active.Publish(StoryEventKind.Interaction,"telephone.answered");
         StoryDirector.Signal("telephone.answered");
         if(ChapterAnswer!=null)ChapterAnswer();

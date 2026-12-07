@@ -170,6 +170,7 @@ internal sealed partial class NightTwoScene
 
     void Cue(NightSound sound,Vector3 position,float gain,float distance=13,float near=2.15f)
     {
+        if(sound is NightSound.Bang or NightSound.Glass or NightSound.Metal or NightSound.Vending or NightSound.Bell)PlayerFearAudio.Scare();
         if(!sounds.TryGetValue(sound,out var clip))sounds[sound]=clip=MakeSound(sound);
         Cue(clip,position,gain,distance,near);
     }
@@ -249,7 +250,6 @@ internal sealed partial class NightTwoScene
                 Near(new Vector3(-.62f,0,sushiShutter.position.z),2.35f))
             {
                 Mark("n1.shutter.scrape");
-                Cue(NightSound.Shutter,sushiShutter.position+sushiShutter.parent.forward*.16f-Vector3.up*.48f,.55f,7);
                 quietUntil=Time.time+3;
             }
             else if(!Has("n1.cat.done")&&AtCatApproach())StartScare(CatRush(false));
@@ -312,7 +312,6 @@ internal sealed partial class NightTwoScene
         var lying=Quaternion.AngleAxis(-90,vending.forward)*vending.rotation;
         Vector3 trayStart=drop-outward*.049f;
         Vector3 rim=drop+outward*.125f-Vector3.up*.023f;
-        Cue(NightSound.Can,drop,.55f);
         const float traySeconds=.29f;
         for(float t=0;t<traySeconds;t+=Time.deltaTime)
         {
@@ -338,7 +337,8 @@ internal sealed partial class NightTwoScene
             yield return null;
         }
         SetFlap(0);
-        Cue(NightSound.Can,landing,.43f);
+        bottle.transform.position=landing;
+        OfficeInteractionAudio.Play(bottle.transform,"Soda Can Impact",.6f,landing,maxDistance:10);
         if(Seen(landing,4.5f))story.PlayDialogue("n2.vending");
         float rollDistance=.16f;
         for(float t=0;t<.62f;t+=Time.deltaTime)
@@ -369,6 +369,21 @@ internal sealed partial class NightTwoScene
         }
     }
 
+    void CatVoice(string clipName,float gain)
+    {
+        if(cat==null)return;
+        PlayerFearAudio.Scare();
+        var clip=Resources.Load<AudioClip>(media+clipName);
+        if(clip==null)return;
+        var source=Emitter(clip.name,RenderBounds(cat).center,15);
+        // Keep the voice on the animal throughout its run, rather than at the cue position.
+        source.transform.SetParent(cat.transform,true);
+        source.minDistance=1;
+        source.spread=0;
+        source.PlayOneShot(clip,NarrativeSfx.Level(gain));
+        Destroy(source.gameObject,clip.length+.15f);
+    }
+
     IEnumerator CatRush(bool wary)
     {
         Mark(wary?"n2.cat.done":"n1.cat.done");
@@ -384,7 +399,6 @@ internal sealed partial class NightTwoScene
         bounce.intensity=.58f;
         bounce.range=3.2f;
         Destroy(bounce.gameObject,5f);
-        Cue(NightSound.Rustle,cat.transform.position,.74f,12);
         yield return new WaitForSeconds(.22f);
         PlayClip(cat,"Run","Trot","Walk");
         Vector3 start=cat.transform.position, end=new Vector3(-1.73f,.012f+groundOffset,25.75f);
@@ -395,8 +409,7 @@ internal sealed partial class NightTwoScene
             cat.transform.position=Vector3.Lerp(start,end,t/crossingSeconds);
             if(t>.92f&&t-Time.deltaTime<=.92f)
             {
-                Cue(Resources.Load<AudioClip>(media+"Cat Meow"),cat.transform.position,.70f,15,2.25f);
-                Cue(NightSound.Rustle,cat.transform.position,.40f,8);
+                CatVoice("Cat Meow Replacement",.70f);
             }
             yield return null;
         }
@@ -410,7 +423,7 @@ internal sealed partial class NightTwoScene
             cat.transform.rotation=Quaternion.LookRotation(behind-end);
             PlayClip(cat,"Idle","Sit");
             yield return new WaitForSeconds(.85f);
-            Cue(Resources.Load<AudioClip>(media+"Cat Hiss"),end,.74f,15,2.10f);
+            CatVoice("Cat Hiss",.74f);
             BeginCatPhotograph(behind);
             yield return new WaitForSeconds(1.65f);
             if(Seen(end+Vector3.up*.16f,6.5f))story.PlayDialogue("n2.cat.watch");

@@ -24,7 +24,8 @@ public sealed class CctvSystem : MonoBehaviour
     public static void RestoreSelections(IEnumerable<NarrativeValue> saved){selections.Clear();foreach(var item in saved){int value;if(int.TryParse(item.value,out value))selections[item.id]=value;}}
     public void NextChannel(CctvMonitor monitor)
     {
-        if(StoryDirector.CutCctvFeed(monitor,true))return;
+        if(monitor==null||!monitor.Powered||channels==null||channels.Length==0)return;
+        if(StoryDirector.CutCctvFeed(monitor,true)){monitor.PlaySwitchClick();return;}
         int next=monitor.ChannelIndex;for(int i=0;i<channels.Length;i++){next=(next+1)%channels.Length;bool used=false;foreach(var other in monitors)used|=other!=monitor&&other.ChannelIndex==next;if(!used)break;}
         if(next==monitor.ChannelIndex)return;
         monitor.Select(next);

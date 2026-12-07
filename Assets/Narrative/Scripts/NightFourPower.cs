@@ -30,8 +30,8 @@ internal sealed partial class NightFourScene
         }
         if(!Has("power.restored"))return;
         if(stairCameraPrints!=null&&Time.time>stairCameraUntil)Destroy(stairCameraPrints);
-        if(!Has("dark.done")&&Near(corridorStart,1.55f))StartEvent("N4-10",CorridorBlackout());
-        else if(Has("dark.done")&&!Has("po.done")&&Near(poStart,2.1f))StartEvent("N4-11",Vocalization());
+        if(!Has("dark.done")&&InPatrolCorridor(corridorStart.y))StartEvent("N4-10",CorridorBlackout());
+        else if(!Has("po.done")&&InPatrolCorridor(poStart.y))StartEvent("N4-11",Vocalization());
         else if(!Has("firedoor.done"))
         {
             var door=SceneComponents<StairAccessDoor>().FirstOrDefault(item=>item.name=="Stairwell Door"&&item.open&&
@@ -42,6 +42,9 @@ internal sealed partial class NightFourScene
             StartEvent("N4-17",InfantCry());
     }
 
+    bool InPatrolCorridor(float floorHeight) =>
+        Mathf.Abs(Feet.y-floorHeight)<.4f&&Mathf.Abs(Feet.x)<1.4f&&Feet.z is >=5.7f and <=9.75f;
+
     IEnumerator Instability()
     {
         Stage="Incoming power fluctuates";
@@ -50,7 +53,6 @@ internal sealed partial class NightFourScene
         var monitor=SceneComponents<CctvMonitor>().FirstOrDefault();
         if(monitor!=null)undo.Add(()=>{if(monitor!=null)monitor.SetTemporaryPowerOff(false);});
         if(lamp!=null)StartCoroutine(Flicker(lamp,.8f,.12f));
-        Sound("Electrical interference",supply!=null?supply.position:Feet,Metal,.46f,8);
         yield return new WaitForSeconds(.40f);
         if(monitor!=null)monitor.SetTemporaryPowerOff(true);
         yield return new WaitForSeconds(.67f);
@@ -63,9 +65,7 @@ internal sealed partial class NightFourScene
         if(lift==null||!lift.Moving||!lift.IsInside(scan.transform)||!Arm("mirror"))yield break;
         Stage="Emergency lighting";
         lift.HoldForPowerFailure();
-        BuildingPower.SetMain(false);
-        Mark("outage");
-        ReleaseEmergencyStairs();
+        CutMainPower();
         var mirror=lift.cabin.GetComponentInChildren<ApartmentMirror>(true);
         var emergency=MakeLight("Cabin emergency lamp",lift.cabin.TransformPoint(new Vector3(0,2.05f,.82f)),new Color(1,.59f,.33f),.38f,2.55f);
         emergency.transform.SetParent(lift.cabin,true);
@@ -91,6 +91,28 @@ internal sealed partial class NightFourScene
         lift.ResumeAtNearestLanding();
         while(lift.Moving||lift.DoorAmount<.8f)yield return null;
         Destroy(emergency.gameObject,3);
+        AnnouncePowerRestoration();
+    }
+
+    IEnumerator LandingPowerFailure()
+    {
+        Stage="Power fails on the residential floor";
+        CutMainPower();
+        Sound("Power drops out",Feet+Vector3.up*2,ElectricalBuzz,.55f,11);
+        StartCoroutine(InterfereFlashlight());
+        yield return new WaitForSeconds(1.1f);
+        AnnouncePowerRestoration();
+    }
+
+    void CutMainPower()
+    {
+        BuildingPower.SetMain(false);
+        Mark("outage");
+        ReleaseEmergencyStairs();
+    }
+
+    void AnnouncePowerRestoration()
+    {
         AssignPowerRestoration();
         story.Presentation.Objective("Restore main power","B1 · Electrical room. Take the stairs.");
         Say("outage");
@@ -133,6 +155,7 @@ internal sealed partial class NightFourScene
         Quaternion delayedHead=head!=null?head.localRotation:Quaternion.identity;
         Quaternion delayedChest=chest!=null?chest.localRotation:Quaternion.identity;
         float turn=0,away=0;
+        bool stingerPlayed=false;
         mirror.StageReflection=()=>
         {
             Quaternion liveHead=head!=null?head.localRotation:Quaternion.identity;
@@ -142,7 +165,6 @@ internal sealed partial class NightFourScene
             return ()=>{if(head!=null)head.localRotation=liveHead;if(chest!=null)chest.localRotation=liveChest;};
         };
         undo.Add(()=>{if(mirror!=null)mirror.StageReflection=null;});
-        BeginScore(.85f);
         StartCoroutine(Flicker(mirror.GetComponentInChildren<Light>(),.2f,.62f));
         for(float time=0;time<9.2f&&!story.FatalSequenceActive;time+=Time.deltaTime)
         {
@@ -152,8 +174,18 @@ internal sealed partial class NightFourScene
                 if(chest!=null)delayedChest=Quaternion.Slerp(delayedChest,chest.localRotation,Time.deltaTime*2);
             }
             turn=Mathf.Lerp(0,Has("mirror.violation")?-23:28,Mathf.InverseLerp(2,6.4f,time));
-            if(apparition!=null)apparition.SetActive(time>3.3f&&time<8.1f);
-            score.SetProximity(Mathf.InverseLerp(1,7,time));
+            if(apparition!=null)
+            {
+                bool visible=time>3.3f&&time<8.1f;
+                apparition.SetActive(visible);
+                if(visible&&!stingerPlayed)
+                {
+                    stingerPlayed=true;
+                    var stinger=Sound("Elevator apparition stinger",Eyes.position,
+                        Resources.Load<AudioClip>("Audio/Metal Stinger"),.60f,1,spatial:0);
+                    if(stinger!=null)stinger.reverbZoneMix=0;
+                }
+            }
             if(time>2.8f)
             {
                 Vector3 toMirror=Vector3.ProjectOnPlane(reflectionPoint-Eyes.position,Vector3.up);
@@ -172,7 +204,6 @@ internal sealed partial class NightFourScene
         }
         mirror.StageReflection=null;
         if(apparition!=null)Destroy(apparition);
-        score.Release();
     }
 
     IEnumerator CabinetImpact()
@@ -185,7 +216,7 @@ internal sealed partial class NightFourScene
         yield return new WaitForSeconds(.56f);
         if(sound!=null)Destroy(sound.gameObject);
         EmitBurst(panelFace,true);
-        Sound("Cabinet impact",panelFace,Metal,.90f,13);
+        Sound("Cabinet impact",panelFace,Resources.Load<AudioClip>("Audio/Female Scream"),.60f,13);
         Quaternion stable=mainPanel.localRotation;
         undo.Add(()=>{if(mainPanel!=null)mainPanel.localRotation=stable;});
         for(float t=0;t<.48f;t+=Time.deltaTime)
@@ -235,12 +266,16 @@ internal sealed partial class NightFourScene
         Stage="Fire door impact";
         yield return new WaitForSeconds(.28f);
         float speed=door.degreesPerSecond;
-        undo.Add(()=>{if(door!=null)door.degreesPerSecond=speed;});
+        var closingSound=door.closingSound;
+        undo.Add(()=>{if(door!=null){door.degreesPerSecond=speed;door.closingSound=closingSound;}});
         door.degreesPerSecond=610;
+        door.closingSound=DoorSound.HeavyClose;
         door.open=false;
-        Sound("Stairwell metal slam",door.transform.position+Vector3.up,media?.impact,.86f,12);
-        yield return new WaitForSeconds(.40f);
-        door.degreesPerSecond=speed;
+        // The door's animation emits the slam only when its leaf reaches the closed position.
+        while(door!=null&&door.leaf!=null&&!door.open&&Quaternion.Angle(door.leaf.localRotation,Quaternion.identity)>0)
+            yield return null;
+        if(door!=null){door.degreesPerSecond=speed;door.closingSound=closingSound;}
+        yield return new WaitForSeconds(.24f);
     }
 
     IEnumerator RestorePower()
@@ -252,7 +287,8 @@ internal sealed partial class NightFourScene
         var intensity=lights.Select(light=>light.intensity).ToArray();
         undo.Add(()=>{for(int i=0;i<lights.Length;i++)if(lights[i]!=null)lights[i].intensity=intensity[i];});
         for(int i=0;i<lights.Length;i++)lights[i].intensity=0;
-        Sound("Electrical service restored",mainPanel!=null?mainPanel.position:Feet,Metal,.42f,10);
+        OfficeInteractionAudio.Play(this,"Electrical Equipment Check",.6f,
+            mainPanel!=null?mainPanel.position:Feet,maxDistance:8);
         for(float t=.0f;t<1.6f;t+=Time.deltaTime)
         {
             for(int i=0;i<lights.Length;i++)lights[i].intensity=intensity[i]*Mathf.Clamp01((t-i*.035f)*2.7f);
@@ -351,7 +387,6 @@ internal sealed partial class NightFourScene
         Sound("Distant Po",entry+Vector3.up*1.8f,media?.po,.49f,14);
         BeginScore(.68f);
         yield return new WaitForSeconds(startDelay);
-        Sound("Second Po",entry+Vector3.up*1.8f,media?.po,.62f,12);
         Stage="The presence passes";
         var figure=SpawnPartialFigure(entry,along,HasshakuPlacement.IndoorHeight,null,true,bend:true);
         float downTime=0,upTime=0;
@@ -362,7 +397,7 @@ internal sealed partial class NightFourScene
             var point=entry-along*Mathf.SmoothStep(0,5.6f,Mathf.InverseLerp(0,9,time));
             if(figure!=null)figure.transform.position=point;
             if(time>step*.99f&&step<9){Footstep(point,step,.85f);step++;}
-            if(step==4){Sound("Po beside Aki",point+Vector3.up*1.38f,media?.po,.77f,8);step++;}
+            if(step==4)step++; // Preserve the original footstep timing without replaying the vocalization.
             score.SetProximity(1-Mathf.Clamp01(Vector3.Distance(point,Feet)/4));
             bool down=Vector3.Dot(Eyes.forward,Vector3.down)>.58f;
             lowered|=down;

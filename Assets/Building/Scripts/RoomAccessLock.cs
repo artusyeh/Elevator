@@ -13,6 +13,7 @@ public sealed class RoomAccessLock : MonoBehaviour,IInteractionTarget
     NightTwoInteraction[] chapterKnocks;
     System.Func<string> knockFeedback;
     float gateAmount;
+    bool foldingWasOpen;
     string ResidentDialogue=>"resident.knock."+roomNumber;
     bool CanKnock=>locked&&(entrance==null||!entrance.open)&&StoryDirector.Active?.CanStartDialogue(ResidentDialogue)==true;
     public string InteractionPrompt=>CanKnock?"Knock":gate!=null&&!gate.open&&(entrance==null||!entrance.open)?"Open Gate First":locked?(BuildingKeys.Has(requiredKeyId)?"Unlock Door ":"Locked Door ")+roomNumber:entrance!=null?entrance.InteractionPrompt+" Door":"Unlocked "+roomNumber;
@@ -52,7 +53,12 @@ public sealed class RoomAccessLock : MonoBehaviour,IInteractionTarget
     void Update()
     {
         if(gate!=null||foldingGate==null||entrance==null)return;
+        bool opening=entrance.open&&!entrance.locked;
+        if(opening&&!foldingWasOpen)DoorInteractionAudio.Play(foldingGate,DoorSound.GateOpen);
+        foldingWasOpen=opening;
+        float previousGap=gateAmount;
         gateAmount=Mathf.MoveTowards(gateAmount,entrance.open&&!entrance.locked?1:0,Time.deltaTime*1.5f);
         foldingGate.localScale=new Vector3(Mathf.Lerp(1,.10f,gateAmount),1,1);
+        if(!opening)DoorInteractionAudio.PlayOnClosed(foldingGate,previousGap,gateAmount);
     }
 }

@@ -137,9 +137,56 @@ internal sealed partial class NightTwoScene
         }
     }
 
-    internal static void PreviewAim(Vector3 feet,Vector3 target)
+    internal static void PreviewTelephone(NarrativeTelephone telephone)
     {
-        var view=target-(feet+Vector3.up*1.65f);
+        if(telephone==null)return;
+        var phone=telephone.GetComponent<Collider>();
+        var target=phone!=null?phone.bounds.center:telephone.transform.position;
+        var approach=new Vector3(target.x-1.2f,target.y-.8f,target.z);
+        PreviewAim(approach,target,telephone);
+    }
+
+    internal static void PreviewAim(Vector3 feet,Vector3 target,IInteractionTarget focus=null)
+    {
+        var scan=InteractionScanner.Active;
+        var body=scan!=null?scan.GetComponent<CharacterController>():null;
+        if(body==null)return;
+
+        Physics.SyncTransforms();
+        float eyeHeight=scan.eyes.transform.position.y-body.transform.position.y;
+        Vector3 eye=Vector3.up*eyeHeight;
+        Vector3? clear=null;
+        bool TrySpot(Vector3 sample)
+        {
+            if(!Physics.Raycast(sample+Vector3.up*.24f,Vector3.down,out var floor,.52f,
+                ~PhoneCameraSubject.Mask,QueryTriggerInteraction.Ignore)||floor.normal.y<.65f)return false;
+
+            var point=floor.point+Vector3.up*.045f;
+            var center=point+body.center;
+            var axis=Vector3.up*Mathf.Max(0,body.height*.5f-body.radius);
+            foreach(var hit in Physics.OverlapCapsule(center-axis,center+axis,body.radius,
+                ~PhoneCameraSubject.Mask,QueryTriggerInteraction.Ignore))
+                if(!hit.transform.IsChildOf(body.transform))return false;
+
+            clear??=point;
+            if(focus!=null&&!ReferenceEquals(scan.Probe(new Ray(point+eye,target-point-eye)),focus))return false;
+            clear=point;
+            return true;
+        }
+
+        if(!TrySpot(feet))
+        {
+            var away=Vector3.ProjectOnPlane(feet-target,Vector3.up).normalized;
+            if(away.sqrMagnitude<.01f)away=Vector3.forward;
+            bool found=false;
+            for(int ring=1;ring<=3&&!found;ring++)
+                for(int angle=0;angle<8&&!found;angle++)
+                    found=TrySpot(feet+Quaternion.AngleAxis(angle*45,Vector3.up)*away*(ring*.42f));
+        }
+
+        // The chapter spawn is already active if there's no clear place near the encounter.
+        feet=clear??body.transform.position;
+        var view=target-(feet+eye);
         if(view.sqrMagnitude<.001f)view=Vector3.forward;
         var aim=Quaternion.LookRotation(view).eulerAngles;
         StoryDirector.Warp(feet,new Vector3(0,aim.y,0),new Vector3(aim.x,0,0));

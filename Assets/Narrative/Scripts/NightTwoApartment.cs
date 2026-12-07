@@ -120,7 +120,7 @@ internal sealed partial class NightTwoScene
     void Unplug()
     {
         washerRunning=false;
-        Cue(NightSound.Latch,socket,.52f,6);
+        OfficeInteractionAudio.Play(this,"Washer Unplug",.5f,socket,maxDistance:4);
         story.PlayDialogue("n2.unplugged");
         washerUnpluggedAt=Time.time;
         Mark("n2.washer.unplugged");
@@ -372,9 +372,12 @@ internal sealed partial class NightTwoScene
             extinguisher.rotation=Quaternion.Euler(0,-90,-85*a);
             yield return null;
         }
-        Cue(NightSound.Metal,extinguisher.position,.98f);
+        var landed=new Vector3(start.x-.51f,5.94f,start.z+.15f);
+        extinguisher.position=landed;
+        extinguisher.rotation=Quaternion.Euler(0,-90,-90);
+        PlayerFearAudio.Scare();
+        Cue(Resources.Load<AudioClip>("Audio/Extinguisher Floor Impact"),landed,.80f,15,2.4f);
         story.PlayDialogue("n2.extinguisher");
-        var landed=extinguisher.position;
         for(float t=0;t<.89f;t+=Time.deltaTime)
         {
             float a=1-Mathf.Pow(1-t/.89f,2);
@@ -390,7 +393,6 @@ internal sealed partial class NightTwoScene
 
     IEnumerator BurstTube()
     {
-        Cue(NightSound.Bang,tubeSite,.64f);
         yield return new WaitForSeconds(.18f);
         var flash=new GameObject("Failed fluorescent tube flash").AddComponent<Light>();
         flash.transform.SetParent(transform,false);flash.transform.position=tubeSite-Vector3.up*.18f;
@@ -399,7 +401,8 @@ internal sealed partial class NightTwoScene
         Destroy(flash.gameObject);
         Mark("n2.tube.broken");
         DisableTube();
-        Cue(NightSound.Glass,tubeSite,1);
+        PlayerFearAudio.Scare();
+        Cue(Resources.Load<AudioClip>("Audio/Light Breaking"),tubeSite,.80f,15,2.4f);
         story.PlayDialogue("n2.tube");
         story.SetMaintenance("N2-TUBE","Open");
         story.AddRecord("Broken 5F tube","One ceiling tube shattered on 5F. The other corridor lights still work.");
@@ -427,6 +430,7 @@ internal sealed partial class NightTwoScene
     IEnumerator WindowHit()
     {
         Mark("n2.window.done");
+        PlayerFearAudio.Scare();
         Cue(Resources.Load<AudioClip>("Audio/Entity/Window Pressure"),reception+Vector3.right*.12f,.92f,14);
         story.PlayDialogue("n2.window");
         if(officeGlass==null)yield break;

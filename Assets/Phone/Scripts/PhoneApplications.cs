@@ -64,6 +64,7 @@ public sealed class PhoneApplications : MonoBehaviour
             case PhoneNavigationButton.Action.ShowReport:GetComponent<PhoneNarrativeBridge>().ShowReport();break;
             case PhoneNavigationButton.Action.CancelReport:GetComponent<PhoneNarrativeBridge>().CancelReport();break;
             case PhoneNavigationButton.Action.SubmitReport:GetComponent<PhoneNarrativeBridge>().SubmitReport();break;
+            case PhoneNavigationButton.Action.FileIncidentReport:StoryDirector.Active?.FileDisappearanceIncident();break;
             case PhoneNavigationButton.Action.Dial:if(digits.Length<16)digits+=button.argument;dialText.text=digits;break;
             case PhoneNavigationButton.Action.ClearDial:if(digits.Length>0)digits=digits.Substring(0,digits.Length-1);dialText.text=digits;break;
             case PhoneNavigationButton.Action.CapturePhoto:cameraApp?.RequestCapture();break;

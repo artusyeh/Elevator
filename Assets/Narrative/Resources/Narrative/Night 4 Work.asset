@@ -194,8 +194,8 @@ MonoBehaviour:
     time: 
     title: Incident report
     location: Security office
-    description: After speaking to the supervisor, use File incident report to record
-      the outage, the request and Yuri's disappearance. Return borrowed keys before submitting your shift report.
+    description: After speaking to the supervisor, file the incident at the desk or in
+      Apartment Management. Return borrowed keys and submit the shift report before leaving.
     status: 0
     reportReference: 
     reportSource: 

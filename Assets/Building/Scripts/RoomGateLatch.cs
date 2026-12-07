@@ -7,6 +7,8 @@ public sealed class RoomGateLatch : MonoBehaviour,IInteractionTarget
     public Transform leaf;
     public bool locked=true;
     public bool open;
+    bool wasOpen;
+    void OnEnable(){wasOpen=open;}
     public float openingAngle=105;
     public float degreesPerSecond=95;
     public string InteractionPrompt=>locked?(BuildingKeys.Has(requiredKeyId)?"Unlock Gate":"Locked Gate"):open?"Close Gate":"Open Gate";
@@ -20,7 +22,13 @@ public sealed class RoomGateLatch : MonoBehaviour,IInteractionTarget
     }
     public void Tick(float dt)
     {
-        if(leaf!=null)leaf.localRotation=Quaternion.RotateTowards(leaf.localRotation,Quaternion.Euler(0,open&&!locked?openingAngle:0,0),degreesPerSecond*Mathf.Max(0,dt));
+        bool opening=open&&!locked;
+        if(opening&&!wasOpen)DoorInteractionAudio.Play(this,DoorSound.GateOpen);
+        wasOpen=opening;
+        if(leaf==null)return;
+        float gap=Quaternion.Angle(leaf.localRotation,Quaternion.identity);
+        leaf.localRotation=Quaternion.RotateTowards(leaf.localRotation,Quaternion.Euler(0,opening?openingAngle:0,0),degreesPerSecond*Mathf.Max(0,dt));
+        if(!opening)DoorInteractionAudio.PlayOnClosed(this,gap,Quaternion.Angle(leaf.localRotation,Quaternion.identity));
     }
     void Update(){Tick(Time.deltaTime);}
 }

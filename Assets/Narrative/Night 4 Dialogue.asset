@@ -177,6 +177,24 @@ MonoBehaviour:
       onSilence: []
       ending: []
     leaveDistance: 3.8
+  - id: n4.402.reconnected
+    category: 0
+    priority: 18
+    mandatory: 0
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: There. That should hold.
+      seconds: 0
+      pauseAfter: 0.16
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 3.8
   - id: n4.po
     category: 0
     priority: 18
@@ -543,7 +561,7 @@ MonoBehaviour:
   - id: n4.call
     category: 0
     priority: 18
-    mandatory: 0
+    mandatory: 1
     oneTime: 0
     restrict: 0
     lines:
@@ -778,7 +796,7 @@ MonoBehaviour:
   - id: n4.denial
     category: 0
     priority: 18
-    mandatory: 0
+    mandatory: 1
     oneTime: 0
     restrict: 0
     lines:

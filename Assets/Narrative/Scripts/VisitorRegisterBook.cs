@@ -14,7 +14,17 @@ public sealed class VisitorRegisterBook : MonoBehaviour,IInteractionTarget
     public OfficeDeskDuty duty;
     public Row[] liveRows;
     public AudioSource pen;
-    public string InteractionPrompt => duty.CanSignOut?"Record departure":duty.CanSignIn?"Register visitor":"Check visitor register";
+    public string InteractionPrompt
+    {
+        get
+        {
+            var story=StoryDirector.Active;
+            if(duty.CanSignOut)return "Record departure";
+            if(duty.CanSignIn)return "Register visitor";
+            if(story?.CanFileDisappearanceIncident==true)return "File incident report";
+            return story?.CurrentId=="report"?"Submit report":"Check visitor register";
+        }
+    }
     public float InteractionRange => 1.8f;
     Coroutine writing;
     string storyName,storyRoom,storyArrival,storyDeparture;
@@ -30,8 +40,11 @@ public sealed class VisitorRegisterBook : MonoBehaviour,IInteractionTarget
     public void Interact(InteractionScanner scanner)
     {
         if(!CanInteract(scanner))return;
+        var story=StoryDirector.Active;
         if(duty.CanSignOut)duty.SignOut();
         else if(duty.CanSignIn)duty.SignIn();
+        else if(story.CanFileDisappearanceIncident)story.FileDisappearanceIncident();
+        else if(story.CurrentId=="report")story.Presentation.Report();
         else Inspect();
     }
 
@@ -95,7 +108,7 @@ public sealed class VisitorRegisterBook : MonoBehaviour,IInteractionTarget
 
     IEnumerator WriteInk(List<(TextMesh field,string value)> changes)
     {
-        if(pen!=null&&pen.clip!=null)pen.PlayOneShot(pen.clip);
+        OfficeInteractionAudio.Play(this,"Register Scribble",.55f,pen!=null?pen.transform.position:transform.position);
         foreach(var (field,value) in changes)
         {
             field.text="";

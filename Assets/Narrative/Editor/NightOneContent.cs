@@ -9,7 +9,7 @@ public static partial class ApartmentBuilder
 {
     const string StoryResources="Assets/Narrative/Resources/Narrative/";
     static T StoryAsset<T>(string path) where T:ScriptableObject {var asset=AssetDatabase.LoadAssetAtPath<T>(path);if(asset==null){asset=ScriptableObject.CreateInstance<T>();AssetDatabase.CreateAsset(asset,path);}return asset;}
-    static AudioClip StoryAudio(string name)=>AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Narrative/Audio/"+name+".wav");
+    static AudioClip StoryAudio(string name)=>AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Narrative/Audio/"+name+".wav")??AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Narrative/Audio/"+name+".mp3");
     static StoryCondition Condition(StoryEventKind kind,string target,string value="",bool current=false)=>new StoryCondition{kind=kind,target=target,value=value,checkCurrentStateOnEnter=current};
     static NarrativeAction Action(NarrativeActionKind kind,string target="",string text="",float number=0,bool value=false,string audio=null,string completion=null)=>new NarrativeAction{kind=kind,target=target,text=text,number=number,value=value,audio=audio==null?null:StoryAudio(audio),completionId=completion};
     static NarrativeAction Circuit(string id,bool on){var path=AssetDatabase.FindAssets("t:PowerCircuit").Select(AssetDatabase.GUIDToAssetPath).First(p=>AssetDatabase.LoadAssetAtPath<PowerCircuit>(p).id==id);return new NarrativeAction{kind=NarrativeActionKind.SetCircuit,circuit=AssetDatabase.LoadAssetAtPath<PowerCircuit>(path),value=on};}
@@ -20,7 +20,7 @@ public static partial class ApartmentBuilder
     const string AppCheck = "You've got the Apartment Management app on your phone, right? That's where you clock in.";
     const string OfficeKeyMessage = "I left the security office key in the utility room on the first floor.";
     const string SignInMessage = "Once you're in the office, open Apartment Management and tap Start shift.";
-    const string ReceptionHandover = "One more thing. If the bell rings, check the office window and ask what room they're here for. Sign deliveries and other visitors in with the register on your desk. Residents can go straight up.";
+    const string ReceptionHandover = "One more thing. If the bell rings, use the intercom just to the right of the office door. Look for the blinking light. Ask which room they're here for and sign them in at the desk. Residents can go straight up.";
 
     static PhoneManagementData.Request[] NightOneDaytimeRequests() => new[] {
         DayReport("N1-CCTV", "16:40", "Intermittent camera feed", "Security office / 1F utility room", "One feed went out twice this afternoon. Check it after you sign in. If it goes again, switch CCTV CAMERAS off and back on."),
@@ -68,7 +68,7 @@ public static partial class ApartmentBuilder
                 id="fourth-floor-slam",trigger=Condition(StoryEventKind.AreaEntered,"floor.4.leave"),
                 priority=20,requiredForCloseout=true,prerequisiteTasks=new[]{"light.4"},
                 cues=new[]{
-                    Cue(new[]{Action(NarrativeActionKind.Sound,"door.slam",number:1f,audio:"Door Slam",completion:"door.slam.done")},
+                    Cue(new[]{Action(NarrativeActionKind.Sound,"door.slam",number:1f,audio:"Sudden Door Bang",completion:"door.slam.done")},
                         Condition(StoryEventKind.AudioCompleted,"door.slam.done")),
                     Cue(new[]{Action(NarrativeActionKind.Dialogue,"slam.reaction",completion:"work.slam.reaction")},
                         Condition(StoryEventKind.DialogueCompleted,"work.slam.reaction"))}
@@ -155,7 +155,7 @@ public static partial class ApartmentBuilder
             new[]{Action(NarrativeActionKind.SetTime,number:29*3600+45*60)}));
         beats.Add(Beat("leave","","",new[]{Condition(StoryEventKind.AreaEntered,"Alley")},new[]{Action(NarrativeActionKind.SetFlag,"leave.allowed",value:true),Action(NarrativeActionKind.TaskStatus,"entrance","Completed"),Action(NarrativeActionKind.SetTime,number:30*3600)},message:"Got it, thanks. Head home. I'll read through it in the morning."));
         beats.Add(Beat("alley.trigger","","",new[]{Condition(StoryEventKind.AreaEntered,"alley.voice.zone")}));
-        var voice=Beat("alley.voice","","",new[]{Condition(StoryEventKind.AudioCompleted,"alley.voice.done")},new[]{Action(NarrativeActionKind.Sound,"alley.voice",number:.35f,audio:"Distant Po",completion:"alley.voice.done")});beats.Add(voice);
+        var voice=Beat("alley.voice","","",new[]{Condition(StoryEventKind.AudioCompleted,"alley.voice.done")},new[]{Action(NarrativeActionKind.Sound,"alley.voice",number:.55f,audio:"Po Po Po",completion:"alley.voice.done")});beats.Add(voice);
         beats.Add(Beat("home","","",new[]{Condition(StoryEventKind.AreaEntered,"alley.exit")}));
         beats.Add(Beat("fade","","",new[]{Condition(StoryEventKind.Signal,"night.fade.done")},new[]{Action(NarrativeActionKind.Fade,number:1.6f,value:true,completion:"night.fade.done")}));
         for(int i=0;i<beats.Count;i++){beats[i].nextStepId=i+1<beats.Count?beats[i+1].id:"";beats[i].spawnBinding=beats[i].id=="arrival"?"spawn.alley":new[]{"alley.trigger","alley.voice","home","fade"}.Contains(beats[i].id)?"spawn.voice":"spawn.office";if(new[]{"arrival","alley.trigger","alley.voice","home","fade"}.Contains(beats[i].id))beats[i].scene="Alley";}night.beats=beats.ToArray();

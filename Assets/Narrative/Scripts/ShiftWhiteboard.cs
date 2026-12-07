@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -7,6 +8,8 @@ public sealed class ShiftWhiteboard : MonoBehaviour, IInteractionTarget
 {
     public const string ReadSignal = "handover.board.read";
     static readonly Vector2 BoardSize = new Vector2(1200, 780);
+    const float BoardInset = 28;
+    const float LineSpacing = .93f;
     static readonly int FaceColor = Shader.PropertyToID("_BaseColor");
 
     public Font handwriting;
@@ -66,8 +69,38 @@ public sealed class ShiftWhiteboard : MonoBehaviour, IInteractionTarget
         writing.localPosition = new Vector3(0, 0, -.004f);
         writing.localScale = new Vector3(1 / BoardSize.x, 1 / BoardSize.y, .001f);
         writing.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
-        foreach (var entry in content.entries)
-            if (entry != null && !string.IsNullOrWhiteSpace(entry.text)) Draw(entry);
+        var entries = content.entries.Where(entry => entry != null && !string.IsNullOrWhiteSpace(entry.text))
+            .OrderBy(entry => entry.area.y).ToArray();
+        var areas = new Rect[entries.Length];
+        var sizes = new int[entries.Length];
+        var generator = new TextGenerator();
+        for (float scale = 1; ; scale = Mathf.Max(0, scale - .04f))
+        {
+            float y = BoardInset;
+            for (int i = 0; i < entries.Length; i++)
+            {
+                var entry = entries[i];
+                float x = Mathf.Clamp(entry.area.x, BoardInset + 12, BoardSize.x - BoardInset - 100);
+                float width = Mathf.Clamp(entry.area.width, 90, BoardSize.x - x - BoardInset - 12);
+                int size = Mathf.Max(1, Mathf.RoundToInt(entry.letteringSize * scale));
+                var settings = new TextGenerationSettings
+                {
+                    font = handwriting, fontSize = size, scaleFactor = 1, lineSpacing = LineSpacing,
+                    color = Color.white, textAnchor = TextAnchor.UpperLeft,
+                    horizontalOverflow = HorizontalWrapMode.Wrap, verticalOverflow = VerticalWrapMode.Overflow,
+                    generationExtents = new Vector2(width - (entry.paper ? 40 : 0), 0)
+                };
+                float tiltRoom = Mathf.Abs(Mathf.Sin(entry.tilt * Mathf.Deg2Rad)) * width;
+                float height = Mathf.Ceil(generator.GetPreferredHeight(entry.text, settings)) + 8;
+                if (entry.paper) height += 46;
+                float gap = entry.paper ? 22 : 9;
+                areas[i] = new Rect(x, y + tiltRoom + (entry.paper ? 16 : 0), width, height);
+                sizes[i] = size;
+                y = areas[i].yMax + tiltRoom + gap;
+            }
+            if (y <= BoardSize.y - BoardInset || scale == 0) break;
+        }
+        for (int i = 0; i < entries.Length; i++) Draw(entries[i], areas[i], sizes[i]);
     }
 
     void RefreshLighting()
@@ -81,42 +114,42 @@ public sealed class ShiftWhiteboard : MonoBehaviour, IInteractionTarget
         surface.SetPropertyBlock(lightingProperties);
     }
 
-    void Draw(ShiftBoardContent.Entry entry)
+    void Draw(ShiftBoardContent.Entry entry, Rect area, int letteringSize)
     {
-        var panel = Rectangle(entry.paper ? "Attached paper note" : "Marker writing", writing, entry.area);
+        var panel = Rectangle(entry.paper ? "Attached paper note" : "Marker writing", writing, area);
         panel.localRotation = Quaternion.Euler(0, 0, entry.tilt);
 
         var margin = entry.paper ? new Vector2(20, 23) : Vector2.zero;
         if (entry.paper)
         {
-            var shadow = Rectangle("Paper edge shadow", panel, new Rect(4, 6, entry.area.width, entry.area.height));
+            var shadow = Rectangle("Paper edge shadow", panel, new Rect(4, 6, area.width, area.height));
             Graphic(shadow, new Color(.15f, .14f, .11f, .30f));
-            var sheet = Rectangle("Paper", panel, new Rect(Vector2.zero, entry.area.size)).gameObject.AddComponent<RawImage>();
+            var sheet = Rectangle("Paper", panel, new Rect(Vector2.zero, area.size)).gameObject.AddComponent<RawImage>();
             sheet.texture = paperTexture;
             sheet.color = new Color(.96f, .89f, .72f);
             sheet.raycastTarget = false;
-            var tape = Rectangle("Masking tape", panel, new Rect(entry.area.width * .35f, -12, 85, 25));
+            var tape = Rectangle("Masking tape", panel, new Rect(area.width * .35f, -12, 85, 25));
             tape.localRotation = Quaternion.Euler(0, 0, 5);
             Graphic(tape, new Color(.74f, .65f, .46f, .78f));
         }
 
-        var letters = Rectangle("Handwriting", panel, new Rect(margin, entry.area.size - margin * 2));
+        var letters = Rectangle("Handwriting", panel, new Rect(margin, area.size - margin * 2));
         var text = letters.gameObject.AddComponent<Text>();
         text.font = handwriting;
-        text.fontSize = entry.letteringSize;
+        text.fontSize = letteringSize;
         text.text = entry.text;
         text.color = InkColor(entry.ink);
         text.alignment = TextAnchor.UpperLeft;
-        text.lineSpacing = .93f;
-        text.verticalOverflow = VerticalWrapMode.Overflow;
+        text.lineSpacing = LineSpacing;
+        text.verticalOverflow = VerticalWrapMode.Truncate;
         text.supportRichText = false;
         text.raycastTarget = false;
 
         if (entry.crossedOut)
         {
             float width = Mathf.Min(text.preferredWidth + 8, letters.rect.width);
-            var strike = Rectangle("Crossed-out marker stroke", letters, new Rect(-3, entry.letteringSize * .61f, width, 4));
-            strike.localRotation = Quaternion.Euler(0, 0, 2);
+            var strike = Rectangle("Crossed-out marker stroke", letters, new Rect(0, letteringSize * .61f, width, 4));
+            strike.localRotation = Quaternion.Euler(0, 0, .5f);
             Graphic(strike, new Color(.45f, .10f, .085f, .80f));
         }
     }

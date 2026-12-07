@@ -17,7 +17,7 @@ internal sealed partial class NightFourScene
     ParticleSystem rain,impacts;
     Light lightning;
     AudioSource rainBed,awningRain,drain,windowRain,stormWind;
-    Material rainMaterial,splashMaterial,wetTrack;
+    Material rainMaterial,splashMaterial,wetTrack,waterFilm;
     AlleyAtmosphere.Fixture[] rainLamps=Array.Empty<AlleyAtmosphere.Fixture>();
     readonly Dictionary<Vector2Int,float> rainLightSamples=new();
     Vector3 machinePosition;
@@ -84,9 +84,7 @@ internal sealed partial class NightFourScene
         for(int i=0;i<5;i++)
         {
             var point=i==2?PuddlePoint:new Vector3(i%2==0?.69f:-1.16f,.015f,5+i*7.05f);
-            point=Surface(point,.55f)+Vector3.up*.008f;
-            FlatOval("Pooled stormwater",point,new Vector2(i==2?1.2f:.56f,i==2?1.75f:.82f),
-                MaterialOf(new Color(.096f,.122f,.137f),.97f,.45f),i*35);
+            GroundWater("Pooled stormwater",point,new Vector2(i==2?1.2f:.56f,i==2?1.75f:.82f),i*35);
         }
         SetupRainParticles();
         MapExposedStreet();
@@ -117,10 +115,8 @@ internal sealed partial class NightFourScene
         windowRain=Sound("Rain at the lobby window",new Vector3(.56f,1.8f,.31f),RainClip("Rain Interior"),.30f,12,true,background:true);
         if(windowRain!=null)windowRain.gameObject.AddComponent<AudioLowPassFilter>().cutoffFrequency=1450;
         Sound("Leak at the office entrance",OfficeLeak+Vector3.up*2.25f,Drip,.17f,4,true,background:true);
-        FlatOval("Ceiling leak puddle",Surface(OfficeLeak,.5f)+Vector3.up*.006f,new Vector2(.63f,.48f),
-            MaterialOf(new Color(.16f,.176f,.18f),.91f,.25f),18);
-        FlatOval("Stairwell seepage",Surface(CorridorLeak,.36f)+Vector3.up*.006f,new Vector2(.41f,.55f),
-            MaterialOf(new Color(.14f,.163f,.17f),.91f,.25f),-28);
+        GroundWater("Ceiling leak puddle",OfficeLeak,new Vector2(.63f,.48f),18);
+        GroundWater("Stairwell seepage",CorridorLeak,new Vector2(.41f,.55f),-28);
         SetupRainParticles();
     }
 
@@ -260,8 +256,15 @@ internal sealed partial class NightFourScene
 
     void LeakDrop(Vector3 at)
     {
-        Drop(rain,at+Vector3.up*2.45f,new Vector3(0,-3.15f,0),.015f,.78f);
-        Drop(impacts,at+Vector3.up*.018f,Vector3.up*.55f,.016f,.14f);
+        var contact=Surface(at+new Vector3(UnityEngine.Random.Range(-.022f,.022f),0,UnityEngine.Random.Range(-.022f,.022f)),.28f);
+        Drop(rain,contact+Vector3.up*2.45f,Vector3.down*4.4f,.009f,.56f);
+        StartCoroutine(LeakSplash(contact));
+    }
+
+    IEnumerator LeakSplash(Vector3 contact)
+    {
+        yield return new WaitForSeconds(.55f);
+        Drop(impacts,contact+Vector3.up*.012f,Vector3.up*.36f,.010f,.13f);
     }
 
     void TickStormAlley()
@@ -341,7 +344,6 @@ internal sealed partial class NightFourScene
         {
             var at=AwningPosition+new Vector3(.44f,.12f,-1.4f+step*.58f);
             Footstep(at,step,.86f);
-            Sound("Metal roof flex",at,Metal,.31f,8);
             for(int i=0;i<14;i++)
                 Drop(rain,at+new Vector3(.36f,0,UnityEngine.Random.Range(-.45f,.45f)),new Vector3(.18f,-6.5f,.2f),.016f,.49f);
             for(float t=0;t<.36f;t+=Time.deltaTime)
@@ -383,8 +385,10 @@ internal sealed partial class NightFourScene
         if(InMachineFallPath())StartCoroutine(WaitForMachineClearance());
         else SettleMachineCollision();
         Mark("vending.damaged");
-        Sound("Vending machine strikes pavement",machineHinge+Vector3.left*.8f,media?.impact,.98f,24);
-        Sound("Metal shell buckles",machineHinge+Vector3.left*.8f,Metal,.66f,18);
+        var impact=Sound("Vending machine strikes pavement",machineHinge+Vector3.left*.8f,
+            Resources.Load<AudioClip>("Audio/Vending Machine Fall"),1f,32);
+        // Keep the heavy crash strong near the machine, then fade with distance.
+        if(impact!=null)impact.minDistance=6f;
         score.Reveal(.8f);
         EmitBurst(machineHinge+Vector3.left*.75f,false);
         DropDrinks();
@@ -478,6 +482,7 @@ internal sealed partial class NightFourScene
     AudioSource Sound(string title,Vector3 point,AudioClip audio,float volume,float range,bool loop=false,float spatial=1,bool background=false)
     {
         if(audio==null)return null;
+        if(!background)PlayerFearAudio.ReactToCue(title);
         var source=Child(title,point).AddComponent<AudioSource>();
         source.playOnAwake=false;
         source.spatialBlend=spatial;
@@ -498,7 +503,7 @@ internal sealed partial class NightFourScene
     void Footstep(Vector3 point,int step,float level)
     {
         var clips=media?.figureFootsteps;
-        var clip=clips!=null&&clips.Length!=0?clips[step%clips.Length]:Metal;
+        var clip=clips!=null&&clips.Length!=0?clips[step%clips.Length]:AlleyStudy.AkiFootsteps.BootClip;
         var source=Sound("Heavy spatial footstep",point,clip,level,13);
         if(source!=null)source.pitch=.87f+(step%3)*.035f;
     }
@@ -550,6 +555,76 @@ internal sealed partial class NightFourScene
         prop.transform.rotation=Quaternion.Euler(0,yaw,0);
         prop.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;
         return prop;
+    }
+
+    void GroundWater(string name,Vector3 at,Vector2 size,float yaw)
+    {
+        if(waterFilm==null)waterFilm=CreateWaterFilm();
+        var root=Child(name,Surface(at,.30f));
+        var rotation=Quaternion.Euler(0,yaw,0);
+        const int samples=9;
+        var vertices=new Vector3[samples*samples];
+        var uv=new Vector2[vertices.Length];
+        var indices=new int[(samples-1)*(samples-1)*6];
+        int triangle=0;
+        for(int z=0;z<samples;z++)
+        for(int x=0;x<samples;x++)
+        {
+            int index=z*samples+x;
+            var coordinate=new Vector2(x/(float)(samples-1),z/(float)(samples-1));
+            var sample=root.transform.position+rotation*new Vector3((coordinate.x-.5f)*size.x,0,(coordinate.y-.5f)*size.y);
+            var contact=Surface(sample,.10f);
+            if(Mathf.Abs(contact.y-root.transform.position.y)>.055f)contact.y=root.transform.position.y;
+            vertices[index]=contact-root.transform.position+Vector3.up*.004f;
+            uv[index]=coordinate;
+            if(x==samples-1||z==samples-1)continue;
+            indices[triangle++]=index;
+            indices[triangle++]=index+samples;
+            indices[triangle++]=index+1;
+            indices[triangle++]=index+1;
+            indices[triangle++]=index+samples;
+            indices[triangle++]=index+samples+1;
+        }
+        var mesh=new Mesh{name="Ground-conforming water film",vertices=vertices,uv=uv,triangles=indices};
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        root.AddComponent<MeshFilter>().sharedMesh=mesh;
+        var renderer=root.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial=waterFilm;
+        renderer.shadowCastingMode=ShadowCastingMode.Off;
+        undo.Add(()=>Destroy(mesh));
+    }
+
+    Material CreateWaterFilm()
+    {
+        const int size=64;
+        var texture=new Texture2D(size,size,TextureFormat.RGBA32,true)
+            {name="Soft stormwater edge",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
+        var pixels=new Color32[size*size];
+        for(int y=0;y<size;y++)
+        for(int x=0;x<size;x++)
+        {
+            float u=x/(float)(size-1),v=y/(float)(size-1);
+            float contour=new Vector2((u-.5f)*2,(v-.5f)*2).magnitude+
+                (Mathf.PerlinNoise(7*u,7*v)-.5f)*.36f+(Mathf.PerlinNoise(17*u,17*v)-.5f)*.10f;
+            float opacity=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.68f,.98f,contour));
+            pixels[y*size+x]=new Color32(255,255,255,(byte)Mathf.RoundToInt(opacity*220));
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply(true,true);
+        undo.Add(()=>Destroy(texture));
+        var material=MaterialOf(new Color(.16f,.16f,.15f,.46f),.96f);
+        material.SetTexture("_BaseMap",texture);
+        material.SetFloat("_Surface",1);
+        material.SetFloat("_Blend",1);
+        material.SetFloat("_ZWrite",0);
+        material.SetInt("_SrcBlend",(int)BlendMode.One);
+        material.SetInt("_DstBlend",(int)BlendMode.OneMinusSrcAlpha);
+        material.SetOverrideTag("RenderType","Transparent");
+        material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        material.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+        material.renderQueue=(int)RenderQueue.Transparent-8;
+        return material;
     }
 
     Vector3 Surface(Vector3 point,float maxHeight)

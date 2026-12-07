@@ -142,7 +142,7 @@ MonoBehaviour:
   - id: n4.dark
     night: 4
     startArea: 
-    step: work
+    step:
     previousEncounter: 
     safeSpawn: 
     restoreBindings: []
@@ -205,7 +205,7 @@ MonoBehaviour:
   - id: n4.po
     night: 4
     startArea: 
-    step: work
+    step:
     previousEncounter: 
     safeSpawn: 
     restoreBindings: []
@@ -268,7 +268,7 @@ MonoBehaviour:
   - id: n4.candle
     night: 4
     startArea: 
-    step: work
+    step:
     previousEncounter: 
     safeSpawn: 
     restoreBindings: []
@@ -399,7 +399,7 @@ MonoBehaviour:
     unsafeSignal: 
     pointsPerMinute: 18
   breathing: {fileID: 8300000, guid: b0452ea29465fb0488aea894d40d44e2, type: 3}
-  distantVocalization: {fileID: 8300000, guid: 6189eca966075644280939a6cfd937c0, type: 3}
+  distantVocalization: {fileID: 8300000, guid: d95a569032494fd0813962c93a911400, type: 3}
   deathSeconds: 9
   collapseWindow: {x: 0.14, y: 0.58}
   darknessWindow: {x: 0.84, y: 0.995}

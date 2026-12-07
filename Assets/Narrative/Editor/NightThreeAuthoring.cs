@@ -107,7 +107,7 @@ public static partial class ApartmentBuilder
             J("protection","Check in with Mrs. Sato","2F · 201 / 5F · 503","Speak with Mrs. Sato. Inspect the salt and paper at 201, and the paper at 503.","Mrs. Sato","n3.sato.done","n3.protection.201","n3.protection.201.salt","n3.protection.503"),
             J("cctv","Inspect the CCTV faults","Security office","Check the monitors at the desk. Switch away if you see someone on the fourth-floor feed. If a monitor shows the office from an unfamiliar angle, use Switch off feed.","Day staff","n3.cctv.burst","n3.cctv.white.done","n3.cctv.office.done"),
             J("storage","Move the former guard's belongings","Security office → 6F · 602","Pack and pick up the box at the office desk. Borrow the Room 602 key. Open the gate and door, then put the box down inside 602.","Supervisor","n3.storage.packed","n3.storage.carried","n3.storage.done"),
-            J("records","Review the register and maintenance records","Security office","Read the physical visitor register. A Room 502 latch inspection was filed at 02:13 under your name. Return here and select Report discrepancy.","Night handover","n3.register.seen","n3.records.reviewed","n3.records.reported"),
+            J("records","Review the register and maintenance records","Security office","Read the visitor register, then report the Room 502 entry from the slip on the desk or this task.","Night handover","n3.register.seen","n3.records.reviewed","n3.records.reported"),
             J("patrol","Patrol the residential floors","2F–6F · Corridors","Walk the residential corridors and handle any outstanding visitors at reception.","Night rounds",Enumerable.Range(2,5).Select(f=>"n3.patrol."+f).ToArray()),
             new PhoneManagementData.Assignment{id="n3.report",title="End-of-shift report",location="Security office",description="Return borrowed keys, record any departures and submit the shift report.",revealSignal="n3.report.ready"}
         };
@@ -144,7 +144,7 @@ public static partial class ApartmentBuilder
             E("n3.register",Rule("write",HorrorRuleTest.Interact,"n3.register.write",HorrorPenalty.Moderate,"n3.register.violation"))
         };
         profile.breathing=StoryAudio("Faint Breathing");
-        profile.distantVocalization=StoryAudio("Distant Po");
+        profile.distantVocalization=StoryAudio("Po Po Po");
         profile.recovery.steps=new[]{"work","return","closeout","report"};
     }
 
@@ -206,7 +206,7 @@ public static partial class ApartmentBuilder
         media.breathing=StoryAudio("Faint Breathing");
         media.impact=StoryAudio("Door Slam");
         media.knock=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Narrative/Desk Audio/Window Knock.wav");
-        media.po=StoryAudio("Distant Po");
+        media.po=StoryAudio("Po Po Po");
         string path=ThirdNightPath+"Passenger.fbx";
         if(AssetImporter.GetAtPath(path) is ModelImporter importer)
         {

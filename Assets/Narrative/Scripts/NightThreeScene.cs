@@ -166,6 +166,7 @@ internal sealed partial class NightThreeScene : MonoBehaviour
     AudioSource Sound(string name,Vector3 pos,AudioClip clip,float volume,float range=12,bool loop=false)
     {
         if(clip==null)return null;
+        PlayerFearAudio.ReactToCue(name);
         Transform root=new GameObject(name).transform;
         root.SetParent(transform,false);root.position=pos;
         var source=root.gameObject.AddComponent<AudioSource>();
@@ -178,18 +179,21 @@ internal sealed partial class NightThreeScene : MonoBehaviour
     }
 
     static bool ClearNpc=>FindFirstObjectByType<DeskNpcEncounter>()?.Current==null;
+    float officeWindowWait;
     void UpdateCloseout()
     {
-        if(!InOffice||!Idle||!ClearNpc)return;
+        if(!InOffice||!Idle)return;
         if(!Has("n3.window.done"))
         {
-            if(!RunningSequence&&(Ready||EventId=="N3-17")&&Time.time-beatTime>2.5f&&lift!=null&&lift.CanStartUnattendedTrip()&&transport?.HasTrips!=true)
-                StartEvent("N3-17",OfficeWindow());
+            if(RunningSequence||(!Ready&&EventId!="N3-17")||Time.time-beatTime<=2.5f)return;
+            bool liftAvailable=lift!=null&&lift.CanStartUnattendedTrip()&&transport?.HasTrips!=true;
+            officeWindowWait+=Time.deltaTime;
+            if(liftAvailable||officeWindowWait>=12)
+                StartEvent("N3-17",OfficeWindow(liftAvailable));
             return;
         }
         if(RunningSequence)return;
         bool keys=story.BorrowedKeys().Length>0;
-        bool signed=story.state.officeDesk.signedIn.Any(row=>row.RequiresSignIn&&!row.left);
-        if(!keys&&!signed)Mark("n3.closeout.ready");
+        if(!keys)Mark("n3.closeout.ready");
     }
 }

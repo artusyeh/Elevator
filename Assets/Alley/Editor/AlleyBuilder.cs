@@ -210,7 +210,12 @@ public static class AlleyBuilder
         for(int i=0;i<30;i++)Box("Awning standing seam",shop,V(-2.9f+i*.2f,3.16f,-.45f),V(.015f,.025f,1.1f),metal,false);
         Rod("Lantern bracket",shop,V(2.5f,2.85f,-.2f),V(2.5f,2.85f,-.9f),.025f,metal);
         Rod("Paper lantern",shop,V(2.5f,1.95f,-.86f),V(2.5f,2.65f,-.86f),.23f,warm);
-        for(int i=0;i<14;i++) {var ring=Rod("Lantern rib",shop,V(2.5f,1.95f+i*.05f,-.86f),V(2.5f,1.96f+i*.05f,-.86f),.237f,red);}
+        for(int i=0;i<14;i++)
+        {
+            // Keep the lowest rib's cap clear of the paper cylinder's bottom face.
+            float ribBase=1.95f+i*.05f+(i==0?.008f:0);
+            Rod("Lantern rib",shop,V(2.5f,ribBase,-.86f),V(2.5f,ribBase+.01f,-.86f),.237f,red);
+        }
         Lamp(shop,V(2.5f,2.15f,-1.1f),new Color(1,.58f,.25f),3.6f,6,true);
         Lamp(shop,V(-1,2.8f,-.7f),new Color(1,.79f,.5f),2.1f,5);
         var vending=SavePrefab(Vending(),"Vending Machine");var bike=SavePrefab(Bicycle(),"City Bicycle");var bin=SavePrefab(Bin(),"Garbage Bin");
