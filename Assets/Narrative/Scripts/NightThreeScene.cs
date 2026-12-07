@@ -180,10 +180,12 @@ internal sealed partial class NightThreeScene : MonoBehaviour
     static bool ClearNpc=>FindFirstObjectByType<DeskNpcEncounter>()?.Current==null;
     void UpdateCloseout()
     {
-        if(!InOffice||!Idle||!ClearNpc)return;
+        if(!InOffice||!Idle)return;
         if(!Has("n3.window.done"))
         {
-            if(!RunningSequence&&(Ready||EventId=="N3-17")&&Time.time-beatTime>2.5f&&lift!=null&&lift.CanStartUnattendedTrip()&&transport?.HasTrips!=true)
+            if(FindFirstObjectByType<OfficeDeskDuty>()?.Waiting==null&&!RunningSequence&&
+                (Ready||EventId=="N3-17")&&Time.time-beatTime>2.5f&&lift!=null&&
+                lift.CanStartUnattendedTrip()&&transport?.HasTrips!=true)
                 StartEvent("N3-17",OfficeWindow());
             return;
         }

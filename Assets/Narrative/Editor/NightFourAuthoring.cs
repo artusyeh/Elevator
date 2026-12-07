@@ -127,7 +127,7 @@ public static partial class ApartmentBuilder
             new PhoneManagementData.Assignment{id="n4.clean",title="Emergency cleaning · 503",location="5F · Room 503",
                 description="Check the papers and salt at 503. If the instruction seems suspicious, use Report suspicious request here and leave the protection in place.",revealSignal="n4.call.done"},
             new PhoneManagementData.Assignment{id="n4.report",title="Incident report",location="Security office",
-                description="After speaking to the supervisor, use File incident report to record the outage, the request and Yuri's disappearance. Return borrowed keys before submitting your shift report.",revealSignal="n4.denial.done",
+                description="After speaking to the supervisor, file the incident at the desk or in Apartment Management. Return borrowed keys and submit the shift report before leaving.",revealSignal="n4.denial.done",
                 requiredForCloseout=true,requirements=new[]{CheckWork("denial",Condition(StoryEventKind.Signal,"n4.incident.filed"))}}
         };
         work.requests = new[]{
@@ -141,7 +141,8 @@ public static partial class ApartmentBuilder
     static void BuildFourthNightRules(HorrorProfile profile)
     {
         HorrorEncounter Rule(string id,HorrorPenalty penalty,string spawn=null) => new HorrorEncounter{
-            night=4,id="n4."+id,step="work",safeSpawn=spawn,requireAuthoredEnding=true,retryOnTrigger=true,
+            night=4,id="n4."+id,step=id is "dark" or "po" or "candle"?"":"work",
+            safeSpawn=spawn,requireAuthoredEnding=true,retryOnTrigger=true,
             trigger=Condition(StoryEventKind.Signal,"n4."+id+".arm"),
             completion=Condition(StoryEventKind.Signal,"n4."+id+".end"),
             rules=new[]{new HorrorRule{id=id,test=HorrorRuleTest.Interact,target="n4."+id+".breach",penalty=penalty,nonFatal=id=="clean",
@@ -164,7 +165,7 @@ public static partial class ApartmentBuilder
         DialogueLine S(string text)=>Line("Mrs. Sato",text);
         DialogueLine M(string text)=>Line("Supervisor",text);
         DialogueEntry D(string id,params DialogueLine[] lines)=>new DialogueEntry{id="n4."+id,category=DialogueCategory.Context,
-            priority=18,lines=lines,leaveDistance=3.8f};
+            priority=18,lines=lines,leaveDistance=3.8f,mandatory=id is "call" or "denial"};
         DialogueResponse R(string label,params DialogueLine[] answer)=>new DialogueResponse{id=label,label=label,
             lines=new[]{A(label)}.Concat(answer).ToArray()};
         DialogueEntry C(string id,DialogueLine[] lines,params DialogueResponse[] choices)
@@ -180,6 +181,7 @@ public static partial class ApartmentBuilder
             D("outage",A("Yeah, no shit.")),D("cabinet",A("Fuck!")),
             D("prints",A("Someone's been walking around down here?")),
             D("restored",A("Okay. That's something."),A("Let's see if it actually stays on.")),
+            D("402.reconnected",A("There. That should hold.")),
             D("po",A("Fuck...")),D("leak",A("Great. Now the ceiling's leaking.")),
             D("sato",S("You're still working tonight?"),A("Yeah. The power's been a mess."),A("Are you alright?"),
                 S("I'm fine, dear."),S("I'm more worried about Yuri."),A("What's going on?"),S("Could you keep an eye on her?"),

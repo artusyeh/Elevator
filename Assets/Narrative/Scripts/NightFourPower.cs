@@ -30,8 +30,8 @@ internal sealed partial class NightFourScene
         }
         if(!Has("power.restored"))return;
         if(stairCameraPrints!=null&&Time.time>stairCameraUntil)Destroy(stairCameraPrints);
-        if(!Has("dark.done")&&Near(corridorStart,1.55f))StartEvent("N4-10",CorridorBlackout());
-        else if(Has("dark.done")&&!Has("po.done")&&Near(poStart,2.1f))StartEvent("N4-11",Vocalization());
+        if(!Has("dark.done")&&InPatrolCorridor(corridorStart.y))StartEvent("N4-10",CorridorBlackout());
+        else if(!Has("po.done")&&InPatrolCorridor(poStart.y))StartEvent("N4-11",Vocalization());
         else if(!Has("firedoor.done"))
         {
             var door=SceneComponents<StairAccessDoor>().FirstOrDefault(item=>item.name=="Stairwell Door"&&item.open&&
@@ -41,6 +41,9 @@ internal sealed partial class NightFourScene
         if(Has("board.altered")&&!Has("candle.done")&&Near(CandlePoint,2.2f)&&sequence==null)
             StartEvent("N4-17",InfantCry());
     }
+
+    bool InPatrolCorridor(float floorHeight) =>
+        Mathf.Abs(Feet.y-floorHeight)<.4f&&Mathf.Abs(Feet.x)<1.4f&&Feet.z is >=5.7f and <=9.75f;
 
     IEnumerator Instability()
     {
@@ -63,9 +66,7 @@ internal sealed partial class NightFourScene
         if(lift==null||!lift.Moving||!lift.IsInside(scan.transform)||!Arm("mirror"))yield break;
         Stage="Emergency lighting";
         lift.HoldForPowerFailure();
-        BuildingPower.SetMain(false);
-        Mark("outage");
-        ReleaseEmergencyStairs();
+        CutMainPower();
         var mirror=lift.cabin.GetComponentInChildren<ApartmentMirror>(true);
         var emergency=MakeLight("Cabin emergency lamp",lift.cabin.TransformPoint(new Vector3(0,2.05f,.82f)),new Color(1,.59f,.33f),.38f,2.55f);
         emergency.transform.SetParent(lift.cabin,true);
@@ -91,6 +92,28 @@ internal sealed partial class NightFourScene
         lift.ResumeAtNearestLanding();
         while(lift.Moving||lift.DoorAmount<.8f)yield return null;
         Destroy(emergency.gameObject,3);
+        AnnouncePowerRestoration();
+    }
+
+    IEnumerator LandingPowerFailure()
+    {
+        Stage="Power fails on the residential floor";
+        CutMainPower();
+        Sound("Power drops out",Feet+Vector3.up*2,ElectricalBuzz,.55f,11);
+        StartCoroutine(InterfereFlashlight());
+        yield return new WaitForSeconds(1.1f);
+        AnnouncePowerRestoration();
+    }
+
+    void CutMainPower()
+    {
+        BuildingPower.SetMain(false);
+        Mark("outage");
+        ReleaseEmergencyStairs();
+    }
+
+    void AnnouncePowerRestoration()
+    {
         AssignPowerRestoration();
         story.Presentation.Objective("Restore main power","B1 · Electrical room. Take the stairs.");
         Say("outage");

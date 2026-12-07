@@ -357,7 +357,7 @@ MonoBehaviour:
     - kind: 0
       target: Supervisor
       completionId: reception.handover
-      text: One more thing. If the bell rings, check the office window and ask what room they're here for. Sign deliveries and other visitors in with the register on your desk. Residents can go straight up.
+      text: One more thing. If the bell rings, use the intercom just to the right of the office door. Look for the blinking light. Ask which room they're here for and sign them in at the desk. Residents can go straight up.
       number: 0
       value: 0
       circuit: {fileID: 0}

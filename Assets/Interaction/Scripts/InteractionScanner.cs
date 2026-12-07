@@ -127,7 +127,8 @@ public sealed class InteractionScanner : MonoBehaviour
     // A headless editor has no game window in which to lock the OS cursor.
     public bool TryInteractInBatchTest(Ray ray) =>
         Application.isBatchMode&&GameplayInputAvailable&&UseTarget(ray,-1,false);
-    public bool TryKnockInEditorTest(Ray ray) => GameplayInputAvailable&&UseKnock(ray);
+    public bool TryKnockInEditorTest(Ray ray,string expectedRoom=null) =>
+        GameplayInputAvailable&&(expectedRoom==null||(ProbeKnock(ray,out _) as RoomAccessLock)?.roomNumber==expectedRoom)&&UseKnock(ray);
 #endif
     bool UseTarget(Ray ray,float maximumDistance,bool elevatorOnly)
     {

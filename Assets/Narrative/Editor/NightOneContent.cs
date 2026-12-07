@@ -20,7 +20,7 @@ public static partial class ApartmentBuilder
     const string AppCheck = "You've got the Apartment Management app on your phone, right? That's where you clock in.";
     const string OfficeKeyMessage = "I left the security office key in the utility room on the first floor.";
     const string SignInMessage = "Once you're in the office, open Apartment Management and tap Start shift.";
-    const string ReceptionHandover = "One more thing. If the bell rings, check the office window and ask what room they're here for. Sign deliveries and other visitors in with the register on your desk. Residents can go straight up.";
+    const string ReceptionHandover = "One more thing. If the bell rings, use the intercom just to the right of the office door. Look for the blinking light. Ask which room they're here for and sign them in at the desk. Residents can go straight up.";
 
     static PhoneManagementData.Request[] NightOneDaytimeRequests() => new[] {
         DayReport("N1-CCTV", "16:40", "Intermittent camera feed", "Security office / 1F utility room", "One feed went out twice this afternoon. Check it after you sign in. If it goes again, switch CCTV CAMERAS off and back on."),

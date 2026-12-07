@@ -17,7 +17,7 @@ public sealed class ElevatorPassengerService : MonoBehaviour
         public Vector3 lastPosition;
         public Action boarded, moving;
         public Action<int> finished;
-        public Func<bool> readyToDepart;
+        public Func<bool> readyToDepart,canContinue;
     }
 
     public Vector3[] standingPositions={new Vector3(.45f,.04f,1.27f),new Vector3(-.44f,.04f,.88f)};
@@ -40,11 +40,12 @@ public sealed class ElevatorPassengerService : MonoBehaviour
         lift.Landing(floor).TransformPoint(new Vector3(lane,.04f,-distance));
 
     public bool Travel(NarrativeActor actor,int from,int to,bool escorted,Action boarded,Action moving,Action<int> finished,
-        Func<bool> readyToDepart=null)
+        Func<bool> readyToDepart=null,Func<bool> canContinue=null)
     {
         if(actor==null||from==to||lift.Landing(from)==null||lift.Landing(to)==null||
             trips.Exists(t=>t.actor==actor))return false;
-        trips.Add(new Trip{actor=actor,from=from,to=to,escorted=escorted,boarded=boarded,moving=moving,finished=finished,readyToDepart=readyToDepart});
+        trips.Add(new Trip{actor=actor,from=from,to=to,escorted=escorted,boarded=boarded,moving=moving,
+            finished=finished,readyToDepart=readyToDepart,canContinue=canContinue});
         return true;
     }
 
@@ -117,7 +118,7 @@ public sealed class ElevatorPassengerService : MonoBehaviour
 
     void BoardWhenReady(Trip trip,Transform player,bool available)
     {
-        if(!available||!lift.HasPower||Time.time<trip.retryAfter)return;
+        if(!available||!lift.HasPower||Time.time<trip.retryAfter||trip.canContinue?.Invoke()==false)return;
         bool waitForPlayer=trip.escorted&&trip.elapsed<escortGraceSeconds;
         if(waitForPlayer&&(player==null||Vector3.Distance(player.position,HallPoint(trip.from))>3&&!lift.IsInside(player)))return;
         if(!lift.DoorsReady(trip.from))
@@ -235,6 +236,7 @@ public sealed class ElevatorPassengerService : MonoBehaviour
             }
             return;
         }
+        if(trip.canContinue?.Invoke()==false)return;
         if(lift.DoorsReady(trip.to)||(!available||!lift.HasPower)&&lift.DoorsReady(lift.currentFloor))
         {
             if(Time.time<trip.retryAfter||trips.Exists(Crossing))return;

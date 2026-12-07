@@ -84,6 +84,7 @@ public sealed partial class StoryDirector : MonoBehaviour
     public bool ReportMaintenanceDiscrepancy()=>nightThreeScene?.ReportDiscrepancy()==true;
     public bool ReviewMaintenanceDiscrepancy()=>nightThreeScene?.ReviewDiscrepancy()==true;
     public bool ReportSuspiciousRequest()=>nightFourScene?.ReportSuspiciousRequest()==true;
+    public bool CanFileDisappearanceIncident=>nightFourScene?.IncidentReportAvailable==true;
     public bool FileDisappearanceIncident()=>nightFourScene?.FileDisappearanceIncident()==true;
     internal bool RuleEncounterActive=>horror?.Active==true;
     public bool FatalSequenceActive=>horror?.Dying==true;
@@ -318,8 +319,8 @@ public sealed partial class StoryDirector : MonoBehaviour
             if(state.completionPauseElapsed>=definition.beats[state.index].completionPause)Evaluate();
         }
         work.TrackPatrol(scan);
-        if(Working&&!horror.Active&&runningSequences.Count==0&&!Dialogue.HasMandatory&&!Presentation.Busy&&(scan==null||!scan.phoneOpen))
-            work.Tick(Mathf.Max(0,seconds));
+        if(Working&&!horror.Active&&runningSequences.Count==0&&!Dialogue.HasMandatory&&!Presentation.Busy)
+            work.Tick(Mathf.Max(0,seconds),allowEncounters:scan==null||!scan.phoneOpen);
     }
     public bool Has(string signal)=>state!=null&&state.signals.Contains(signal);
     public static void Signal(string id){if(Active!=null)Active.Emit(id);}

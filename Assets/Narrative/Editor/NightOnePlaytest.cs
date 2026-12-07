@@ -16,6 +16,7 @@ public static partial class NightOnePlaytest
     static bool oldBackground;
     static readonly List<string> passed=new List<string>();
     const string BatchKey="Elevator.NightOneAcceptanceBatch";
+    static readonly Vector3 ReceptionIntercomApproach = new Vector3(-3.08f,.05f,5.10f);
 
     public static void StartBatch()
     {
@@ -36,7 +37,7 @@ public static partial class NightOnePlaytest
         SessionState.SetBool(BatchKey,true);
         EditorSceneManager.OpenScene(!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ELEVATOR_PRESENTATION_TEST"))?
             GamePresentationSetup.MenuPath:Environment.GetEnvironmentVariable("ELEVATOR_DESK_ONLY")=="1"||
-                Environment.GetEnvironmentVariable("ELEVATOR_OFFICE_CLOSEOUT_ONLY")=="1"?
+                (Environment.GetEnvironmentVariable("ELEVATOR_OFFICE_CLOSEOUT_ONLY") is "1" or "reception")?
                 "Assets/Scenes/Apartment.unity":"Assets/Scenes/Alley.unity");
         EditorApplication.EnterPlaymode();
     }
@@ -58,6 +59,8 @@ public static partial class NightOnePlaytest
             "records"=>RunRecordChecks(),
             "electrical"=>RunRoom402Checks(),
             "residents"=>RunResidentConversationChecks(),
+            "yuri-return"=>RunYuriReturnChecks(),
+            "night4-stability"=>RunNightFourStabilityChecks(),
             "night4-routes"=>RunNightFourRepairRoutes(),
             "night4-power"=>RunNightFourPowerChecks(),
             "room404"=>RunRoom404Checks(),
@@ -69,7 +72,7 @@ public static partial class NightOnePlaytest
             Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_START")=="3"?RunNightThreeOnly():
             Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_START")=="2"?RunNightTwoOnly():
             !string.IsNullOrEmpty(presentation)?RunPresentation(presentation):
-            Environment.GetEnvironmentVariable("ELEVATOR_OFFICE_CLOSEOUT_ONLY")=="1"?RunOfficeCloseoutOnly():
+            (Environment.GetEnvironmentVariable("ELEVATOR_OFFICE_CLOSEOUT_ONLY") is "1" or "reception")?RunOfficeCloseoutOnly():
             Environment.GetEnvironmentVariable("ELEVATOR_DESK_ONLY")=="1"?RunDeskOnly():Run()
         });
     }
@@ -425,7 +428,7 @@ public static partial class NightOnePlaytest
         var reception=UnityEngine.Object.FindObjectsByType<ReceptionControl>(FindObjectsSortMode.None);
         var window=reception.Single(item=>!item.visitorSide);
         var bell=reception.Single(item=>item.visitorSide);
-        var windowApproach=new Vector3(-2.72f,.05f,4.69f);
+        var windowApproach=ReceptionIntercomApproach;
         Use(bell,new Vector3(-1.27f,.05f,3.74f));
         Check(duty.bell.isPlaying,"The physical bell on the lobby sill rings");
         Position(windowApproach);
@@ -509,13 +512,37 @@ public static partial class NightOnePlaytest
             .Single(scenario=>scenario.visit.id=="ito"&&scenario.night==Director.state.night).visit;
         var reception=UnityEngine.Object.FindObjectsByType<ReceptionControl>(FindObjectsSortMode.None)
             .Single(item=>!item.visitorSide);
-        var windowApproach=new Vector3(-2.72f,.05f,4.69f);
+        var windowApproach=ReceptionIntercomApproach;
         var bookApproach=new Vector3(-4.08f,.05f,2.99f);
         Position(windowApproach);
+        var door=Director.Binding("office.door").target.transform;
+        Check(reception.transform.position.z<door.position.z&&reception.transform.position.y>1.3f&&
+            Vector3.Dot(reception.transform.up,Vector3.left)>.99f,
+            "Intercom faces the office at chest height to the right of its door");
+        var indicator=reception.transform.Find("Reception call indicator").GetComponent<Renderer>().sharedMaterial;
+        bool IndicatorLit()=>indicator.GetColor("_BaseColor").r>1;
+        Check(!IndicatorLit(),"Reception indicator is dark when no one is waiting");
         Check(desk.Arrive(ito)&&desk.bell.isPlaying&&reception.InteractionPrompt=="Speak to visitor",
-            "The visitor's bell enables conversation at the office window");
+            "The visitor's bell enables conversation at the wall intercom");
+        yield return Until(IndicatorLit,"Reception indicator lights up",3);
+        yield return Until(()=>!IndicatorLit(),"Reception indicator blinks",3);
+        passed.Add("The call indicator alternates between lit and dark while a visitor waits");
+        if(Environment.GetEnvironmentVariable("ELEVATOR_OFFICE_CLOSEOUT_ONLY")=="reception"&&
+            SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)
+        {
+            Position(new Vector3(-4.5f,.05f,4.6f));
+            AimDesk(new Vector3(-2.2f,1.53f,5.56f));
+            yield return Until(IndicatorLit,"Reception indicator is visible inside the office",3);
+            string directory=Path.GetDirectoryName(StoryDirector.CheckpointPath);
+            Directory.CreateDirectory(directory);
+            ScreenCapture.CaptureScreenshot(Path.Combine(directory,"Reception intercom.png"));
+            yield return .2f;
+        }
         yield return WaitSubtitle("Someone's at the window.");
         Use(reception,windowApproach);
+        yield return Until(()=>!IndicatorLit()&&!desk.CanAnswer,"Reception indicator stops after answering",3);
+        passed.Add("The call indicator goes dark after answering");
+        Check(desk.CanSignIn,"The wall intercom hands off to the register");
         yield return WaitSubtitle("I need to sign them in first.");
         Position(bookApproach);
         Check(desk.register.InteractionPrompt=="Register visitor",
@@ -526,6 +553,7 @@ public static partial class NightOnePlaytest
         Use(desk.register,bookApproach);
         Check(Director.state.officeDesk.signedIn.Single().left,"The register still records departures");
 
+        if(Environment.GetEnvironmentVariable("ELEVATOR_OFFICE_CLOSEOUT_ONLY")=="reception")yield break;
         var oldLift=UnityEngine.Object.FindFirstObjectByType<ElevatorController>();
         Director.JumpToBeat(Array.FindIndex(Director.definition.beats,beat=>beat.id=="returnkey"));
         yield return Until(()=>oldLift==null&&Director.Binding("desk.telephone")?.telephone!=null,
@@ -576,7 +604,7 @@ public static partial class NightOnePlaytest
         var encounter=UnityEngine.Object.FindFirstObjectByType<DeskNpcEncounter>();
         var desk=encounter.desk;
         var window=UnityEngine.Object.FindObjectsByType<ReceptionControl>(FindObjectsSortMode.None).Single(control=>!control.visitorSide);
-        var guard=new Vector3(-2.72f,.05f,4.69f);
+        var guard=ReceptionIntercomApproach;
         var bookApproach=new Vector3(-4.08f,.05f,2.99f);
         var monitor=UnityEngine.Object.FindFirstObjectByType<CctvSystem>().monitors[0];
         Use(monitor,new Vector3(-4.15f,.05f,3.7f));

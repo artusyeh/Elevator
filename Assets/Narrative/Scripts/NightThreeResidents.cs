@@ -52,9 +52,8 @@ internal sealed partial class NightThreeScene
         foreach(int room in new[]{201,503})
         {
             bool ground=room==201;
-            var point=ground?ofuda201.position:new Vector3(-1.78f,12.77f,5.57f);
-            if(!ground)
-                Prop("Mrs. Sato's note at 503",point,new Vector3(.018f,.10f,.074f),RoomMaterial(new Color(.56f,.49f,.35f)));
+            if(!ground&&yuriEntrance==null)continue;
+            var point=ground?ofuda201.position:ProtectivePaper.BesideRoom503Door(transform,yuriEntrance.transform.position).position;
             AddTarget("Check protective materials · "+room,point+Vector3.right*.06f,new Vector3(.22f,.48f,.32f),
                 ()=>AtWork&&!Has("n3.protection."+room),()=>CheckProtection(room));
         }
@@ -129,7 +128,6 @@ internal sealed partial class NightThreeScene
     void TalkAt503()
     {
         if(yuri==null||yuriTrip||yuriAnswering||story.Dialogue.Has("n3.yuri"))return;
-        if(yuriNearDoor&&yuri.gameObject.activeInHierarchy){TalkYuri();return;}
         StartCoroutine(AnswerYuri());
     }
 
@@ -366,8 +364,24 @@ internal sealed partial class NightThreeScene
         yuri.transform.position=transport.HallPoint(floor,-.60f,1.66f);
         yuri.gameObject.SetActive(true);Face(yuri.transform,lift.cabin.position);
         yuriTrip=transport.Travel(yuri,floor,5,false,()=>{if(lift.IsInside(scan.transform))TalkYuri();},null,
-            landed=>{yuriTrip=false;if(landed==5){yuriNearDoor=true;yuri.Follow(new[]{transport.HallPoint(5),new Vector3(-.91f,11.64f,5.24f),new Vector3(-1.38f,11.64f,5.18f)});}else yuri.gameObject.SetActive(false);},
+            YuriArrived,
             ()=>!lift.IsInside(scan.transform)||!story.Dialogue.Has("n3.yuri"));
+    }
+
+    void YuriArrived(int floor)
+    {
+        yuriTrip=false;
+        if(floor!=5){yuri.gameObject.SetActive(false);return;}
+        yuriNearDoor=true;
+        StartCoroutine(YuriReturnHome());
+    }
+
+    IEnumerator YuriReturnHome()
+    {
+        yuriAnswering=true;
+        yield return ResidentDoorway.ReturnHome(yuriEntrance,yuri,
+            new[]{transport.HallPoint(5),new Vector3(-.91f,11.64f,5.24f)});
+        yuriAnswering=false;
     }
 
     void QueuePassenger(int floor)

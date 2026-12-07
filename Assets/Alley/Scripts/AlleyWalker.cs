@@ -156,6 +156,8 @@ namespace AlleyStudy
             pitch=Mathf.Clamp(pitch+(GameOptions.Current.invertY?delta.y:-delta.y),-80,80);
             eyes.transform.localRotation=Quaternion.Euler(pitch,0,0);
         }
+        internal void ResetLiftGrounding() => vertical=0;
+
         public void Step(Vector2 input, float dt, bool sprint)
         {
             GroundVelocity = Vector3.zero;

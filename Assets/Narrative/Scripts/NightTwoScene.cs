@@ -17,6 +17,10 @@ internal sealed partial class NightTwoScene : MonoBehaviour
     float lastBeatTime;
     string lastBeat;
     Transform note, charm, deliveredNote;
+    NarrativeActor paperHolder;
+    Transform yuriUpperArm,yuriForearm,yuriWrist;
+    float paperReach;
+    bool mountingPaper;
     Vector3 satoLatch;
     Transform charmUpperArm,charmForearm,charmWrist;
     float charmReach;
@@ -110,11 +114,11 @@ internal sealed partial class NightTwoScene : MonoBehaviour
                 else if(joint.name=="Hand_R")charmWrist=joint;
             }
             Target(sato.transform,"Speak to Mrs. Sato",new Vector3(0,1.15f,0),new Vector3(.48f,.85f,.44f),
-                ()=>story.Working&&!satoAnswering&&(!Has("n2.sato.met")||CanAskAboutNote),SpeakToSato,true);
+                ()=>story.Working&&!satoAnswering&&(!Has("n2.sato.met")||CanOfferNote),SpeakToSato,true);
             sato.gameObject.SetActive(false);
         }
         door201.BindKnock(Target(transform,"Knock on Room 201",new Vector3(-1.776f,3.98f,2.26f),new Vector3(.16f,.43f,.45f),
-            ()=>story.Working&&!satoAnswering&&!ScarePlaying&&(!Has("n2.sato.met")||CanAskAboutNote),SpeakToSato));
+            ()=>story.Working&&!satoAnswering&&!ScarePlaying&&(!Has("n2.sato.met")||CanOfferNote),SpeakToSato));
         var gateLock=door201.gate?.leaf?.GetComponentsInChildren<Renderer>()
             .FirstOrDefault(item=>item.name=="Gate Lock");
         satoLatch=gateLock!=null?gateLock.bounds.center:door201.transform.position+new Vector3(.155f,1.04f,.42f);
@@ -134,7 +138,6 @@ internal sealed partial class NightTwoScene : MonoBehaviour
                 if(repairLatch!=null)Destroy(repairLatch.gameObject);
             });
         }
-        var paper=NightMaterial("Charm paper",new Color(.62f,.55f,.39f),.84f);
         charm=ProtectivePaper.BesideRoom201Note(transform);
         var salt=NightMaterial("Coarse salt",new Color(.89f,.88f,.83f),.77f);
         ProtectiveSalt.Room201(transform,salt);
@@ -142,14 +145,15 @@ internal sealed partial class NightTwoScene : MonoBehaviour
             ()=>story.Working&&!Has("n2.charm.checked")&&!satoAnswering&&!ScarePlaying&&!story.RuleEncounterActive,CheckCharm);
         Target(transform,"Check the salt line",new Vector3(-1.60f,3.005f,2.26f),new Vector3(.42f,.21f,.65f),
             ()=>story.Working&&!Has("n2.salt.checked"),()=>Mark("n2.salt.checked"));
-        note=Piece("Mrs. Sato's folded note",transform,new Vector3(-1.70f,3.84f,2.14f),new Vector3(.035f,.098f,.124f),paper);
-        deliveredNote=Piece("Folded note · Room 503",transform,new Vector3(-1.76f,12.51f,5.44f),new Vector3(.02f,.10f,.079f),paper);
-        deliveredNote.rotation=Quaternion.Euler(7,0,12);
-        Target(note,"Take Mrs. Sato's note",Vector3.zero,Vector3.one*1.2f,
-            ()=>story.Working&&Has("n2.sato.note.offered")&&!Has("n2.note.taken"),()=>
+        note=ProtectivePaper.Mount(transform,Vector3.zero);
+        note.name="Mrs. Sato's ofuda";
+        note.gameObject.SetActive(false);
+        Target(note,"Take Mrs. Sato's note",Vector3.zero,new Vector3(.24f,.26f,.24f),
+            ()=>story.Working&&paperHolder==sato&&Has("n2.sato.note.offered")&&!Has("n2.note.taken"),()=>
             {
                 OfficeInteractionAudio.Play(note,"Office Paper Shuffle",.45f,maxDistance:5);
                 Mark("n2.note.taken");
+                HideHandheldPaper();
             },true);
     }
 
@@ -175,11 +179,16 @@ internal sealed partial class NightTwoScene : MonoBehaviour
             Mark("n2.sato.met");
             Mark("n2.sato.first.finished");
         });
-        if(CanAskAboutNote)yield return ResidentDoorway.Talk(story,"n2.sato.note",sato.transform,
+        if(!CanOfferNote)yield break;
+        if(!Has("n2.sato.note.offered"))yield return ResidentDoorway.Talk(story,"n2.sato.note",sato.transform,
             ()=>Mark("n2.note.conversation"),()=>Mark("n2.sato.note.offered"));
+        if(!Has("n2.sato.note.offered"))yield break;
+        HoldPaper(sato);
+        while(!Has("n2.note.taken")&&Near(sato.transform.position,3.4f))yield return null;
+        HideHandheldPaper();
     }
 
-    bool CanAskAboutNote=>Has("n2.sato.met")&&Has("n2.yuri.met")&&!Has("n2.sato.note.offered");
+    bool CanOfferNote=>note!=null&&Has("n2.sato.met")&&Has("n2.yuri.met")&&!Has("n2.note.taken");
     bool CanWorkOnSatoLatch=>story.Working&&!satoAnswering&&Has("n2.sato.met");
 
     void RepairLatch()
@@ -232,19 +241,63 @@ internal sealed partial class NightTwoScene : MonoBehaviour
 
     void LateUpdate()
     {
-        if(charmReach<=0||charmUpperArm==null||charmForearm==null||charmWrist==null||charm==null)return;
-        Vector3 shoulder=charmUpperArm.position,elbow=charmForearm.position,wrist=charmWrist.position;
-        Vector3 destination=Vector3.Lerp(wrist,charm.position+Vector3.right*.055f,charmReach);
+        if(charmReach>0&&charm!=null&&charmWrist!=null)
+            ReachForPaper(charmUpperArm,charmForearm,charmWrist,
+                Vector3.Lerp(charmWrist.position,charm.position+Vector3.right*.055f,charmReach));
+        if(paperHolder==null||note==null||!note.gameObject.activeSelf)return;
+        bool offering=paperHolder==sato;
+        var wrist=offering?charmWrist:yuriWrist;
+        var forearm=offering?charmForearm:yuriForearm;
+        var upperArm=offering?charmUpperArm:yuriUpperArm;
+        if(wrist==null||forearm==null)return;
+        var facing=paperHolder.transform.forward;
+        var grip=paperHolder.transform.position+Vector3.up*(offering?1.12f:1.14f)+
+            facing*(offering?.39f:.29f)+paperHolder.transform.right*.16f;
+        if(mountingPaper)grip=deliveredNote.position+Vector3.right*.045f+Vector3.up*.035f;
+        paperReach=Mathf.MoveTowards(paperReach,1,Time.deltaTime*4);
+        ReachForPaper(upperArm,forearm,wrist,Vector3.Lerp(wrist.position,grip,Mathf.SmoothStep(0,1,paperReach)));
+        var handDirection=(wrist.position-forearm.position).normalized;
+        note.position=wrist.position+handDirection*.055f+Vector3.up*.025f;
+        var front=mountingPaper?Vector3.right:facing;
+        note.rotation=Quaternion.LookRotation(Vector3.Cross(front,Vector3.up),Vector3.up);
+    }
+
+    static void ReachForPaper(Transform upperArm,Transform forearm,Transform hand,Vector3 destination)
+    {
+        if(upperArm==null||forearm==null||hand==null)return;
+        Vector3 shoulder=upperArm.position,elbow=forearm.position,wrist=hand.position;
         Vector3 ray=destination-shoulder;
         Vector3 direction=ray.normalized;
         float upper=Vector3.Distance(shoulder,elbow), lower=Vector3.Distance(elbow,wrist);
+        if(upper<.025f||lower<.025f||direction.sqrMagnitude<.01f)return;
         float length=Mathf.Clamp(ray.magnitude,Mathf.Abs(upper-lower)+.001f,upper+lower-.001f);
         float reach=(upper*upper-lower*lower+length*length)/(2*length);
         Vector3 bend=Vector3.ProjectOnPlane(elbow-shoulder,direction).normalized;
         Vector3 desiredElbow=shoulder+direction*reach+bend*Mathf.Sqrt(Mathf.Max(0,upper*upper-reach*reach));
-        charmUpperArm.rotation=Quaternion.FromToRotation(elbow-shoulder,desiredElbow-shoulder)*charmUpperArm.rotation;
-        charmForearm.rotation=Quaternion.FromToRotation(charmWrist.position-charmForearm.position,
-            shoulder+direction*length-charmForearm.position)*charmForearm.rotation;
+        upperArm.rotation=Quaternion.FromToRotation(elbow-shoulder,desiredElbow-shoulder)*upperArm.rotation;
+        forearm.rotation=Quaternion.FromToRotation(hand.position-forearm.position,
+            shoulder+direction*length-forearm.position)*forearm.rotation;
+    }
+
+    void HoldPaper(NarrativeActor resident)
+    {
+        if(note==null)return;
+        paperHolder=resident;
+        paperReach=0;
+        var hand=resident==sato?charmWrist:yuriWrist;
+        note.SetParent(hand!=null?hand:resident.transform,true);
+        note.position=hand!=null?hand.position:resident.transform.position+Vector3.up;
+        note.gameObject.SetActive(true);
+    }
+
+    void HideHandheldPaper()
+    {
+        if(note!=null)
+        {
+            note.gameObject.SetActive(false);
+            note.SetParent(transform,true);
+        }
+        paperHolder=null;
     }
 
     void BuildYuri()
@@ -252,19 +305,25 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         yuri=CreateResident("Yuri","Yuri",new Vector3(-1.32f,11.61f,5.1f),1.61f);
         if(yuri==null)return;
         AttachStudentBag(yuri.model);
+        var joints=yuri.model.GetComponentsInChildren<Transform>();
+        yuriUpperArm=joints.FirstOrDefault(joint=>joint.name=="UpperArm_R");
+        yuriForearm=joints.FirstOrDefault(joint=>joint.name=="LowerArm_R");
+        yuriWrist=joints.FirstOrDefault(joint=>joint.name=="Hand_R");
+        deliveredNote=ProtectivePaper.BesideRoom503Door(transform,door503.transform.position);
+        deliveredNote.name="Mrs. Sato's ofuda · Room 503";
+        deliveredNote.gameObject.SetActive(Has("n2.note.delivered"));
         yuri.gameObject.SetActive(false);
         Target(yuri.transform,"Speak to Yuri",new Vector3(0,1.18f,0),new Vector3(.46f,.81f,.43f),
             ()=>story.Working&&!yuriTalking&&!yuriAnswering&&(!Has("n2.yuri.met")||Has("n2.note.taken")&&!Has("n2.note.delivered")),
             TalkToYuri,true);
         door503.BindKnock(Target(transform,"Knock on Room 503",new Vector3(-1.77f,12.67f,5.48f),new Vector3(.16f,.43f,.54f),
-            ()=>story.Working&&!yuriTalking&&!yuriAnswering&&(!Has("n2.yuri.met")||Has("n2.note.taken")&&!Has("n2.note.delivered")),
+            ()=>story.Working&&!yuriTalking&&!yuriAnswering&&!yuriTravelling&&(!Has("n2.yuri.met")||Has("n2.note.taken")&&!Has("n2.note.delivered")),
             TalkAt503));
     }
 
     void TalkAt503()
     {
         if(yuri==null||yuriTravelling||yuriAnswering)return;
-        if(yuriReachedDoor&&yuri.gameObject.activeInHierarchy){TalkToYuri();return;}
         StartCoroutine(AnswerYuri());
     }
 
@@ -278,8 +337,39 @@ internal sealed partial class NightTwoScene : MonoBehaviour
     System.Collections.IEnumerator YuriDoorConversation()
     {
         yuriReachedDoor=true;
+        if(Has("n2.note.taken")&&!Has("n2.note.delivered"))
+        {
+            yield return DeliverPaper();
+            yield break;
+        }
         TalkToYuri();
-        while(yuriTalking||story.Dialogue.Has("n2.yuri.note"))yield return null;
+        while(yuriTalking)yield return null;
+    }
+
+    System.Collections.IEnumerator DeliverPaper()
+    {
+        Face(yuri,WorkPosition);
+        bool finished=false;
+        if(!story.PlayConversation("n2.yuri.note",yuri.transform,()=>finished=true))yield break;
+        HoldPaper(yuri);
+        while(story.Dialogue.Has("n2.yuri.note"))yield return null;
+        if(finished)
+        {
+            var atWall=deliveredNote.position+Vector3.right*.49f;
+            atWall.y=yuri.transform.position.y;
+            yuri.Follow(new[]{atWall});
+            for(float t=0;yuri.Walking&&t<2.4f;t+=Time.deltaTime)yield return null;
+            yuri.StopWalking();
+            Face(yuri,deliveredNote.position);
+            mountingPaper=true;
+            paperReach=0;
+            yield return new WaitForSeconds(.4f);
+            OfficeInteractionAudio.Play(deliveredNote,"Office Paper Shuffle",.45f,maxDistance:5);
+            deliveredNote.gameObject.SetActive(true);
+            Mark("n2.note.delivered");
+            mountingPaper=false;
+        }
+        HideHandheldPaper();
     }
 
     void TalkToYuri()
@@ -293,11 +383,6 @@ internal sealed partial class NightTwoScene : MonoBehaviour
             return;
         }
 #endif
-        if(Has("n2.note.taken")&&!Has("n2.note.delivered")&&yuriReachedDoor)
-        {
-            yuriTalking=story.PlayConversation("n2.yuri.note",yuri.transform,()=>Mark("n2.note.delivered"));
-            return;
-        }
         if(Has("n2.yuri.met"))return;
         Face(yuri,WorkPosition);
         yuriTalking=true;
@@ -356,13 +441,19 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         yuriTravelling=false;
         if(floor!=5){yuri.gameObject.SetActive(false);yuriRetry=Time.time+3;return;}
         yuriReachedDoor=true;
-        Vector3 hall=passengers.HallPoint(5,0,1.34f);
-        yuri.Follow(new[]{hall,new Vector3(-.92f,11.61f,5.12f),new Vector3(-1.32f,11.61f,5.12f)});
+        StartCoroutine(YuriReturnHome());
+    }
+
+    System.Collections.IEnumerator YuriReturnHome()
+    {
+        yuriAnswering=true;
+        yield return ResidentDoorway.ReturnHome(door503,yuri,
+            new[]{passengers.HallPoint(5),new Vector3(-.92f,11.61f,5.12f)});
+        yuriAnswering=false;
     }
 
     void RefreshApartmentState()
     {
-        if(note!=null)note.gameObject.SetActive(Has("n2.sato.note.offered")&&!Has("n2.note.taken"));
         if(deliveredNote!=null)deliveredNote.gameObject.SetActive(Has("n2.note.delivered"));
         UpdateAnimation(sato);
         UpdateAnimation(yuri);
@@ -372,7 +463,7 @@ internal sealed partial class NightTwoScene : MonoBehaviour
     {
         if(!story.IsInArea("office.zone")||!Free||story.RuleEncounterActive)return;
         officeTime+=dt;
-        bool receptionOccupied=FindFirstObjectByType<DeskNpcEncounter>()?.Current!=null;
+        bool receptionOccupied=FindFirstObjectByType<OfficeDeskDuty>()?.Waiting!=null;
         if(!Has("n2.window.done")&&officeTime>3.7f&&CanScare&&!receptionOccupied){StartScare(WindowHit());return;}
         if(Has("n2.window.done")&&!Has("n2.po.done")&&officeTime>11.5f&&CanScare)
         {StartScare(DistantCall());return;}

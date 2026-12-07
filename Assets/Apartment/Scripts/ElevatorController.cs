@@ -31,6 +31,7 @@ public sealed class ElevatorController : MonoBehaviour
     bool wantOpen=true;
     float baseHeight,startHeight,travelTime,elapsed,settle,dwell;
     CharacterController rider;
+    float riderFloorOffset;
     Transform eyes;
     Vector3 eyeRest;
     bool shook;
@@ -38,9 +39,15 @@ public sealed class ElevatorController : MonoBehaviour
     bool previousPower=true;
     bool emergencyHold;
     internal bool EmergencyHold=>emergencyHold;
-    internal bool CanInterruptTrip=>HasPower&&Moving&&!emergencyHold&&passengers.Count==0&&!StoryInControl&&
+    internal bool CanInterruptTrip=>HasPower&&Moving&&!emergencyHold&&passengers.Count==0&&crossing.Count==0&&!StoryInControl&&
         currentFloor>0&&TargetFloor>0&&elapsed>.36f&&travelTime-elapsed>.4f;
-    internal void HoldForPowerFailure(){emergencyHold=true;RemoveShake();RefreshDisplay();}
+    internal void HoldForPowerFailure()
+    {
+        if(rider==null)CaptureRider();
+        emergencyHold=true;
+        RemoveShake();
+        RefreshDisplay();
+    }
     internal void ResumeAtNearestLanding()
     {
         float offset=(cabin.position.y-baseHeight)/2.9f;
@@ -53,6 +60,7 @@ public sealed class ElevatorController : MonoBehaviour
     public bool StoryInControl=>storyRequest>=0;
     public bool DoorsReady(int floor)=>!Moving&&currentFloor==floor&&DoorAmount>=.995f;
     public bool HasPassenger(CharacterController body)=>passengers.Contains(body);
+    internal bool IsCrossing(CharacterController body)=>crossing.Contains(body);
     internal bool CanStartUnattendedTrip()=>HasPower&&CanOperateDoors&&NextFloor()<0&&passengers.Count==0&&
         !DoorwayOccupied()&&(Player==null||!IsInside(Player.transform));
     public Transform Landing(int floor)
@@ -117,7 +125,7 @@ public sealed class ElevatorController : MonoBehaviour
     }
     public void Tick(float dt)
     {
-        if(emergencyHold)return;
+        if(emergencyHold){KeepRiderInCabin(cabin.position);return;}
         dt=Mathf.Clamp(dt,0,.1f);shakeClock+=dt;
         bool power=HasPower;
         if(!power&&previousPower)
@@ -150,23 +158,61 @@ public sealed class ElevatorController : MonoBehaviour
             {
                 TargetFloor=next;Direction=TargetFloor>currentFloor?1:-1;startHeight=cabin.position.y;
                 travelTime=Mathf.Max(2.5f,Mathf.Abs((TargetFloor-1)*2.9f+baseHeight-startHeight)/metresPerSecond);elapsed=0;Moving=true;
-                var player=Player;rider=player!=null&&IsInside(player.transform)?player.GetComponent<CharacterController>():null;
-                if(rider!=null){eyes=player.eyes.transform;eyeRest=eyes.localPosition;}
+                CaptureRider();
             }
         }
         else
         {
             elapsed+=dt;float t=Mathf.Clamp01(elapsed/travelTime);float eased=t*t*(3-2*t);float old=cabin.position.y;
-            var p=cabin.position;p.y=Mathf.Lerp(startHeight,baseHeight+(TargetFloor-1)*2.9f,eased);cabin.position=p;
-            Physics.SyncTransforms();
+            var p=cabin.position;p.y=Mathf.Lerp(startHeight,baseHeight+(TargetFloor-1)*2.9f,eased);
+            var previousPosition=cabin.position;
+            cabin.position=p;
             var delta=Vector3.up*(p.y-old);
-            if(rider!=null&&rider.enabled)rider.Move(delta);
+            KeepRiderInCabin(previousPosition);
             passengers.RemoveWhere(body=>body==null||!body.enabled);
-            foreach(var body in passengers)body.Move(delta);
+            foreach(var body in passengers)PlaceRider(body,body.transform.position+delta);
+            Physics.SyncTransforms();
             DisplayedFloor=Mathf.Clamp(Mathf.RoundToInt((p.y-baseHeight)/2.9f)+1,0,6);
             if(t>=1){currentFloor=TargetFloor;DisplayedFloor=currentFloor;requests[currentFloor]=passengerRequests[currentFloor]=false;if(storyRequest==currentFloor)storyRequest=-1;Moving=false;Direction=0;settle=.35f;dwell=2.3f;RemoveShake();rider=null;Arrived?.Invoke(currentFloor);}
         }
         RefreshDisplay();
+    }
+
+    void CaptureRider()
+    {
+        var player=Player;
+        rider=player!=null&&IsInside(player.transform)?player.GetComponent<CharacterController>():null;
+        if(rider==null)return;
+        riderFloorOffset=Mathf.Clamp(cabin.InverseTransformPoint(rider.transform.position).y,.025f,.10f);
+        eyes=player.eyes.transform;
+        eyeRest=eyes.localPosition;
+    }
+
+    void KeepRiderInCabin(Vector3 previousCabinPosition)
+    {
+        if(rider==null||!rider.enabled)return;
+        var feet=rider.transform.position;
+        var local=cabin.InverseTransformPoint(feet+cabin.position-previousCabinPosition);
+        if(Mathf.Abs(local.x)>1.7f||local.z<-.8f||local.z>2.8f||Mathf.Abs(local.y)>2.8f)
+        {
+            rider=null;
+            return;
+        }
+        float side=Mathf.Max(.10f,.73f-rider.radius-.025f);
+        local.x=Mathf.Clamp(local.x,-side,side);
+        local.y=riderFloorOffset;
+        local.z=Mathf.Clamp(local.z,.10f+rider.radius,1.60f-rider.radius-.025f);
+        var destination=cabin.TransformPoint(local);
+        if((destination-feet).sqrMagnitude<.0000001f)return;
+        PlaceRider(rider,destination);
+        Player?.ResetLiftGrounding();
+    }
+
+    static void PlaceRider(CharacterController body,Vector3 destination)
+    {
+        body.enabled=false;
+        body.transform.position=destination;
+        body.enabled=true;
     }
     int NextFloor()
     {
