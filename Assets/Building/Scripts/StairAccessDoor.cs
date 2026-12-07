@@ -9,6 +9,7 @@ public sealed class StairAccessDoor : MonoBehaviour,IInteractionTarget
     public string requiredKeyId="Stairwell";
     public bool open;
     bool wasOpen;
+    internal DoorSound closingSound=DoorSound.Closed;
     void OnEnable(){wasOpen=open;}
     public float openingAngle=-95;
     public float degreesPerSecond=85;
@@ -32,7 +33,7 @@ public sealed class StairAccessDoor : MonoBehaviour,IInteractionTarget
         if(leaf==null)return;
         float gap=Quaternion.Angle(leaf.localRotation,Quaternion.identity);
         leaf.localRotation=Quaternion.RotateTowards(leaf.localRotation,Quaternion.Euler(0,opening?openingAngle:0,0),degreesPerSecond*Mathf.Max(0,dt));
-        if(!opening)DoorInteractionAudio.PlayOnClosed(this,gap,Quaternion.Angle(leaf.localRotation,Quaternion.identity));
+        if(!opening)DoorInteractionAudio.PlayOnClosed(this,gap,Quaternion.Angle(leaf.localRotation,Quaternion.identity),sound:closingSound);
     }
     void Update(){Tick(Time.deltaTime);}
 }

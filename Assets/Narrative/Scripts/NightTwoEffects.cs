@@ -170,6 +170,7 @@ internal sealed partial class NightTwoScene
 
     void Cue(NightSound sound,Vector3 position,float gain,float distance=13,float near=2.15f)
     {
+        if(sound is NightSound.Bang or NightSound.Glass or NightSound.Metal or NightSound.Vending or NightSound.Bell)PlayerFearAudio.Scare();
         if(!sounds.TryGetValue(sound,out var clip))sounds[sound]=clip=MakeSound(sound);
         Cue(clip,position,gain,distance,near);
     }
@@ -249,7 +250,6 @@ internal sealed partial class NightTwoScene
                 Near(new Vector3(-.62f,0,sushiShutter.position.z),2.35f))
             {
                 Mark("n1.shutter.scrape");
-                Cue(NightSound.Shutter,sushiShutter.position+sushiShutter.parent.forward*.16f-Vector3.up*.48f,.55f,7);
                 quietUntil=Time.time+3;
             }
             else if(!Has("n1.cat.done")&&AtCatApproach())StartScare(CatRush(false));
@@ -372,6 +372,7 @@ internal sealed partial class NightTwoScene
     void CatVoice(string clipName,float gain)
     {
         if(cat==null)return;
+        PlayerFearAudio.Scare();
         var clip=Resources.Load<AudioClip>(media+clipName);
         if(clip==null)return;
         var source=Emitter(clip.name,RenderBounds(cat).center,15);

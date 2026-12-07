@@ -46,8 +46,9 @@ internal sealed partial class NightThreeScene
         var shutterParts=shutter.parent.Cast<Transform>().Where(part=>part==shutter||
             part.name.StartsWith("Shutter Slat",StringComparison.OrdinalIgnoreCase)||part.name.Equals("Shutter Bottom Handle",StringComparison.OrdinalIgnoreCase)).ToArray();
         var rest=shutterParts.Select(part=>part.localPosition).ToArray();
-        Sound("Shutter buckles inward",shutter.position+shutter.parent.forward*.42f,
-            Resources.Load<AudioClip>("Audio/Entity/Window Pressure"),.86f,12);
+        var banging=Sound("Shutter buckles inward",shutter.position+shutter.parent.forward*.42f,
+            Resources.Load<AudioClip>("Audio/Elevator Banging"),.55f,12);
+        if(banging!=null)banging.rolloffMode=AudioRolloffMode.Linear;
         for(float t=0;t<.55f;t+=Time.deltaTime)
         {
             var movement=Vector3.forward*(Mathf.Sin(t*83)*.045f*Mathf.Exp(-t*7));
@@ -57,7 +58,6 @@ internal sealed partial class NightThreeScene
         for(int i=0;i<shutterParts.Length;i++)shutterParts[i].localPosition=rest[i];
         story.PlayDialogue("n3.shutter");
         yield return new WaitForSeconds(.82f);
-        Sound("Shutter settling",shutter.position+shutter.parent.forward*.2f,media?.knock,.37f,7);
     }
 
     GameObject SpawnFigure(Vector3 start,Vector3 facing,bool tallInLobby=false)

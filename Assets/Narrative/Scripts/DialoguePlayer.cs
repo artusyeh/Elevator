@@ -25,6 +25,7 @@ public sealed class DialoguePlayer : MonoBehaviour
     float remaining, playbackTime;
     bool inPause, suspended, voiceWasPlaying;
     Text subtitle;
+    ResidentDialogueView portraits;
     Text responses;
     AudioSource voice;
     DialogueLine[] lines;
@@ -83,6 +84,8 @@ public sealed class DialoguePlayer : MonoBehaviour
         promptOutline.effectColor=outline.effectColor;
         promptOutline.effectDistance=outline.effectDistance;
         responses.enabled=false;
+        portraits=gameObject.AddComponent<ResidentDialogueView>();
+        portraits.Initialize(rect.parent);
     }
 
     public bool Enqueue(DialogueEntry entry, Action finished, Transform speaker=null)
@@ -136,8 +139,9 @@ public sealed class DialoguePlayer : MonoBehaviour
     {
         if (suspended == value) return;
         suspended = value;
-        if (subtitle != null) subtitle.enabled = !value;
-        if (responses != null) responses.enabled = !value && waitingForResponse;
+        if (subtitle != null) subtitle.enabled = !value && portraits?.Active!=true;
+        if (responses != null) responses.enabled = !value && waitingForResponse && portraits?.Active!=true;
+        portraits?.SetVisible(!value&&InteractionScanner.Active?.phoneOpen!=true);
         if (voice == null) return;
         if (value)
         {
@@ -150,6 +154,7 @@ public sealed class DialoguePlayer : MonoBehaviour
     void StopCurrent()
     {
         current = null;
+        portraits?.Hide();
         if (subtitle != null)
         {
             subtitle.text = "";
@@ -168,7 +173,8 @@ public sealed class DialoguePlayer : MonoBehaviour
         if(subtitle==null)return;
         subtitle.fontSize=Mathf.RoundToInt(32*GameOptions.Current.subtitleSize);
         responses.fontSize=Mathf.RoundToInt(29*GameOptions.Current.subtitleSize);
-        subtitle.enabled=!suspended&&(GameOptions.Current.subtitles||CurrentId=="opening");
+        subtitle.enabled=!suspended&&portraits?.Active!=true&&(GameOptions.Current.subtitles||CurrentId=="opening");
+        portraits?.SetVisible(!suspended&&InteractionScanner.Active?.phoneOpen!=true);
         if(suspended)return;
         float dt=Mathf.Min(Time.unscaledDeltaTime,.10f);
         playbackTime += dt;
@@ -195,22 +201,25 @@ public sealed class DialoguePlayer : MonoBehaviour
             {
                 responseOpened=false;
                 inEnding=false;
+                portraits.Begin(begun.entry,begun.trackSpeaker);
                 StartLines(begun.entry.lines);
             }
             return;
         }
         if (current == null) return;
+        portraits.Tick(dt);
         if(waitingForResponse)
         {
             ReadResponses(dt);
             return;
         }
         remaining -= dt;
-        if (remaining > 0) return;
+        if (remaining > 0 || portraits.IsTyping) return;
         var line = lines[lineIndex];
         if (!inPause && line.pauseAfter > 0)
         {
             subtitle.text = "";
+            portraits.ClearLine();
             inPause = true;
             remaining = line.pauseAfter;
         }
@@ -249,6 +258,12 @@ public sealed class DialoguePlayer : MonoBehaviour
                 voice.PlayOneShot(line.voice);
                 remaining = Mathf.Max(remaining, line.voice.length);
             }
+            if(portraits.Active)
+            {
+                subtitle.text="";subtitle.enabled=false;
+                portraits.ShowLine(line);
+                remaining=Mathf.Max(remaining,portraits.RevealSeconds+1.2f);
+            }
             return;
         }
         var prompt=current.entry.response;
@@ -273,6 +288,13 @@ public sealed class DialoguePlayer : MonoBehaviour
                 for(int i=0;i<choices.Count;i++)display[i]=(i+1)+"   "+choices[i].label;
                 responses.text=string.Join("\n",display);
                 responses.enabled=true;
+                if(portraits.Active)
+                {
+                    subtitle.text="";subtitle.enabled=false;
+                    subtitle.rectTransform.anchoredPosition=Vector2.zero;
+                    responses.enabled=false;
+                    portraits.ShowChoices(visibleResponses);
+                }
                 return;
             }
         }

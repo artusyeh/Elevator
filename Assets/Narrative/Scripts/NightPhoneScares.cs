@@ -158,6 +158,7 @@ internal sealed partial class NightThreeScene
             else if(loweredCamera&&!shiftedCamera)
             {
                 shiftedCamera=true;
+                PlayerFearAudio.Scare();
                 phoneFigure.transform.position=CameraWomanReappears;
                 Stage="Figure changed position";
                 Mark("n3.phone.figure.shifted");
