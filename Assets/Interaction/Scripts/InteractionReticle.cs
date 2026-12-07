@@ -20,6 +20,7 @@ public sealed class InteractionReticle : MonoBehaviour
     void LateUpdate(){Tick(Time.unscaledDeltaTime);}
     public void Tick(float unscaledDeltaTime)
     {
+        mark.enabled=StoryDirector.Active?.Dialogue?.IllustratedFocus!=true;
         if(scanner==null||!scanner.UiVisible)
         {visibility.alpha=0;state=0;promptAlpha=0;prompt.text="";previousPrompt="";return;}
         visibility.alpha=1;

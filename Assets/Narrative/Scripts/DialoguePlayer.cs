@@ -8,6 +8,7 @@ using UnityEngine.UI;
 public sealed class DialoguePlayer : MonoBehaviour
 {
     const float ReactionDelay=.48f;
+    const float ChoiceSweepSeconds=.20f,ChoiceHoldSeconds=.06f;
 
     sealed class Request
     {
@@ -25,16 +26,21 @@ public sealed class DialoguePlayer : MonoBehaviour
     float remaining, playbackTime;
     bool inPause, suspended, voiceWasPlaying;
     Text subtitle;
+    ResidentDialogueView portraits;
     Text responses;
     AudioSource voice;
     DialogueLine[] lines;
     DialogueResponse[] visibleResponses;
     bool responseOpened, waitingForResponse, inEnding;
     string lastLine;
-    int responseInputFrame=-1;
+    int responseInputFrame=-1,selectedResponse,confirmedResponse=-1;
+    float confirmationTime;
 
     public string CurrentId => current?.entry.id;
-    public bool HasChoices => waitingForResponse;
+    public bool HasChoices => waitingForResponse&&confirmedResponse<0;
+    internal bool IllustratedFocus => portraits?.FocusesHud==true;
+    bool CheckingYuriTime => (CurrentId is "n2.yuri.time" or "n2.yuri.clock.live")&&
+        InteractionScanner.Active?.phoneOpen==true;
     internal bool ConsumesNumberKeys => waitingForResponse||responseInputFrame==Time.frameCount;
     public DialogueControls Restrictions => current?.entry.restrict ?? DialogueControls.None;
     public bool HasMandatory => current?.entry.mandatory==true || pending.Exists(request=>request.entry.mandatory);
@@ -83,6 +89,8 @@ public sealed class DialoguePlayer : MonoBehaviour
         promptOutline.effectColor=outline.effectColor;
         promptOutline.effectDistance=outline.effectDistance;
         responses.enabled=false;
+        portraits=gameObject.AddComponent<ResidentDialogueView>();
+        portraits.Initialize(subtitle);
     }
 
     public bool Enqueue(DialogueEntry entry, Action finished, Transform speaker=null)
@@ -128,7 +136,7 @@ public sealed class DialoguePlayer : MonoBehaviour
     public void Clear()
     {
         pending.Clear();
-        StopCurrent();
+        StopCurrent(true);
         SetSuspended(false);
     }
 
@@ -136,8 +144,7 @@ public sealed class DialoguePlayer : MonoBehaviour
     {
         if (suspended == value) return;
         suspended = value;
-        if (subtitle != null) subtitle.enabled = !value;
-        if (responses != null) responses.enabled = !value && waitingForResponse;
+        RefreshVisibility();
         if (voice == null) return;
         if (value)
         {
@@ -147,9 +154,18 @@ public sealed class DialoguePlayer : MonoBehaviour
         else if (voiceWasPlaying) voice.UnPause();
     }
 
-    void StopCurrent()
+    void RefreshVisibility()
+    {
+        bool showPlainText=!suspended&&(portraits?.Active!=true||CheckingYuriTime);
+        if(subtitle!=null)subtitle.enabled=showPlainText&&(GameOptions.Current.subtitles||CurrentId=="opening");
+        if(responses!=null)responses.enabled=showPlainText&&waitingForResponse;
+        portraits?.SetVisible(!suspended&&InteractionScanner.Active?.phoneOpen!=true);
+    }
+
+    void StopCurrent(bool immediately=false)
     {
         current = null;
+        portraits?.Hide(immediately);
         if (subtitle != null)
         {
             subtitle.text = "";
@@ -158,6 +174,7 @@ public sealed class DialoguePlayer : MonoBehaviour
         if(responses!=null){responses.enabled=false;responses.text="";}
         visibleResponses=null;
         waitingForResponse=false;
+        confirmedResponse=-1;
         lastLine=null;
         if (voice != null) voice.Stop();
         voiceWasPlaying = false;
@@ -168,7 +185,7 @@ public sealed class DialoguePlayer : MonoBehaviour
         if(subtitle==null)return;
         subtitle.fontSize=Mathf.RoundToInt(32*GameOptions.Current.subtitleSize);
         responses.fontSize=Mathf.RoundToInt(29*GameOptions.Current.subtitleSize);
-        subtitle.enabled=!suspended&&(GameOptions.Current.subtitles||CurrentId=="opening");
+        RefreshVisibility();
         if(suspended)return;
         float dt=Mathf.Min(Time.unscaledDeltaTime,.10f);
         playbackTime += dt;
@@ -195,10 +212,12 @@ public sealed class DialoguePlayer : MonoBehaviour
             {
                 responseOpened=false;
                 inEnding=false;
+                portraits.Begin(begun.entry,begun.trackSpeaker);
                 StartLines(begun.entry.lines);
             }
             return;
         }
+        portraits.Tick(dt);
         if (current == null) return;
         if(waitingForResponse)
         {
@@ -206,11 +225,12 @@ public sealed class DialoguePlayer : MonoBehaviour
             return;
         }
         remaining -= dt;
-        if (remaining > 0) return;
+        if (remaining > 0 || (portraits.IsTyping&&!CheckingYuriTime)) return;
         var line = lines[lineIndex];
         if (!inPause && line.pauseAfter > 0)
         {
             subtitle.text = "";
+            portraits.ClearLine();
             inPause = true;
             remaining = line.pauseAfter;
         }
@@ -249,6 +269,12 @@ public sealed class DialoguePlayer : MonoBehaviour
                 voice.PlayOneShot(line.voice);
                 remaining = Mathf.Max(remaining, line.voice.length);
             }
+            if(portraits.Active)
+            {
+                portraits.ShowLine(line);
+                remaining=Mathf.Max(remaining,portraits.RevealSeconds+1.2f);
+            }
+            RefreshVisibility();
             return;
         }
         var prompt=current.entry.response;
@@ -266,13 +292,15 @@ public sealed class DialoguePlayer : MonoBehaviour
             {
                 visibleResponses=choices.ToArray();
                 waitingForResponse=true;
+                selectedResponse=0;
                 remaining=prompt.seconds;
                 subtitle.text=lastLine;
                 subtitle.rectTransform.anchoredPosition=Vector2.up*(42*choices.Count+8);
                 var display=new string[choices.Count];
                 for(int i=0;i<choices.Count;i++)display[i]=(i+1)+"   "+choices[i].label;
                 responses.text=string.Join("\n",display);
-                responses.enabled=true;
+                if(portraits.Active)portraits.ShowChoices(visibleResponses);
+                RefreshVisibility();
                 return;
             }
         }
@@ -289,6 +317,15 @@ public sealed class DialoguePlayer : MonoBehaviour
 
     void ReadResponses(float dt)
     {
+        if(confirmedResponse>=0)
+        {
+            confirmationTime+=dt;
+            portraits.SetChoiceSweep(confirmationTime/ChoiceSweepSeconds);
+            if(confirmationTime>=ChoiceSweepSeconds+ChoiceHoldSeconds||!portraits.ChoicesVisible)
+                ResolveResponse(visibleResponses[confirmedResponse]);
+            return;
+        }
+
         var keyboard=Keyboard.current;
         var selected=EventSystem.current?.currentSelectedGameObject;
         bool editing=selected!=null&&(selected.GetComponent<InputField>()!=null||
@@ -299,16 +336,41 @@ public sealed class DialoguePlayer : MonoBehaviour
                 if(keyboard[Key.Digit1+i].wasPressedThisFrame||keyboard[Key.Numpad1+i].wasPressedThisFrame)
                 {
                     responseInputFrame=Time.frameCount;
-                    ResolveResponse(visibleResponses[i]);
+                    ConfirmChoice(i);
                     return;
                 }
+            if(portraits.ChoicesVisible)
+            {
+                int count=visibleResponses.Length;
+                int direction=keyboard.upArrowKey.wasPressedThisFrame?-1:keyboard.downArrowKey.wasPressedThisFrame?1:0;
+                if(direction!=0)
+                {
+                    selectedResponse=(selectedResponse+count+direction)%count;
+                    portraits.FocusChoice(selectedResponse);
+                }
+                if(keyboard.enterKey.wasPressedThisFrame||keyboard.numpadEnterKey.wasPressedThisFrame)
+                {
+                    ConfirmChoice(selectedResponse);
+                    return;
+                }
+            }
         }
         if(current.entry.response.seconds>0&&(remaining-=dt)<=0)ResolveResponse(null);
     }
 
+    void ConfirmChoice(int index)
+    {
+        if(portraits.BeginChoiceConfirmation(index))
+        {
+            confirmedResponse=index;
+            confirmationTime=0;
+        }
+        else ResolveResponse(visibleResponses[index]);
+    }
+
     internal void ResolvePhysicalResponse(string response)
     {
-        if(!waitingForResponse)return;
+        if(!waitingForResponse||confirmedResponse>=0)return;
         ResolveResponse(new DialogueResponse{id=response});
     }
 
@@ -316,6 +378,7 @@ public sealed class DialoguePlayer : MonoBehaviour
     {
         var request=current;
         waitingForResponse=false;
+        confirmedResponse=-1;
         responses.enabled=false;
         responses.text="";
         subtitle.rectTransform.anchoredPosition=Vector2.zero;

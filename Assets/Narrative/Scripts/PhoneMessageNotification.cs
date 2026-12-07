@@ -130,7 +130,7 @@ public sealed class PhoneMessageNotification : MonoBehaviour
             return;
         }
         phoneWasOpen=false;
-        bool obstructed=presentation.Busy||Time.timeScale<=0||
+        bool obstructed=presentation.Busy||presentation.IllustratedDialogue||Time.timeScale<=0||
             (scanner!=null&&(scanner.menuOpen||scanner.cutscenePlaying));
         if(obstructed){panel.gameObject.SetActive(false);return;}
         if(current?.message?.read==true)current=null;
