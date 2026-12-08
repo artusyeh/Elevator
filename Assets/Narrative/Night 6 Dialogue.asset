@@ -1,0 +1,313 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c01627ff263f9f449947774371c77d0, type: 3}
+  m_Name: Night 6 Dialogue
+  m_EditorClassIdentifier: 
+  entries:
+  - id: n6.steps
+    category: 2
+    priority: 20
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: ''
+      text: 'It stopped when I stopped.'
+      seconds: 2.5
+      pauseAfter: 0.25
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n6.banging
+    category: 2
+    priority: 20
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: ''
+      text: 'What''s in there?'
+      seconds: 2.5
+      pauseAfter: 0.25
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n6.stairs
+    category: 2
+    priority: 20
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: ''
+      text: 'There''s someone on the other flight.'
+      seconds: 2.5
+      pauseAfter: 0.25
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n6.storage.voice
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: Yuri
+      text: "Aki? It's me. Open the door."
+      seconds: 3.2
+      pauseAfter: 0.45
+      voice: {fileID: 0}
+    - speaker: Yuri
+      text: "Don't leave me out here."
+      seconds: 2.8
+      pauseAfter: 0.25
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n6.box
+    category: 2
+    priority: 22
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: ''
+      text: 'They put everything in here. His jacket, his mug... Did he ever come back for it?'
+      seconds: 0
+      pauseAfter: 0.22
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n6.knock
+    category: 2
+    priority: 22
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 'From the door'
+      text: 'It’s Aki. Open up.'
+      seconds: 0
+      pauseAfter: 0.22
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'That’s my voice.'
+      seconds: 0
+      pauseAfter: 0.22
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: alley.mimic
+    category: 2
+    priority: 30
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 'From the passage'
+      text: 'Aki? It’s me.'
+      seconds: 0
+      pauseAfter: 0.28
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'That sounded like me.'
+      seconds: 0
+      pauseAfter: 0.28
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: closing
+    category: 2
+    priority: 35
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: ''
+      text: 'It knows my name. It knows what I sound like.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Aki (text)'
+      text: 'Tomorrow''s my last shift. I''m done after that.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Supervisor (text)'
+      text: 'Of course. Your replacement is already arranged. Please be there to greet her.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'Good. One more night. Then I''m fucking done.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: opening
+    category: 2
+    priority: 35
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: ''
+      text: 'I haven''t slept properly in days.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'Every time I close my eyes, I hear that fucking sound.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Supervisor (text)'
+      text: 'Your final two shifts are confirmed. Please finish the remaining checks before the contract ends.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'I''ll finish it. Then I''m going to the police. Someone needs to know what happened here.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n6.patrol
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: The gate's still locked. Nothing's moved.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n6.face
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Oh, God. She can see me.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n6.breath
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: From the hallway
+      text: Aki.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n6.radio
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: From the radio
+      text: Aki. Can you hear me?
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n6.phone
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: Caller
+      text: You left the door open.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  routes: []

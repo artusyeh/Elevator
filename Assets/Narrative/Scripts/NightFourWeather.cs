@@ -757,7 +757,7 @@ internal sealed partial class NightFourScene
         Mark("stair.camera.seen");
     }
 
-    GameObject SpawnPartialFigure(Vector3 at,Vector3 direction,float height,Camera viewer=null,bool showOnlyClothing=false,bool bend=false)
+    GameObject SpawnPartialFigure(Vector3 at,Vector3 direction,float height,Camera viewer=null,bool obscureFace=false,bool bend=false)
     {
         if(media?.figure==null)return null;
         var owner=Child("Hasshaku-sama · obscured appearance",at);
@@ -765,16 +765,7 @@ internal sealed partial class NightFourScene
         var figure=Instantiate(media.figure,owner.transform,false);
         figure.transform.rotation=Quaternion.LookRotation(direction);
         var placement=HasshakuPlacement.Fit(figure,height);
-        var rendererSet=figure.GetComponentsInChildren<Renderer>(true);
-        if(showOnlyClothing)
-        {
-            bool IsClothing(Renderer renderer)=>renderer.name.IndexOf("dress",StringComparison.OrdinalIgnoreCase)>=0||
-                renderer.name.IndexOf("skirt",StringComparison.OrdinalIgnoreCase)>=0||
-                renderer.name.IndexOf("hat",StringComparison.OrdinalIgnoreCase)>=0||
-                renderer.name.StartsWith("Hair",StringComparison.OrdinalIgnoreCase);
-            if(rendererSet.Any(IsClothing))
-                foreach(var renderer in rendererSet)renderer.enabled=IsClothing(renderer);
-        }
+        if(obscureFace)media.FitCloseHair(figure);
         DisableCollisions(figure);
         if(viewer!=null)
         {
@@ -785,14 +776,10 @@ internal sealed partial class NightFourScene
         owner.SetActive(true);
         foreach(var animator in figure.GetComponentsInChildren<Animator>())
         {
-            if(bend&&animator.HasState(0,Animator.StringToHash("Base Layer.BendDown")))
-            {
-                animator.applyRootMotion=false;
-                animator.Play("Base Layer.BendDown",0,.86f);
-                animator.Update(0);
-                animator.keepAnimatorStateOnDisable=true;
-            }
             animator.enabled=false;
+            if(!bend)continue;
+            var pose=animator.runtimeAnimatorController?.animationClips.FirstOrDefault(clip=>clip.name=="BendDown");
+            if(pose!=null)pose.SampleAnimation(animator.gameObject,pose.length*.90f);
         }
         placement.Place(at,alley);
         return owner;

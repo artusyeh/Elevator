@@ -145,14 +145,7 @@ public static partial class ApartmentBuilder
 
     static void AuthorNightTwoBoard(ShiftBoardContent board)
     {
-        string[] notes={
-            "1. If you hear footsteps behind you during patrol, maintain your walking pace. Do not turn around, even if the footsteps begin matching your own.",
-            "2. When inspecting designated rooms, check that the protective salt and paper charms are still in place. Replace them if necessary.",
-            "3. Residents normally knock on the security office window three times. If you hear four knocks, do not acknowledge them.",
-            "4. If someone inside the elevator asks you for the time, do not check your phone. Tell them you do not know.",
-            "5. If a woman dressed in white passes the security office window, remain inside. Do not stand up to see her face.",
-            "6. If a washing machine continues operating after being disconnected, do not open its lid."
-        };
+        string[] notes=NightRegulations.For(2).Select((rule,i)=>$"{i+1}. {rule.text}").ToArray();
         var entries=new List<ShiftBoardContent.Entry>{
             new ShiftBoardContent.Entry{text="14 NOV   /   NIGHT HANDOVER",area=new Rect(45,19,1090,58),letteringSize=52,ink=ShiftBoardContent.Ink.Blue},
             new ShiftBoardContent.Entry{text="201 latch · 2F lights · Washer in 306. See Maintenance for the calls.",area=new Rect(45,83,1100,70),letteringSize=35}
@@ -170,13 +163,16 @@ public static partial class ApartmentBuilder
         profile.recovery.steps=new[]{"work","return","closeout","report"};
         profile.encounters=new[]
         {
-            new HorrorEncounter{night=2,id="n2.steps",step="work",completedJobs=2,requireNpcFree=true,followingFootsteps=true,footstepsAheadOnReturn=true,
+            new HorrorEncounter{night=2,id="n2.steps",step="work",completedJobs=2,followingFootsteps=true,footstepsAheadOnReturn=true,
                 trigger=Condition(StoryEventKind.Signal,"n2.steps.begin"),
-                minimumForwardDistance=6.5f,duration=8f,
+                minimumForwardDistance=6.5f,duration=8f,retryOnTrigger=true,
                 completion=Condition(StoryEventKind.Signal,"n2.steps.safe"),
                 introduction=new[]{Action(NarrativeActionKind.Dialogue,"n2.steps")},
-                rules=new[]{new HorrorRule{id="turn",test=HorrorRuleTest.TurnFromStart,threshold=105,penalty=HorrorPenalty.Minor,
-                    onViolation=new[]{Action(NarrativeActionKind.SetFlag,"n2.steps.turned",value:true)}}}},
+                rules=new[]{
+                    new HorrorRule{id="turn",test=HorrorRuleTest.TurnFromStart,threshold=105,holdSeconds=.22f,graceSeconds=.7f,
+                        penalty=HorrorPenalty.Major,deathVariant="C01",onViolation=new[]{Action(NarrativeActionKind.SetFlag,"n2.steps.turned",value:true)}},
+                    new HorrorRule{id="stop",test=HorrorRuleTest.MoveTooSlow,threshold=.12f,holdSeconds=3.2f,graceSeconds=1.2f,
+                        penalty=HorrorPenalty.Minor,effect=HorrorSensoryStyle.Distortion,intensity=.45f}}},
             new HorrorEncounter{night=2,id="n2.laundry",step="work",duration=15,requireAuthoredEnding=true,
                 trigger=Condition(StoryEventKind.Signal,"n2.laundry.restart"),
                 completion=Condition(StoryEventKind.Signal,"n2.laundry.exit"),

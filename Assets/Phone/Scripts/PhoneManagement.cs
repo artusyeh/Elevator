@@ -41,6 +41,8 @@ public sealed class PhoneManagement : MonoBehaviour
         var story=StoryDirector.Active;
         detailTitle.text=task.title;
         detailBody.text=task.location+"\n\n"+StatusLabel(GetTaskStatus(task.id))+"\n\n"+task.description;
+        foreach(var evidence in MaintenancePhotography.For(story).Where(item=>item.Task==task.id))
+            detailBody.text+="\n\n"+(story.Has(evidence.Signal)?"Photo attached: ":"Photo required: ")+evidence.Label+".";
         var report=System.Array.Find(data.requests??System.Array.Empty<PhoneManagementData.Request>(),item=>item.reference==task.reportReference);
         if(report!=null)detailBody.text+="\n\n"+report.reference+"  ·  "+report.time+"\n"+task.reportSource+"\n"+report.title;
         if(story?.state!=null&&!NarrativeWork.Finished(story.state,task.id))

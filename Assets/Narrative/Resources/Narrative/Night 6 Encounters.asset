@@ -1,0 +1,131 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 078f9375ebdb4d4c87386fc06dd0f05f, type: 3}
+  m_Name: Night 6 Encounters
+  m_EditorClassIdentifier: 
+  encounters:
+  - id: n6.steps
+    night: 6
+    startArea: 
+    step:
+    previousEncounter: 
+    safeSpawn: 
+    restoreBindings: []
+    completedJobs: 0
+    essential: 0
+    requireElevator: 0
+    requireNpcFree: 0
+    requireFreeHands: 1
+    trigger:
+      kind: 0
+      target: n6.steps.begin
+      value: 
+      checkCurrentStateOnEnter: 0
+    completion:
+      kind: 0
+      target: n6.steps.safe
+      value: 
+      checkCurrentStateOnEnter: 0
+    requireAuthoredEnding: 0
+    retryOnTrigger: 1
+    minimumForwardDistance: 6.5
+    followingFootsteps: 1
+    footstepsAheadOnReturn: 1
+    duration: 8
+    rules:
+    - id: turn
+      test: 0
+      target: 
+      response: 
+      threshold: 105
+      penalty: 2
+      corruption: -1
+      deathVariant: C01
+      holdSeconds: 0.22
+      graceSeconds: 0.7
+      repeatAfter: 0
+      effect: 0
+      intensity: 0.35
+      effectSeconds: 1.4
+      onSuccess: []
+      onViolation:
+      - kind: 6
+        target: n6.steps.turned
+        completionId: 
+        text: 
+        number: 0
+        value: 1
+        circuit: {fileID: 0}
+        audio: {fileID: 0}
+        sequence: {fileID: 0}
+      phoneTime: 
+      onPhoneLowered: []
+    - id: stop
+      test: 16
+      threshold: 0.12
+      holdSeconds: 3.2
+      graceSeconds: 1.2
+      penalty: 0
+      corruption: -1
+      effect: 3
+      intensity: 0.45
+      effectSeconds: 1.4
+    introduction:
+    - kind: 34
+      target: n6.steps
+      completionId: 
+      text: 
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    ending: []
+    openingCue: 0
+    openingEffect: 0
+    deathIntroSeconds: 0.7
+    deathIntro: {fileID: 0}
+    deathOpeningActions: []
+  recovery:
+    area: office.zone
+    steps:
+    - work
+    - return
+    - returnkey
+    - telephone
+    - report
+    unsafeSignal: 
+    pointsPerMinute: 6
+  breathing: {fileID: 0}
+  distantVocalization: {fileID: 0}
+  minorCorruption: 25
+  moderateCorruption: 60
+  deathOverrides: []
+  deathSeconds: 9
+  collapseWindow: {x: 0.14, y: 0.58}
+  darknessWindow: {x: 0.84, y: 0.995}
+  bands:
+  - minimum: 30
+    interval: {x: 18, y: 32}
+    intensity: 0.24
+    seconds: 1.8
+    effects: 0000000001000000
+  - minimum: 60
+    interval: {x: 12, y: 24}
+    intensity: 0.48
+    seconds: 1.8
+    effects: 0200000004000000
+  - minimum: 80
+    interval: {x: 8, y: 16}
+    intensity: 0.68
+    seconds: 2.6
+    effects: 040000000000000002000000

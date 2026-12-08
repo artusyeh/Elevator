@@ -25,8 +25,8 @@ MonoBehaviour:
     ink: 1
     paper: 0
     crossedOut: 0
-  - text: 1. Room 502 is vacant. Do not accept deliveries on behalf of its residents.
-      If you hear conversation or movement inside, do not investigate.
+  - text: 1. Check the protective salt and paper charms in designated rooms. Replace
+      them if they are missing.
     area:
       serializedVersion: 2
       x: 45
@@ -38,9 +38,7 @@ MonoBehaviour:
     ink: 0
     paper: 0
     crossedOut: 0
-  - text: 2. If you see a tall woman in white on CCTV, immediately switch to another
-      channel. Do not zoom in or return to that feed until the abnormal activity
-      has ended.
+  - text: 2. Room 502 is vacant. Do not respond to voices coming from inside.
     area:
       serializedVersion: 2
       x: 45
@@ -52,8 +50,8 @@ MonoBehaviour:
     ink: 0
     paper: 0
     crossedOut: 0
-  - text: 3. If an arriving elevator produces banging sounds from inside, do not
-      enter, even if someone is asking for help.
+  - text: 3. If you see a tall woman in white on CCTV, switch to another channel
+      immediately.
     area:
       serializedVersion: 2
       x: 45
@@ -65,8 +63,7 @@ MonoBehaviour:
     ink: 0
     paper: 0
     crossedOut: 0
-  - text: 4. There are no cameras inside the security office. If a monitor displays
-      the room you are currently in, switch off that feed.
+  - text: 4. If the elevator arrives and you hear banging from inside, do not enter.
     area:
       serializedVersion: 2
       x: 45
@@ -78,8 +75,8 @@ MonoBehaviour:
     ink: 0
     paper: 0
     crossedOut: 0
-  - text: 5. There are no infants living in this building. If you hear one crying,
-      leave the area immediately.
+  - text: 5. There are no cameras inside the security office. If a monitor displays
+      the office, switch off that feed.
     area:
       serializedVersion: 2
       x: 45
@@ -104,13 +101,38 @@ MonoBehaviour:
     ink: 0
     paper: 0
     crossedOut: 0
-  - text: 7. If a maintenance request has already been marked as completed before
-      you perform it, report the discrepancy. Do not enter the room until you receive
-      confirmation.
+  - text: 7. If you encounter a tall woman dressed in white outside the building,
+      do not follow her.
     area:
       serializedVersion: 2
       x: 45
       y: 669
+      width: 1100
+      height: 91
+    letteringSize: 30
+    tilt: -0.19
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 8. If you hear an infant crying, leave immediately. There are no infants
+      living in this building.
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 763
+      width: 1100
+      height: 91
+    letteringSize: 30
+    tilt: 0.22
+    ink: 0
+    paper: 0
+    crossedOut: 0
+  - text: 9. If a maintenance request is already marked as completed, report the
+      discrepancy before investigating.
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 857
       width: 1100
       height: 91
     letteringSize: 30

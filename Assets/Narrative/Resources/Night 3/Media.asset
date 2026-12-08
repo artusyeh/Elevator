@@ -13,6 +13,9 @@ MonoBehaviour:
   m_Name: Media
   m_EditorClassIdentifier: 
   figure: {fileID: 4101936885657850084, guid: 0adcd0d852506e84abaded4e26af3fae, type: 3}
+  closeHair: {fileID: 2100000, guid: f48a80e4dc7e7e541ba87fb4f30fa1e6, type: 2}
+  closeHairCurtain: {fileID: 4300000, guid: 3443c073023489741a416a855abd94f9, type: 2}
+  closeHairClumps: {fileID: 4300000, guid: 6580c62c4b38397468b266d464c5ae8a, type: 2}
   passenger: {fileID: 919132149155446097, guid: 22d69fc2c9a438b43b1fee2930e3c626, type: 3}
   infant: {fileID: 8300000, guid: bffb107b0b21480c8ff7263de95a5963, type: 3}
   breathing: {fileID: 8300000, guid: b0452ea29465fb0488aea894d40d44e2, type: 3}

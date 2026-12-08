@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using System.Collections;
 using System.Linq;
 using UnityEngine;
 
@@ -28,6 +29,8 @@ internal sealed partial class NightTwoScene
             "N2-07"=>"n2.washer.checked","N2-08"=>"n2.laundry.finished","N2-09"=>"horror.complete.n2.steps",
             "N2-10"=>"n2.tube.broken","N2-11"=>"n2.window.done","N2-12"=>"n2.po.done",
             "N2-13"=>"n2.photo.captured","N2-14"=>"n2.phone.unknown",
+            "N2-BACKWARD"=>"n2.stairs.done",
+            "N2-KNOCKS"=>"n2.fourknocks.done",
             "N2-LATCH"=>"n2.latch.fixed","N2-LIGHTS"=>"n2.light2.checked","N2-PROTECTION"=>"n2.salt.checked",
             "N2-NOTE"=>"n2.note.taken","N2-DELIVER"=>"n2.note.delivered",_=>null
         };
@@ -58,6 +61,13 @@ internal sealed partial class NightTwoScene
         if(eventId!="N2-09")Mark("horror.complete.n2.steps");
         switch(eventId)
         {
+            case "N2-KNOCKS":
+                PreviewAim(new Vector3(-3.96f,.05f,3.24f),new Vector3(-2.15f,1.60f,3.25f));
+                StartScare(FourKnocks());
+                break;
+            case "N2-BACKWARD":
+                PreviewAim(new Vector3(-2.92f,.047f,9.52f),new Vector3(-2.92f,2.55f,12.4f));
+                break;
             case "N2-SATO":
                 PreviewAim(new Vector3(-.59f,2.94f,2.27f),new Vector3(-1.776f,3.98f,2.26f));
                 break;
@@ -102,7 +112,8 @@ internal sealed partial class NightTwoScene
                 break;
             case "N2-09":
                 Mark("n2.latch.inspect");Mark("n2.latch.fixed");Mark("n2.light2.checked");
-                PreviewAim(new Vector3(.2f,8.74f,5.9f),new Vector3(.2f,10.27f,10.3f));
+                PreviewAim(new Vector3(.2f,8.74f,6.64f),new Vector3(.2f,10.27f,10.3f));
+                if(stage>0)StartCoroutine(PreviewFollowing());
                 break;
             case "N2-10":
                 Mark("n2.yuri.met");Mark("n2.washer.checked");Mark("n2.washer.unplugged");Mark("n2.laundry.finished");
@@ -134,6 +145,16 @@ internal sealed partial class NightTwoScene
                 Mark("n2.yuri.met");Mark("n2.sato.note.offered");Mark("n2.note.taken");
                 PreviewAim(new Vector3(-.6f,11.64f,5.48f),new Vector3(-1.77f,12.67f,5.48f));
                 break;
+        }
+    }
+
+    IEnumerator PreviewFollowing()
+    {
+        float deadline=Time.time+18;
+        while(Time.time<deadline&&!stepsRunning&&!Has("horror.complete.n2.steps"))
+        {
+            if(CanScare&&TryStartFollowing(WorkPosition))yield break;
+            yield return null;
         }
     }
 
@@ -205,7 +226,8 @@ internal sealed partial class NightThreeScene
             "N3-09"=>"horror.complete.n3.banging","N3-10"=>"n3.mail.done","N3-11"=>"n3.cctv.burst",
             "N3-12"=>"n3.cctv.white.done","N3-13"=>"n3.cctv.office.done","N3-14"=>"n3.records.reported",
             "N3-15"=>"n3.storage.done","N3-16"=>"n3.sato.done","N3-17"=>"n3.window.done",
-            "N3-18"=>"n3.phone.figure.shifted","N3-19"=>"n3.phone.502.vanished",_=>null
+            "N3-18"=>"n3.phone.figure.shifted","N3-19"=>"n3.phone.502.vanished",
+            "N3-502-VOICE"=>"n3.502.voice.done",_=>null
         };
         return id=="N3-END"?story.state.completed:!RunningSequence&&flag!=null&&Has(flag);
     }
@@ -245,6 +267,12 @@ internal sealed partial class NightThreeScene
         if(id!="N3-05")yuriNearDoor=true;
         switch(id)
         {
+            case "N3-502-VOICE" when vacantDoorway!=null:
+                Mark("n3.yuri.done");
+                var door=vacantDoorway.position;
+                Aim(new Vector3(0,11.64f,door.z),door+Vector3.up*1.25f);
+                StartEvent(id,VacantRoomVoice());
+                break;
             case "N3-05":
                 if(stage==0)
                 {
@@ -274,6 +302,7 @@ internal sealed partial class NightThreeScene
                 lift.RestoreAtFloor(2);
                 lift.RequestStoryFloor(1);
                 Aim(passengerPoint(1,1.9f),lift.Landing(1).position+Vector3.up);
+                StartCoroutine(PreviewBangingLift());
                 break;
             case "N3-10":
                 story.SetTask("n3.yuri",PhoneManagementData.TaskStatus.Completed);
@@ -328,6 +357,22 @@ internal sealed partial class NightThreeScene
         }
 
         Vector3 passengerPoint(int floor,float distance)=>transport.HallPoint(floor,0,distance);
+    }
+
+    IEnumerator PreviewBangingLift()
+    {
+        float deadline=Time.time+27;
+        while(Time.time<deadline&&!Has("horror.complete.n3.banging"))
+        {
+            if(story.ActiveRuleId=="n3.banging")yield break;
+            if(lift.DoorsReady(1)&&Ready&&!lift.IsInside(scan.transform)&&
+                Near(transport.HallPoint(1),3)&&StartRule("n3.banging"))
+            {
+                StartEvent("N3-09",BangingLift());
+                yield break;
+            }
+            yield return null;
+        }
     }
 }
 #endif

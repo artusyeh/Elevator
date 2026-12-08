@@ -63,8 +63,8 @@ MonoBehaviour:
     ink: 0
     paper: 0
     crossedOut: 0
-  - text: 4. If the elevator suddenly stops between floors, face the mirror. Do not
-      turn around, even if you feel someone standing behind you.
+  - text: 4. If the elevator suddenly stops between floors, press the button for
+      Floor 3 and turn around three full times.
     area:
       serializedVersion: 2
       x: 55
@@ -89,8 +89,7 @@ MonoBehaviour:
     ink: 0
     paper: 0
     crossedOut: 0
-  - text: 6. If you find personal belongings left by the previous guard, leave them
-      where they are.
+  - text: 6. Leave the previous security guard's personal belongings where they are.
     area:
       serializedVersion: 2
       x: 55

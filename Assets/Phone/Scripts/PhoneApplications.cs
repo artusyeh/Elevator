@@ -6,7 +6,7 @@ public sealed class PhoneApplications : MonoBehaviour
     public static string FormatDate(DateTime date) =>
         date.ToString("dddd, d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
 
-    public enum Page { Home,WhatsApp,Management,Conversation,Tasks,Shift,Directory,Maintenance,Regulations,Records,Dialer,Camera,Gallery }
+    public enum Page { Home,WhatsApp,Management,Conversation,Tasks,Shift,Directory,Maintenance,Regulations,Records,Dialer,Camera,Gallery,Residents,Surveillance }
     [Serializable]public struct ScreenPage {public Page page;public GameObject root;}
     public ScreenPage[] pages;
     public PhoneContent content;
@@ -25,6 +25,8 @@ public sealed class PhoneApplications : MonoBehaviour
     float nextStatus;
     int shownBattery=-1;
     string horrorTime;
+    bool anomalousCall;
+    internal bool AnomalousCallVisible=>anomalousCall&&modal!=null&&modal.activeSelf;
     void OnEnable(){PhoneBattery.Changed+=OnChargeChanged;}
     void OnDisable(){PhoneBattery.Changed-=OnChargeChanged;}
     void OnChargeChanged(float value){if(battery!=null&&shownBattery!=battery.Percentage){UpdateStatus();shownBattery=battery.Percentage;}}
@@ -32,11 +34,18 @@ public sealed class PhoneApplications : MonoBehaviour
     {
         batteryIcons=GetComponentsInChildren<PhoneIcon>(true);
         cameraApp=GetComponent<PhoneCameraApp>();
+        if(home!=null)
+        {
+            gameObject.AddComponent<ResidentsPhonePage>().Bind(this);
+            gameObject.AddComponent<RemoteSurveillance>().Bind(this);
+        }
         if(pages==null||pages.Length==0){whatsAppButton.onClick.AddListener(()=>Open(Page.WhatsApp));managementButton.onClick.AddListener(()=>Open(Page.Management));homeButton.onClick.AddListener(GoHome);backButton.onClick.AddListener(GoHome);}
         GoHome();UpdateStatus();RefreshTasks();
     }
     public void Open(Page page)
     {
+        if(page==Page.Residents&&!ResidentsPhonePage.Available)page=Page.Home;
+        if(page==Page.Surveillance&&!RemoteSurveillance.Available)page=Page.Home;
         if(page==Page.Shift||page==Page.Directory)page=Page.Management;
         if(UnityEngine.EventSystems.EventSystem.current!=null)UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
         CurrentPage=page;if(modal!=null)modal.SetActive(false);
@@ -44,6 +53,19 @@ public sealed class PhoneApplications : MonoBehaviour
         var manager=GetComponent<PhoneManagement>();if(manager!=null){manager.ShowList();manager.Refresh();}
         if(cameraApp!=null)cameraApp.PageOpened(page);
         if(StoryDirector.Active!=null)StoryDirector.Active.Publish(StoryEventKind.PhonePageViewed,page.ToString());
+    }
+    internal void ShowAnomalousCall(string caller)
+    {
+        if(modal==null||modalText==null)return;
+        Open(Page.Dialer);
+        anomalousCall=true;
+        modalText.text="Incoming call\n\n"+caller+"\n\nBack to disconnect";
+        modal.SetActive(true);
+    }
+    internal void ClearAnomalousCall()
+    {
+        if(anomalousCall&&modal!=null)modal.SetActive(false);
+        anomalousCall=false;
     }
     public void GoHome(){Open(Page.Home);}
     public void Activate(PhoneNavigationButton button)

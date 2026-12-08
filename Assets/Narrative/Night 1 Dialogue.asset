@@ -13,32 +13,100 @@ MonoBehaviour:
   m_Name: Night 1 Dialogue
   m_EditorClassIdentifier: 
   entries:
-  - id: opening
+  - id: closing
     category: 2
-    priority: 20
+    priority: 35
     mandatory: 1
     oneTime: 0
     restrict: 0
     lines:
-    - speaker: 
-      text: Two months behind on rent.
-      seconds: 2.3
-      pauseAfter: 0.5
+    - speaker: ''
+      text: 'Weird fucking building.'
+      seconds: 0
+      pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: 
-      text: Then I get a call about a night shift. Twenty-four thousand yen.
-      seconds: 3.3
-      pauseAfter: 0.4
+    - speaker: ''
+      text: 'Still... six more nights and I''m paid.'
+      seconds: 0
+      pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: 
-      text: He didn't even ask for an interview.
-      seconds: 2.6
-      pauseAfter: 0.7
+    - speaker: ''
+      text: 'I can deal with that.'
+      seconds: 0
+      pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: 
-      text: I said yes before he could change his mind.
-      seconds: 2.4
-      pauseAfter: 0.3
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: opening
+    category: 2
+    priority: 35
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: ''
+      text: 'Two months behind on rent. Monday''s my last chance.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Supervisor'
+      text: 'We need someone for seven consecutive nights. ¥350,000 total.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Aki'
+      text: 'Seven nights? That''s it?'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Supervisor'
+      text: 'Finish all seven and you''ll get the full amount.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Aki'
+      text: 'And if I have to leave early?'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Supervisor'
+      text: 'It''s a fixed contract. Leave before the last shift and there''s no payment.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Aki'
+      text: 'Even for the nights I already worked?'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Supervisor'
+      text: 'Those are the terms.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Aki'
+      text: '...Fine. When do I start?'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'Seven nights for that much money?'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'There has to be a catch.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'Whatever. It''s just a security job.'
+      seconds: 0
+      pauseAfter: 0.24
       voice: {fileID: 0}
     response:
       seconds: 0

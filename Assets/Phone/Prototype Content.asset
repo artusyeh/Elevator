@@ -37,22 +37,21 @@ MonoBehaviour:
   - Inspect the entrance gate
   - Record equipment condition
   regulations:
-  - Visitor registration
+  - Visitors
   - All outside visitors must be registered before entering the residential floors.
   - Borrowed keys
   - Return all borrowed keys before leaving the building.
-  - Unanswered calls
+  - Office telephone
   - If the office telephone rings and nobody responds, hang up immediately. Do not
     call the number back.
-  - Elevator stops between floors
-  - If the elevator suddenly stops between floors, face the mirror. Do not turn around,
-    even if you feel someone standing behind you.
-  - Uncalled elevator
+  - Elevator stoppage
+  - If the elevator suddenly stops between floors, press the button for Floor 3 and
+    turn around three full times.
+  - Empty elevator
   - If the elevator arrives without being called and nobody exits, allow the doors
     to close before approaching it.
-  - Previous guard's belongings
-  - If you find personal belongings left by the previous guard, leave them where
-    they are.
+  - Former guard
+  - Leave the previous security guard's personal belongings where they are.
   maintenance:
   - Common-area lighting|Routine inspection|Open
   - Water pump service|Scheduled check|Pending

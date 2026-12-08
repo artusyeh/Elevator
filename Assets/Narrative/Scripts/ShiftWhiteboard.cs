@@ -22,6 +22,8 @@ public sealed class ShiftWhiteboard : MonoBehaviour, IInteractionTarget
     Material originalFace;
     MaterialPropertyBlock originalProperties, lightingProperties;
     RectTransform writing;
+    int displayedNight;
+    bool displayedAlteration;
     public ShiftBoardContent Content { get; private set; }
     public string InteractionPrompt => StoryDirector.Active?.Has(ReadSignal) == true ? "Read Whiteboard" : "Check Whiteboard";
     public float InteractionRange => interactionRange;
@@ -47,9 +49,11 @@ public sealed class ShiftWhiteboard : MonoBehaviour, IInteractionTarget
         if (CanInteract(source) && !StoryDirector.Active.Has(ReadSignal)) StoryDirector.Signal(ReadSignal);
     }
 
-    public void Display(ShiftBoardContent content)
+    public void Display(ShiftBoardContent content,int night=0,bool altered=false)
     {
-        if (content == Content) return;
+        if (content == Content && night == displayedNight && altered == displayedAlteration) return;
+        displayedNight=night;
+        displayedAlteration=altered;
         if (surface == null) Awake();
         if (writing != null)
         {
@@ -71,6 +75,28 @@ public sealed class ShiftWhiteboard : MonoBehaviour, IInteractionTarget
         writing.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
         var entries = content.entries.Where(entry => entry != null && !string.IsNullOrWhiteSpace(entry.text))
             .OrderBy(entry => entry.area.y).ToArray();
+        var rules=NightRegulations.For(night);
+        if(rules.Length>0)
+        {
+            var header=entries.TakeWhile(entry=>!IsNumberedRule(entry.text)).Take(night==2?2:1);
+            entries=header.Concat(rules.SelectMany((rule,index)=>
+            {
+                string replacement=NightRegulations.BoardOverride(night,index,altered);
+                var line=new ShiftBoardContent.Entry {text=$"{index+1}. {rule.text}",
+                    area=new Rect(45,170+index*43,1100,60),letteringSize=34,
+                    crossedOut=replacement!=null};
+                if(replacement==null)return new[]{line};
+                return new[]{line,new ShiftBoardContent.Entry {text=$"{index+1}. {replacement}",
+                    area=line.area,letteringSize=33,ink=ShiftBoardContent.Ink.Red}};
+            })).ToArray();
+            string note=night switch{
+                6=>"It has learned to knock three times.",
+                7=>"There is only one security guard employed at this building.\nThere has only ever been one.",
+                _=>null};
+            if(note!=null)entries=entries.Append(new ShiftBoardContent.Entry{
+                text=note,area=new Rect(53,778,1090,45),letteringSize=30,ink=ShiftBoardContent.Ink.Red
+            }).ToArray();
+        }
         var areas = new Rect[entries.Length];
         var sizes = new int[entries.Length];
         var generator = new TextGenerator();
@@ -102,6 +128,8 @@ public sealed class ShiftWhiteboard : MonoBehaviour, IInteractionTarget
         }
         for (int i = 0; i < entries.Length; i++) Draw(entries[i], areas[i], sizes[i]);
     }
+
+    static bool IsNumberedRule(string text)=>text.Length>1&&char.IsDigit(text[0])&&(text[1]=='.'||char.IsDigit(text[1]));
 
     void RefreshLighting()
     {

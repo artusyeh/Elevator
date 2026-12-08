@@ -75,7 +75,7 @@ public sealed class ElevatorPassengerService : MonoBehaviour
 
     void Update()
     {
-        if(GameShell.Paused)return;
+        if(GameShell.Paused||lift.EmergencyHold)return;
         lift.ClearPassengerRequests();
         var scan=InteractionScanner.Active;
         var player=scan!=null?scan.transform:null;

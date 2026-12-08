@@ -53,7 +53,8 @@ public sealed class PhonePresentation : MonoBehaviour
     {
         Amount=Mathf.MoveTowards(Amount,Raised?1:0,Mathf.Max(0,dt)/animationSeconds);Apply(Amount);
     }
-    internal bool HandsetVisible=>!PhoneBattery.IsDocked&&(Raised||Amount>.001f||FlashlightActive);
+    internal bool HandsetVisible=>StoryDirector.Active?.FatalSequenceActive!=true&&
+        !PhoneBattery.IsDocked&&(Raised||Amount>.001f||FlashlightActive);
 
     void Apply(float value)
     {
@@ -63,7 +64,7 @@ public sealed class PhonePresentation : MonoBehaviour
             Quaternion.Slerp(Quaternion.Euler(loweredRotation),Quaternion.Euler(raisedRotation),t));
         visual.localScale=modelScale;
         if(modelRenderers!=null)foreach(var renderer in modelRenderers)if(renderer!=null)renderer.enabled=HandsetVisible;
-        if(screen!=null){screen.alpha=(FlashlightActive?1:t)*(battery!=null?battery.ScreenBrightness:1);screen.interactable=Raised&&value>.95f&&(battery==null||battery.CanUse);screen.blocksRaycasts=screen.interactable;}
+        if(screen!=null){screen.alpha=HandsetVisible?(FlashlightActive?1:t)*(battery!=null?battery.ScreenBrightness:1):0;screen.interactable=HandsetVisible&&Raised&&value>.95f&&(battery==null||battery.CanUse);screen.blocksRaycasts=screen.interactable;}
     }
     void LateUpdate(){Tick(Time.unscaledDeltaTime);}
 }

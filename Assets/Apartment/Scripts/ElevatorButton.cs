@@ -17,7 +17,9 @@ public sealed class ElevatorButton : MonoBehaviour, IInteractionTarget
     public bool CanInteract(InteractionScanner source)
     {
         var lift=Lift;
-        return isActiveAndEnabled&&lift!=null&&(action!=Action.Floor||lift.HasPower)&&(action!=Action.Close||lift.HasPower)&&((action!=Action.Open&&action!=Action.Close)||lift.CanOperateDoors);
+        return isActiveAndEnabled&&lift!=null&&
+            (action!=Action.Floor||lift.HasPower&&!lift.EmergencyHold||lift.AcceptsEmergencyFloor(floor)&&source!=null&&lift.IsInside(source.transform))&&
+            (action!=Action.Close||lift.HasPower)&&((action!=Action.Open&&action!=Action.Close)||lift.CanOperateDoors);
     }
     public void Interact(InteractionScanner source){if(CanInteract(source))Press();}
     MaterialPropertyBlock block;
@@ -28,7 +30,13 @@ public sealed class ElevatorButton : MonoBehaviour, IInteractionTarget
     {
         flash=.35f;travel=.15f;
         var lift=Lift;
-        if(lift!=null){if(action==Action.Floor||action==Action.Call)lift.RequestFloor(floor);else if(action==Action.Open)lift.OpenDoors();else if(action==Action.Close)lift.CloseDoors();}
+        if(lift!=null)
+        {
+            if(action==Action.Floor){if(lift.CabinFloorRequested?.Invoke(floor)!=true)lift.RequestCabinFloor(floor);}
+            else if(action==Action.Call)lift.RequestFloor(floor);
+            else if(action==Action.Open)lift.OpenDoors();
+            else if(action==Action.Close)lift.CloseDoors();
+        }
         SetLamp(true);
     }
     void Update()

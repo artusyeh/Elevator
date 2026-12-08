@@ -26,10 +26,11 @@ public static partial class ApartmentBuilder
             library = StoryAsset<DialogueLibrary>(NightOneDialoguePath);
             library.entries = new[]{
                 Entry("opening",Narrative, true,false,
-                    Line("Two months behind on rent.",2.3f,.5f),
-                    Line("Then I get a call about a night shift. Twenty-four thousand yen.",3.3f,.4f),
-                    Line("He didn't even ask for an interview.",2.6f,.7f),
-                    Line("I said yes before he could change his mind.",2.4f,.3f)),
+                    Line("Two months behind on rent. Monday's my last chance.",3.2f,.5f),
+                    Line("Seven consecutive nights. ¥350,000 at the end.",3.3f,.4f,"Supervisor"),
+                    Line("And if I have to leave early?",2.2f,.3f,"Aki"),
+                    Line("If you leave before the last shift, there's no payment.",3.3f,.4f,"Supervisor"),
+                    Line("...Fine. When do I start?",2.5f,.3f,"Aki")),
                 Entry("alley.arrive",Context,Line("This should be the right street.",2.3f)),
                 Entry("apartment.approach",Context,Line("Oh. This is it?",2.6f)),
                 Entry("office.enter",Context,Line("Well. At least I get to sit down.",2.5f)),

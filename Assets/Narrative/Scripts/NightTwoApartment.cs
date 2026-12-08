@@ -19,6 +19,10 @@ internal sealed partial class NightTwoScene
     Transform hair;
     Quaternion washerNeutral;
     bool washerOpened,roomOpened,washerRunning,drumScare,hasRestored,stepsRunning,stepsFlash;
+    bool washerOpenedOnce,stairsWarning;
+    bool fourKnocksActive;
+    string washerRetry,stairsRetry;
+    float stairsGrace,wrongStairDistance,backwardStairRise;
     float stepsStarted,washerStarted,washerExitTime=-1,washerUnpluggedAt=-1;
     Vector3 washerFront,socket,loosePlug;
     static readonly Vector3 cabinetSite=new Vector3(1.73f,5.80f,9.0f);
@@ -92,8 +96,9 @@ internal sealed partial class NightTwoScene
             ()=>story.Working&&roomOpened&&!Has("n2.washer.checked"),InspectWasher);
         Target(transform,"Unplug the washing machine",socket+Vector3.back*.075f,new Vector3(.23f,.20f,.17f),
             ()=>story.Working&&roomOpened&&Has("n2.washer.checked")&&!Has("n2.washer.unplugged")&&!drumScare,Unplug);
-        Target(transform,"Open the washer door",washerFront+washerForward*.15f,new Vector3(.12f,.35f,.40f),
+        var lid=Target(transform,"Open the washer door",washerFront+washerForward*.15f,new Vector3(.12f,.35f,.40f),
             ()=>story.Working&&roomOpened&&Has("n2.washer.restarted")&&LaundryActive&&!washerOpened&&!drumScare,OpenWasher);
+        lid.ContextPrompt=()=>washerOpenedOnce?"Force the washer door open again":lid.Prompt;
     }
 
     void InspectWasher()
@@ -129,7 +134,13 @@ internal sealed partial class NightTwoScene
     void OpenWasher()
     {
         if(!LaundryActive||!story.RuleEncounterActive)return;
+        if(washerOpenedOnce){story.LethalViolation("G05",washerRetry);return;}
+        washerRetry=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before opening the washing machine",
+            new Vector3(2.80f,5.84f,8.06f),washerFront)??
+            story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before opening the washing machine");
+        washerOpenedOnce=true;
         story.Publish(StoryEventKind.DoorOpened,"n2.washer.lid");
+        if(story.FatalSequenceActive)return;
         washerOpened=true;
         StartScare(HairInDrum());
     }
@@ -150,9 +161,57 @@ internal sealed partial class NightTwoScene
         washerOpened=false;
         Cue(NightSound.Metal,washerFront,.78f);
         hair.gameObject.SetActive(false);
-        washerRunning=false;
         drumScare=false;
-        Mark("n2.laundry.exit");
+        if(story.FatalSequenceActive)yield break;
+        // The second opening is deliberate. Walking away ends the danger and advances the usual assignment.
+        washerStarted=Time.time-3.6f;
+        washerExitTime=-1;
+    }
+
+    bool UpdateBackwardStairs(Vector3 at,Vector3 displacement,float dt,bool preview=false)
+    {
+        bool onFlight=at.x< -2.37f&&at.z>9.75f&&at.y>.32f&&at.y<2.70f&&
+            (lift==null||!lift.IsInside(scan.transform));
+        if(!stairsWarning)
+        {
+            if(!onFlight||Has("n2.stairs.done")||!CanScare||!preview&&story.FinishedWorkCount<2)return false;
+            stairsRetry=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before entering the staircase encounter");
+            stairsWarning=true;
+            stairsGrace=3.5f;
+            wrongStairDistance=backwardStairRise=0;
+            Cue(NightSound.Step,at+Vector3.up*1.8f,.58f);
+            story.Presentation.Say("Aki","Those weren't there before.",2.1f);
+        }
+        if(!onFlight)
+        {
+            stairsWarning=false;
+            Mark("n2.stairs.done");
+            return false;
+        }
+        if(!Free||GameTransitions.Busy)return true;
+        stairsGrace-=dt;
+        if(stairsGrace>0||displacement.sqrMagnitude>.30f||Mathf.Abs(displacement.y)<dt*.13f)return true;
+        var travel=Vector3.ProjectOnPlane(displacement,Vector3.up);
+        if(travel.magnitude<dt*.15f)return true;
+        var facing=Vector3.ProjectOnPlane(Eyes.forward,Vector3.up).normalized;
+        float forward=Vector3.Dot(travel.normalized,facing);
+        if(forward<-.38f)
+        {
+            backwardStairRise+=Mathf.Abs(displacement.y);
+            wrongStairDistance=Mathf.Max(0,wrongStairDistance-travel.magnitude);
+        }
+        else if(forward>.58f)wrongStairDistance+=travel.magnitude;
+        if(backwardStairRise>=.62f)
+        {
+            stairsWarning=false;
+            Mark("n2.stairs.done");
+        }
+        else if(wrongStairDistance>=2.65f)
+        {
+            stairsWarning=false;
+            story.LethalViolation("G01",stairsRetry);
+        }
+        return true;
     }
 
     void MakeDrumHair()
@@ -200,6 +259,11 @@ internal sealed partial class NightTwoScene
         }
         else washer.rotation=washerNeutral;
         if(!LaundryActive)return;
+        if(Has("n2.washer.restarted")&&washerStarted<=0)
+        {
+            washerStarted=Time.time;
+            washerRunning=true;
+        }
         if(!Has("n2.washer.restarted"))
         {
             if(washerUnpluggedAt<0)washerUnpluggedAt=Time.time;
@@ -240,6 +304,8 @@ internal sealed partial class NightTwoScene
 
     void BuildPatrolEffects()
     {
+        Target(transform,"Answer the four knocks",reception+Vector3.left*.13f,new Vector3(.22f,.53f,.71f),
+            ()=>fourKnocksActive,AnswerFourKnocks);
         var all=Objects<Transform>();
         var middle=new Vector3(0,5.45f,6.50f);
         secondFloorLight=Objects<NarrativeInteractable>().FirstOrDefault(t=>Vector3.Distance(t.transform.position,middle)<.09f);
@@ -295,6 +361,29 @@ internal sealed partial class NightTwoScene
         cabinetDoor=Hinge(panel,"Fire cabinet hinge",panel.position-Vector3.forward*.197f,false);
     }
 
+    IEnumerator FourKnocks()
+    {
+        Mark("n2.fourknocks.heard");
+        var clip=Resources.Load<AudioClip>("Audio/Door Knock");
+        for(int strike=0;strike<4;strike++)
+        {
+            Cue(clip,reception,.57f,8,1.12f);
+            yield return new WaitForSeconds(strike==2?.32f:.26f);
+        }
+        fourKnocksActive=true;
+        for(float t=0;t<7f&&fourKnocksActive&&story.IsInArea("office.zone");t+=Time.deltaTime)yield return null;
+        fourKnocksActive=false;
+        Mark("n2.fourknocks.done");
+    }
+
+    void AnswerFourKnocks()
+    {
+        if(!fourKnocksActive)return;
+        fourKnocksActive=false;
+        Mark("n2.fourknocks.violation");
+        story.MinorViolation();
+    }
+
     void UpdatePatrol(Vector3 p)
     {
         int floor=1+Mathf.RoundToInt(p.y/2.9f);
@@ -330,19 +419,27 @@ internal sealed partial class NightTwoScene
             StartScare(FallingExtinguisher());
             return;
         }
-        if(!Has("horror.complete.n2.steps")&&story.FinishedWorkCount>=2&&Time.time>=stepsRetry&&p.z>6.8f&&p.z<9.4f&&
-            (yuri==null||!yuri.gameObject.activeInHierarchy||!Near(yuri.transform.position,4.5f))&&
-            (sato==null||!sato.gameObject.activeInHierarchy||!Near(sato.transform.position,4.5f)))
-        {
-            var view=Vector3.ProjectOnPlane(Eyes.forward,Vector3.up).normalized;
-            if(Mathf.Abs(view.z)<.65f)return;
-            stepsRetry=Time.time+1.25f;
-            Mark("n2.steps.begin");
-            if(story.RuleEncounterActive)
-            {
-                stepsDirection=view;stepsStart=p;stepsStarted=Time.time;stepsRunning=true;
-            }
-        }
+        if(p.z>6.8f&&p.z<9.4f&&!ResidentOnPatrolFloor(yuri,p)&&!ResidentOnPatrolFloor(sato,p))
+            TryStartFollowing(p);
+    }
+
+    static bool ResidentOnPatrolFloor(NarrativeActor resident,Vector3 player)=>
+        resident!=null&&resident.gameObject.activeInHierarchy&&Mathf.Abs(resident.transform.position.y-player.y)<1.25f&&
+        (resident.transform.position-player).sqrMagnitude<20.25f;
+
+    bool TryStartFollowing(Vector3 position)
+    {
+        if(Has("horror.complete.n2.steps")||story.FinishedWorkCount<2||Time.time<stepsRetry)return false;
+        var view=Vector3.ProjectOnPlane(Eyes.forward,Vector3.up).normalized;
+        if(Mathf.Abs(view.z)<.65f)return false;
+        stepsRetry=Time.time+1.25f;
+        Mark("n2.steps.begin");
+        if(story.ActiveRuleId!="n2.steps")return false;
+        stepsDirection=view;
+        stepsStart=position;
+        stepsStarted=Time.time;
+        stepsRunning=true;
+        return true;
     }
 
     IEnumerator ForwardFlicker()

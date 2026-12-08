@@ -14,7 +14,7 @@ internal sealed class HasshakuPlacement : MonoBehaviour
     void OnEnable(){present.Add(this);}
     void OnDisable(){present.Remove(this);}
     internal const float OutdoorHeight=5.65f;
-    internal const float IndoorHeight=2.88f;
+    internal const float IndoorHeight=3.32f;
     float soleOffset,shoeReference;
     Transform leftFoot,rightFoot;
 
@@ -57,6 +57,9 @@ internal sealed class HasshakuPlacement : MonoBehaviour
 
     float LowestFoot()
         => leftFoot!=null&&rightFoot!=null?Mathf.Min(leftFoot.position.y,rightFoot.position.y)-transform.position.y:0;
+
+    internal void PlaceOnSurface(Vector3 point,Vector3 normal)
+        =>transform.position=point+normal*soleOffset;
 
     internal void Place(Vector3 point,bool sampleStreet=false)
     {

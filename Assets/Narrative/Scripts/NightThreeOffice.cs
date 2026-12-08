@@ -342,7 +342,7 @@ internal sealed partial class NightThreeScene
     void BindStorage()
     {
         var furnishings=SceneObjects<NarrativeInteractable>();
-        guardItems=new[]{"guard-jacket","coffee-mug","guard-logbook"}.Select(id=>
+        guardItems=new[]{"guard-jacket","coffee-mug","employee-id","guard-logbook"}.Select(id=>
             furnishings.FirstOrDefault(item=>item.document?.documentId==id)?.transform).Where(t=>t!=null).ToArray();
         if(guardItems.Length>0)
         {

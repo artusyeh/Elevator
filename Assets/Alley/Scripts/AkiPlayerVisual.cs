@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using System.Collections.Generic;
 
 namespace AlleyStudy
 {
@@ -29,6 +30,8 @@ namespace AlleyStudy
         Quaternion relaxedRightWrist, upperArmInElbowPlane;
         Transform[] rightFingers;
         SkinnedMeshRenderer headMesh, worldSkin, firstPersonSkin, firstPersonTorso;
+        SkinnedMeshRenderer[] fullBodyMeshes;
+        readonly Stack<Camera> renderingViews = new();
         struct GripContours
         {
             readonly int reach, bend, fold;
@@ -57,6 +60,15 @@ namespace AlleyStudy
         Quaternion leftPalmInWrist, rightPalmInWrist, leftFootFacing, rightFootFacing;
         float capsuleBottom, phase, crouch, sit, seatedDrop, seatedFloorHeight, deathFloorHeight, death, gaitReachDrop;
         bool cinematicCamera;
+        bool externalDeathCamera, keyedDeath;
+        Vector3 deathWorldOffset;
+        Vector3 deathLeftFoot,deathRightFoot;
+        Vector3? deathBraceTarget;
+        float deathGround;
+        bool deathFloorContact;
+        DeathKey keyedPose;
+        AnimationClip deathClip;
+        float deathClipTime;
         internal bool CinematicCamera => cinematicCamera || death > 0;
         internal float GaitPhase => phase;
         internal float DeathLeanSide { get; private set; } = 1;
@@ -128,7 +140,8 @@ namespace AlleyStudy
             PoseRestingArm(rightArm, rightLeg, rightPalmInWrist, 0);
             relaxedRightWrist = rightArm.tip.localRotation;
             for (int i = 0; i < bones.Length; i++) bones[i].localRotation = restRotations[i];
-            foreach (var renderer in instance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            var renderers = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            foreach (var renderer in renderers)
             {
                 switch (renderer.name)
                 {
@@ -140,6 +153,10 @@ namespace AlleyStudy
             }
             if (headMesh == null || worldSkin == null || firstPersonSkin == null)
                 return false;
+            var bodyMeshes = new List<SkinnedMeshRenderer>(renderers.Length);
+            foreach (var renderer in renderers)
+                if (renderer != firstPersonSkin && renderer != firstPersonTorso) bodyMeshes.Add(renderer);
+            fullBodyMeshes = bodyMeshes.ToArray();
             BindGripContours();
             firstPersonSkin.shadowCastingMode = ShadowCastingMode.Off;
             firstPersonSkin.forceRenderingOff = true;
@@ -200,27 +217,35 @@ namespace AlleyStudy
             ApplyGripContours(0);
             RenderPipelineManager.beginCameraRendering -= BeforeCamera;
             RenderPipelineManager.endCameraRendering -= AfterCamera;
+            renderingViews.Clear();
             ShowFirstPerson(false);
         }
 
         void BeforeCamera(ScriptableRenderContext context, Camera camera)
         {
-            if (walker != null) ShowFirstPerson(camera == walker.eyes);
+            if (walker == null) return;
+            renderingViews.Push(camera);
+            ShowFirstPerson(camera == walker.eyes && !externalDeathCamera);
         }
 
         void AfterCamera(ScriptableRenderContext context, Camera camera)
         {
-            if (walker != null && camera == walker.eyes) ShowFirstPerson(false);
+            if (walker == null || renderingViews.Count == 0 || renderingViews.Peek() != camera) return;
+            renderingViews.Pop();
+            ShowFirstPerson(renderingViews.Count > 0 && renderingViews.Peek() == walker.eyes && !externalDeathCamera);
         }
 
         void ShowFirstPerson(bool ownView)
         {
-            var mode = ownView ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
-            if (headMesh != null) headMesh.shadowCastingMode = mode;
-            if (worldSkin != null) worldSkin.shadowCastingMode = mode;
+            bool deathView = ownView && CinematicCamera;
+            if (fullBodyMeshes != null)
+                foreach (var mesh in fullBodyMeshes)
+                    if (mesh != null)
+                        mesh.shadowCastingMode = deathView || ownView && (mesh == headMesh || mesh == worldSkin)
+                            ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
             bool deviceView = ownView && phone != null && phone.HandsetVisible;
-            if (firstPersonSkin != null) firstPersonSkin.forceRenderingOff = !ownView || deviceView;
-            if (firstPersonTorso != null) firstPersonTorso.forceRenderingOff = !deviceView;
+            if (firstPersonSkin != null) firstPersonSkin.forceRenderingOff = !ownView || deviceView || deathView;
+            if (firstPersonTorso != null) firstPersonTorso.forceRenderingOff = !deviceView || deathView;
         }
 
         void FrameLookDown()
@@ -250,6 +275,11 @@ namespace AlleyStudy
             if (rightClavicle != null) rightClavicle.localPosition = clavicleRestPosition;
             for (int i = 0; i < bones.Length; i++) bones[i].localRotation = restRotations[i];
 
+            if (keyedDeath)
+            {
+                ApplyKeyedDeath();
+                return;
+            }
             if (death > 0)
             {
                 gaitReachDrop = 0;
@@ -583,8 +613,121 @@ namespace AlleyStudy
         internal void SetCinematicCamera(bool active)
         {
             cinematicCamera=active;
+            if(!active){keyedDeath=false;externalDeathCamera=false;deathClip=null;}
             if(active)
+            {
                 deathEyeOffset=rig.InverseTransformVector(walker.eyes.transform.position-(leftEye.position+rightEye.position)*.5f);
+                deathLeftFoot=leftLeg.tip.position;
+                deathRightFoot=rightLeg.tip.position;
+            }
+        }
+
+        internal Transform CinematicRig=>rig;
+        internal Vector3 CinematicEyes=>(leftEye.position+rightEye.position)*.5f;
+        internal Vector3 CinematicChest=>chest.position;
+        internal Vector3 CinematicHips=>hips.position;
+        internal void SetExternalDeathCamera(bool external)=>externalDeathCamera=external;
+        internal void SetKeyedDeath(DeathKey pose,Vector3 worldOffset,bool external,float ground,bool floorContact,Vector3? braceTarget,
+            AnimationClip clip,float clipTime)
+        {
+            keyedPose=pose;
+            deathWorldOffset=worldOffset;
+            externalDeathCamera=external;
+            deathGround=ground;
+            deathFloorContact=floorContact;
+            deathBraceTarget=braceTarget;
+            deathClip=clip;
+            deathClipTime=clipTime;
+            keyedDeath=true;
+        }
+
+        void ApplyKeyedDeath()
+        {
+            gaitReachDrop=0;
+            ApplyGripContours(0);
+            rig.position+=deathWorldOffset;
+            Vector3 pivot=hips.position;
+            rig.rotation*=Quaternion.Euler(keyedPose.rotation);
+            rig.position+=pivot-hips.position;
+            if(deathClip!=null)
+            {
+                deathClip.SampleAnimation(rig.gameObject,deathClip.length*Mathf.Clamp01(deathClipTime));
+                ApplyDeathContact();
+                return;
+            }
+            Tilt(spine,rig.right,-keyedPose.arch*.62f);
+            Tilt(chest,rig.right,-keyedPose.arch*.38f);
+            Tilt(chest,rig.forward,keyedPose.rotation.z*.24f);
+            Tilt(spine,rig.up,keyedPose.twist*.35f);
+            Tilt(chest,rig.up,keyedPose.twist*.68f);
+            Tilt(head,rig.up,-keyedPose.twist*.44f);
+            Tilt(head,rig.right,keyedPose.arch*.54f);
+            Tilt(head,rig.forward,-keyedPose.rotation.z*.24f);
+            PoseRestingArm(leftArm,leftLeg,leftPalmInWrist,0);
+            PoseRestingArm(rightArm,rightLeg,rightPalmInWrist,0);
+            float asymmetric=keyedPose.asymmetry;
+            float leftEffort=Mathf.Clamp01((asymmetric+18)/36);
+            float rightEffort=1-leftEffort;
+            float relaxedAfterImpact=1-Mathf.InverseLerp(27,74,Mathf.Abs(keyedPose.rotation.x)+.46f*Mathf.Abs(keyedPose.rotation.z));
+            float reach=Mathf.Clamp01(keyedPose.reach/90)*relaxedAfterImpact;
+            PoseDeathArm(leftArm,leftEffort*reach,-1);
+            PoseDeathArm(rightArm,rightEffort*reach,1);
+            Tilt(leftLeg.upper,rig.right,-keyedPose.knees*.62f);
+            Tilt(rightLeg.upper,rig.right,-keyedPose.knees*.48f);
+            Tilt(leftLeg.lower,rig.right,Mathf.Min(118,keyedPose.knees+Mathf.Abs(asymmetric)*.25f));
+            Tilt(rightLeg.lower,rig.right,Mathf.Min(118,keyedPose.knees*.82f+Mathf.Abs(asymmetric)*.12f));
+            ApplyDeathContact();
+        }
+
+        void PoseDeathArm(Limb arm,float effort,float side)
+        {
+            // A recoil stays below shoulder height. The independent brace solves contact separately.
+            Tilt(arm.upper,rig.right,-26*effort);
+            Tilt(arm.upper,rig.forward,side*7*effort);
+            Tilt(arm.lower,rig.right,-32*effort);
+        }
+
+        void ApplyDeathContact()
+        {
+            if(deathFloorContact)
+            {
+                float tilt=Mathf.Max(Mathf.Abs(keyedPose.rotation.x),Mathf.Abs(keyedPose.rotation.z));
+                float planted=1-Mathf.InverseLerp(.045f,.30f,deathWorldOffset.magnitude);
+                planted*=1-Mathf.InverseLerp(10,38,tilt);
+                if(planted>.001f)
+                {
+                    PlantDeathFoot(leftLeg,deathLeftFoot,leftFootFacing,planted);
+                    PlantDeathFoot(rightLeg,deathRightFoot,rightFootFacing,planted);
+                }
+                float lowest=Mathf.Min(hips.position.y-.14f,chest.position.y-.135f,head.position.y-.105f,
+                    leftLeg.lower.position.y-.065f,rightLeg.lower.position.y-.065f);
+                float lift=Mathf.Clamp(deathGround-lowest,0,.42f);
+                rig.position+=Vector3.up*lift;
+            }
+            if(deathBraceTarget.HasValue&&keyedPose.brace>.001f)
+                ReachDeathBrace(rightArm,deathBraceTarget.Value,keyedPose.brace);
+        }
+
+        void PlantDeathFoot(Limb leg,Vector3 point,Quaternion facing,float weight)
+        {
+            var raisedFoot=leg.tip.rotation;
+            Solve(leg,Vector3.Lerp(leg.tip.position,point,weight),transform.forward);
+            leg.tip.rotation=Quaternion.Slerp(raisedFoot,transform.rotation*facing,weight);
+        }
+
+        void ReachDeathBrace(Limb arm,Vector3 target,float weight)
+        {
+            var hand=Vector3.Lerp(arm.tip.position,target,weight);
+            var travel=hand-arm.upper.position;
+            if(travel.sqrMagnitude>.001f&&Physics.SphereCast(arm.upper.position,.035f,travel.normalized,out var hit,
+                travel.magnitude,~0,QueryTriggerInteraction.Ignore)&&!hit.transform.IsChildOf(transform))
+                hand=hit.point+hit.normal*.045f;
+            var wrist=arm.tip.rotation;
+            Solve(arm,hand,transform.right*.65f-Vector3.up*.35f);
+            var forearm=arm.tip.position-arm.lower.position;
+            if(forearm.sqrMagnitude>.001f)
+                arm.tip.rotation=Quaternion.Slerp(wrist,Quaternion.LookRotation(forearm,transform.right)*
+                    Quaternion.Inverse(rightPalmInWrist),weight*.72f);
         }
 
         public void SetDeathPose(float progress)
@@ -665,7 +808,7 @@ namespace AlleyStudy
             BraceOnFloor(leftArm,leftPalmInWrist,Vector3.Lerp(new Vector3(-.23f,.23f,.19f),
                 new Vector3(-.23f+side*.16f*ontoFloor,.095f,.28f+.22f*ontoFloor),giveWay),brace*Mathf.Lerp(.47f,1,giveWay));
 
-            if(cinematicCamera)
+            if(cinematicCamera&&!externalDeathCamera)
             {
                 var view=walker.eyes.transform;
                 var desired=(leftEye.position+rightEye.position)*.5f+rig.TransformVector(deathEyeOffset)-rig.up*(.07f*ontoFloor);

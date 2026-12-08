@@ -19,13 +19,39 @@ MonoBehaviour:
   startSeconds: 78600
   startingBattery: 100
   openingLines:
-  - Two months behind on rent.
-  - Then I get a call about a night shift. Twenty-four thousand yen.
-  - He didn't even ask for an interview.
-  - I said yes before he could change his mind.
+  - 'Two months behind on rent. Monday''s my last chance.'
+  - 'We need someone for seven consecutive nights. ¥350,000 total.'
+  - 'Seven nights? That''s it?'
+  - 'Finish all seven and you''ll get the full amount.'
+  - 'And if I have to leave early?'
+  - 'It''s a fixed contract. Leave before the last shift and there''s no payment.'
+  - 'Even for the nights I already worked?'
+  - 'Those are the terms.'
+  - '...Fine. When do I start?'
+  - 'Seven nights for that much money?'
+  - 'There has to be a catch.'
+  - 'Whatever. It''s just a security job.'
   openingLineSeconds: 3.1
   fadeSeconds: 1.4
   history:
+  - contact: Landlord
+    time: 2017-11-04 09:12
+    body: I still haven't received October's rent. Can you bring part of it this weekend?
+    id: rent.history.october
+    outgoing: 0
+    read: 1
+  - contact: Landlord
+    time: 2017-11-04 10:03
+    body: I don't have enough yet. Could I have another week?
+    id: rent.history.request
+    outgoing: 1
+    read: 1
+  - contact: Landlord
+    time: 2017-11-04 12:36
+    body: All right. The 11th, then. Please let me know before that if you can't pay.
+    id: rent.history.extension
+    outgoing: 0
+    read: 1
   - contact: Landlord
     time: 2017-11-11 18:11
     body: You're two months behind on rent, Aki. When can you pay?
@@ -40,15 +66,33 @@ MonoBehaviour:
     read: 1
   - contact: Landlord
     time: 2017-11-13 17:46
-    body: I need a date from you by Friday. Even if you can't pay it all.
+    body: Monday the 20th is the final deadline for the overdue rent.
     id: rent.3
     outgoing: 0
     read: 1
   - contact: Landlord
     time: 2017-11-13 17:49
-    body: I got a job. First shift tonight. I'll send what I can when I get paid.
+    body: I got a job. First shift tonight. I can pay after the last shift.
     id: rent.4
     outgoing: 1
+    read: 1
+  - contact: Supervisor
+    time: 2017-11-12 16:47
+    body: The night security job at Aoba is still open. Can you start tomorrow at ten?
+    id: recruitment.offer
+    outgoing: 0
+    read: 1
+  - contact: Supervisor
+    time: 2017-11-12 16:55
+    body: Yes. Is the pay the same as in the listing?
+    id: recruitment.aki
+    outgoing: 1
+    read: 1
+  - contact: Supervisor
+    time: 2017-11-12 17:09
+    body: Yes. Seven nights, ¥350,000 at the end. We can't pay for part of the contract if you leave early.
+    id: recruitment.terms
+    outgoing: 0
     read: 1
   approachSignal: approach.apartment
   approachMessages:
@@ -242,7 +286,7 @@ MonoBehaviour:
       target: Supervisor
       completionId: intro.supervisor
       text: "Hi Aki, it's the building supervisor. Aoba Apartments is right at the
-        end of the lane. \xA524,000 a night, like we said."
+        end of the lane. The full contract is \xA5350,000 after the seventh shift."
       number: 0
       value: 0
       circuit: {fileID: 0}

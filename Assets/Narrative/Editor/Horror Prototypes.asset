@@ -219,7 +219,7 @@ MonoBehaviour:
     - telephone
     - report
     unsafeSignal: office.unsafe
-    pointsPerMinute: 18
+    pointsPerMinute: 6
   breathing: {fileID: 8300000, guid: b0452ea29465fb0488aea894d40d44e2, type: 3}
   deathSeconds: 9
   collapseWindow: {x: 0.14, y: 0.58}

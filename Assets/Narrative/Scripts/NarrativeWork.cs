@@ -39,6 +39,7 @@ internal sealed class NarrativeWork
     float elapsed;
     Vector3 previousPatrolPosition;
     bool hasPatrolPosition;
+    int lastEvidenceCount=-1;
 
     public NarrativeWork(StoryDirector director) => this.director=director;
 
@@ -143,10 +144,11 @@ internal sealed class NarrativeWork
     internal static IEnumerable<WorkRequirement> RemainingChecks(NightState state,PhoneManagementData.Assignment task)
         => task.requirements.Where(check=>!state.workChecks.Contains(CheckId(task.id,check.id)));
 
-    public bool CanClose=>Assignments.All(task=>!task.requiredForCloseout||Finished(State,task.id))&&
+    bool OrdinaryWorkComplete=>Assignments.All(task=>!task.requiredForCloseout||Finished(State,task.id))&&
         Encounters.All(item=>!item.requiredForCloseout||State.completedWorkEncounters.Contains(item.id))&&
         (State.night!=1||!State.officeDesk.VisitorNeedsRegister)&&
         (director.AcceptsVisitorHandover||!State.officeDesk.signedIn.Any(row=>row.RequiresSignIn&&!row.left));
+    public bool CanClose=>OrdinaryWorkComplete&&!director.NeedsMaintenanceEvidence;
 
     public void Tick(float seconds,bool allowEncounters)
     {
@@ -168,8 +170,16 @@ internal sealed class NarrativeWork
             director.StartWorkEncounter(EncounterPrefix+encounter.id,encounter.cues);
             return;
         }
-        if(CanClose&&!director.Has(NightDefinition.WorkCompleteSignal))
+        if(!OrdinaryWorkComplete||director.Has(NightDefinition.WorkCompleteSignal))return;
+        if(!director.NeedsMaintenanceEvidence)
+        {
             director.Emit(NightDefinition.WorkCompleteSignal);
+            return;
+        }
+        var missing=MaintenancePhotography.Pending(director).Select(item=>item.Label).ToArray();
+        if(lastEvidenceCount==missing.Length)return;
+        lastEvidenceCount=missing.Length;
+        director.Presentation.Objective("Take the maintenance photos",string.Join(" · ",missing));
     }
 
     public static void RestoreChecks(NightState state,PhoneManagementData.Assignment task,int count)

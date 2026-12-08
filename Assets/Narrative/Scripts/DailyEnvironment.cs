@@ -108,7 +108,7 @@ public sealed class DailyEnvironment : MonoBehaviour
                 target.transform.SetPositionAndRotation(desired.position, desired.rotation);
             if (target.activeSelf != desired.visible) target.SetActive(desired.visible);
         }
-        if (whiteboard != null) whiteboard.Display(board);
+        if (whiteboard != null) whiteboard.Display(board,state?.night??0,state?.signals.Contains("n4.board.altered")==true);
     }
 
     bool MatchesPrevious()

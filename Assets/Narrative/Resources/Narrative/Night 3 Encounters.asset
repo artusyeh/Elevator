@@ -13,6 +13,25 @@ MonoBehaviour:
   m_Name: Night 3 Encounters
   m_EditorClassIdentifier: 
   encounters:
+  - id: n3.alley
+    night: 3
+    step: arrival
+    requireFreeHands: 1
+    retryOnTrigger: 1
+    requireAuthoredEnding: 1
+    trigger:
+      kind: 0
+      target: n3.alley.arm
+    completion:
+      kind: 0
+      target: n3.alley.end
+    rules:
+    - id: approach
+      test: 8
+      target: n3.alley.approach
+      penalty: 3
+      corruption: -1
+      deathVariant: A01
   - id: n3.infant
     night: 3
     startArea: 
@@ -178,6 +197,7 @@ MonoBehaviour:
       threshold: 110
       penalty: 2
       corruption: -1
+      deathVariant: E01
       repeatAfter: 0
       effect: 3
       intensity: 0.39
@@ -236,7 +256,7 @@ MonoBehaviour:
       target: n3.white.watch
       response: 
       threshold: 110
-      penalty: 2
+      penalty: 1
       corruption: -1
       repeatAfter: 0
       effect: 3
@@ -261,7 +281,7 @@ MonoBehaviour:
       target: n3.white.zoom
       response: 
       threshold: 110
-      penalty: 2
+      penalty: 1
       corruption: -1
       repeatAfter: 0
       effect: 3
@@ -286,7 +306,7 @@ MonoBehaviour:
       target: n3.white.return
       response: 
       threshold: 110
-      penalty: 2
+      penalty: 1
       corruption: -1
       repeatAfter: 0
       effect: 3
@@ -346,8 +366,9 @@ MonoBehaviour:
       target: n3.officefeed.watch
       response: 
       threshold: 110
-      penalty: 2
+      penalty: 1
       corruption: -1
+      deathVariant: O01
       repeatAfter: 0
       effect: 3
       intensity: 0.39
@@ -441,7 +462,7 @@ MonoBehaviour:
     - closeout
     - report
     unsafeSignal: 
-    pointsPerMinute: 18
+    pointsPerMinute: 6
   breathing: {fileID: 8300000, guid: b0452ea29465fb0488aea894d40d44e2, type: 3}
   distantVocalization: {fileID: 8300000, guid: d95a569032494fd0813962c93a911400, type: 3}
   deathSeconds: 9

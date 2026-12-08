@@ -73,13 +73,13 @@ internal sealed class ConsumptionTendrils
         public void Animate(float t,Transform view,Vector3 viewerOffset)
         {
             float growth=parent!=null ? Mathf.InverseLerp(attach+.05f,1,parent.grown) :
-                nearViewTarget.HasValue ? Mathf.InverseLerp(.33f+phase*.16f,.76f+phase*.085f,t) :
-                Mathf.InverseLerp(.18f+phase*.19f,.85f+phase*.08f,t);
-            renderer.enabled=t>=.24f && growth>0;
+                nearViewTarget.HasValue ? Mathf.InverseLerp(.35f+phase*.17f,.83f+phase*.09f,t) :
+                Mathf.InverseLerp(.11f+phase*.19f,.70f+phase*.12f,t);
+            renderer.enabled=t>=.16f && growth>0;
             if(!renderer.enabled)return;
             grown=Mathf.SmoothStep(.005f,1,growth);
             sway=Mathf.Sin(t*(8+phase*4)+phase*8)*.046f*grown;
-            reachOffset=nearViewTarget.HasValue ? view.TransformPoint(nearViewTarget.Value)-tip : viewerOffset;
+            reachOffset=nearViewTarget.HasValue ? (view.TransformPoint(nearViewTarget.Value)-tip)*Mathf.SmoothStep(0,1,growth) : viewerOffset;
             for (int ring=0;ring<=Rings;ring++)
             {
                 float along=ring/(float)Rings;
@@ -112,6 +112,7 @@ internal sealed class ConsumptionTendrils
     readonly Vector3 startingEye;
     readonly Material material;
     readonly Texture2D surface;
+    readonly Light grazingLight;
     readonly List<Strand> strands = new List<Strand>();
 
     public ConsumptionTendrils(Camera camera,Transform player)
@@ -127,8 +128,8 @@ internal sealed class ConsumptionTendrils
             {
                 float ribs=Mathf.PerlinNoise(x*.28f+Mathf.Sin(y*.094f)*.45f,y*.064f);
                 float grain=Mathf.PerlinNoise(x*.51f+17,y*.43f);
-                pixels[y*64+x]=Color.Lerp(new Color(.035f,.029f,.032f,.52f),
-                    new Color(.13f,.112f,.096f,.89f),Mathf.Clamp01(ribs*.77f+grain*.23f));
+                pixels[y*64+x]=Color.Lerp(new Color(.040f,.032f,.034f,.52f),
+                    new Color(.18f,.125f,.102f,.89f),Mathf.Clamp01(ribs*.77f+grain*.23f));
             }
         surface.wrapMode=TextureWrapMode.Repeat;
         surface.SetPixels(pixels);
@@ -142,6 +143,14 @@ internal sealed class ConsumptionTendrils
         var forward=Vector3.ProjectOnPlane(camera.transform.forward,Vector3.up).normalized;
         if(forward==Vector3.zero)forward=player.forward;
         var right=Vector3.Cross(Vector3.up,forward);
+        var bounce=new GameObject("Consumption grazing light");
+        bounce.transform.SetParent(anchor.transform);
+        bounce.transform.position=eye+right*.56f+forward*.81f-Vector3.up*.72f;
+        grazingLight=bounce.AddComponent<Light>();
+        grazingLight.type=LightType.Point;
+        grazingLight.color=new Color(.72f,.62f,.52f);
+        grazingLight.range=1.35f;
+        grazingLight.intensity=0;
         var focus=eye+forward*1.20f-Vector3.up*.76f;
         float[] heights={.36f,-.27f,-.35f,.14f,-.06f,.25f,-.43f,-.12f,.02f};
         float[] lateral={.31f,.22f,.56f,.47f,.14f,.64f,.36f,.08f,.48f};
@@ -211,6 +220,7 @@ internal sealed class ConsumptionTendrils
         // seated in the surfaces sampled at the start of the cinematic.
         var slide=Vector3.ClampMagnitude(Vector3.ProjectOnPlane(view.position-startingEye,Vector3.up),.75f);
         foreach(var strand in strands)strand.Animate(time,view,slide);
+        grazingLight.intensity=.81f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.27f,.58f,time))*(1-Mathf.InverseLerp(.82f,.96f,time));
     }
 
     public void Dispose()

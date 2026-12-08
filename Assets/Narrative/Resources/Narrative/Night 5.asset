@@ -1,0 +1,296 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f4d3c9536362f04d9111f257588a5ad, type: 3}
+  m_Name: Night 5
+  m_EditorClassIdentifier: 
+  nightNumber: 5
+  title: The Floors Below
+  protagonist: Aki
+  date: 2017-11-17
+  startSeconds: 78600
+  startingBattery: 100
+  openingLines:
+  - 'Aki, I still haven''t received the rent.'
+  - 'I''m sorry. I''ll have it soon.'
+  - 'You''ve been saying that for weeks. Monday is the final deadline. After that we''ll need to talk about your tenancy.'
+  - 'Four shifts done. Three more and we release the full payment.'
+  - 'Aki? Are you coming tonight?'
+  - '...Yuri?'
+  - 'No. That''s impossible.'
+  - 'Three more nights. I''ll get paid, find out where she went, and never go back.'
+  openingLineSeconds: 3.1
+  fadeSeconds: 1.4
+  history:
+  - contact: 'Landlord'
+    time: '2017-11-17 15:32'
+    body: 'Aki, I still haven''t received the rent.'
+    id: rent.5.warning
+    outgoing: 0
+    read: 0
+  - contact: 'Landlord'
+    time: '2017-11-17 15:33'
+    body: 'I''m sorry. I''ll have it soon.'
+    id: rent.5.promise
+    outgoing: 1
+    read: 1
+  - contact: 'Landlord'
+    time: '2017-11-17 15:36'
+    body: 'You''ve been saying that for weeks. Monday is the final deadline. After that we''ll need to talk about your tenancy.'
+    id: rent.5.deadline
+    outgoing: 0
+    read: 0
+  - contact: 'Landlord'
+    time: '2017-11-17 15:38'
+    body: 'Understood.'
+    id: rent.5.understood
+    outgoing: 1
+    read: 1
+  - contact: 'Supervisor'
+    time: '2017-11-17 18:42'
+    body: 'Four shifts done. Three more and we release the full payment. Hope you''re not planning to give up now.'
+    id: n5.contract.return
+    outgoing: 0
+    read: 0
+  - contact: 'Yuri'
+    time: '2017-11-17 02:13'
+    body: 'Aki? Are you coming tonight?'
+    id: n5.yuri.0213
+    outgoing: 0
+    read: 0
+  approachSignal: approach.apartment
+  approachMessages: []
+  management: {fileID: 11400000, guid: bb3e186f82d07a34292536b2ced49cc8, type: 2}
+  dialogue: {fileID: 11400000, guid: 69c8e176115032146ac1844da4880520, type: 2}
+  environment: {fileID: 11400000, guid: 0fb6cec07ede38b4694c2f9a9b840f5d, type: 2}
+  workBeatId: work
+  workEncounters: []
+  unattendedOfficeLift: 0
+  horror: {fileID: 11400000, guid: 5da973db67083d54aa123ad7715c6699, type: 2}
+  shiftLabel: Overnight security
+  staffPortalName: Aoba Property Management
+  managementNoticeTitle: After the storm
+  managementNotice: The 3F stair door is closed while the lift is checked.
+    Use the next landing or the lift. No basement inspection was assigned tonight.
+  beats:
+  - id: arrival
+    title: Return to Aoba Apartments
+    objective: Return to Aoba Apartments
+    guidance: 
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: begin
+    conditions:
+    - kind: 1
+      target: Apartment
+      value: 
+      checkCurrentStateOnEnter: 1
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Alley
+    spawnBinding: spawn.alley
+    waitForSignals: []
+    freshSignals: 0
+    enter: []
+    exit: []
+  - id: begin
+    title: Start your shift
+    objective: Start your shift
+    guidance: Sign in through Apartment Management.
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: work
+    conditions:
+    - kind: 0
+      target: shift.begin
+      value: 
+      checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter:
+    - kind: 2
+      target:
+      completionId:
+      text:
+      number: 79200
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    exit: []
+  - id: work
+    title: Check the building
+    objective: Check the building
+    guidance: Assignments are in Apartment Management.
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: report
+    conditions:
+    - kind: 0
+      target: work.complete
+      value: 
+      checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter:
+    - kind: 0
+      target: Supervisor
+      completionId: n5.stairs.notice
+      text: The third-floor stair door is closed during the lift check. Take the lift
+        or use the stairs from the next landing.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 0
+      target: Supervisor
+      completionId: n5.lift.notice
+      text: Can you check that the lift stops on every floor? Start on one and work
+        your way up.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 0
+      target: Supervisor
+      completionId: n5.yuri.notice
+      text: Still nothing from 503. Knock if you're up there, but don't let yourself
+        in.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    exit: []
+  - id: report
+    title: Submit the shift report
+    objective: Submit the shift report
+    guidance: Use the desk report or Records in Apartment Management.
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: leave
+    conditions:
+    - kind: 0
+      target: report.submitted
+      value: 
+      checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter:
+    - kind: 2
+      target:
+      completionId:
+      text:
+      number: 107100
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    exit: []
+  - id: leave
+    title: 
+    objective: 
+    guidance: 
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: home
+    conditions:
+    - kind: 1
+      target: Alley
+      value: 
+      checkCurrentStateOnEnter: 1
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter:
+    - kind: 6
+      target: leave.allowed
+      completionId: 
+      text: 
+      number: 0
+      value: 1
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 2
+      target:
+      completionId:
+      text:
+      number: 108000
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 0
+      target: Supervisor
+      completionId: n5.end
+      text: Thanks. Head home. I'll try her number again in the morning.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    exit: []
+  - id: home
+    title: 
+    objective: 
+    guidance: 
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: 
+    conditions:
+    - kind: 1
+      target: alley.exit
+      value: 
+      checkCurrentStateOnEnter: 1
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Alley
+    spawnBinding: spawn.voice
+    waitForSignals: []
+    freshSignals: 0
+    enter: []
+    exit: []

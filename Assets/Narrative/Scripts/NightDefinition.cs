@@ -56,6 +56,7 @@ public sealed class NightDefinition : ScriptableObject
     [TextArea]public string[] openingLines;
     [Min(.1f)]public float openingLineSeconds=3.1f,fadeSeconds=1.4f;
     public PhoneStoryMessage[] history;
+    public PhoneStoryMessage[] closingMessages=Array.Empty<PhoneStoryMessage>();
     public string approachSignal="approach.apartment";
     public PhoneStoryMessage[] approachMessages=new PhoneStoryMessage[0];
     public PhoneManagementData management;

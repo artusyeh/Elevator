@@ -27,16 +27,16 @@ MonoBehaviour:
 
 
     4. If the elevator suddenly stops between floors,
-    face the mirror. Do not turn around, even if you feel someone standing behind
-    you.
+    press the button for Floor 3 and turn around three full times.
 
 
-    5. If the elevator arrives without being called and nobody exits,
-    allow the doors to close before approaching it.
+    5. If the
+    elevator arrives without being called and nobody exits, allow the doors to close
+    before approaching it.
 
 
-    6. If you find personal
-    belongings left by the previous guard, leave them where they are.'
+    6. Leave the previous security guard''s personal
+    belongings where they are.'
   previewPart: 
   previewEuler: {x: 74, y: -8, z: -7}
   previewFraming: 1.12

@@ -65,6 +65,11 @@ internal sealed partial class NightFourScene
         if(lift==null||!lift.Moving||!lift.IsInside(scan.transform)||!Arm("mirror"))yield break;
         Stage="Emergency lighting";
         lift.HoldForPowerFailure();
+        bool selectedThirdFloor=false;
+        bool avoidSpins=GameOptions.Current.avoidRequiredSpins;
+        var turns=new ElevatorRuleTurns(3,avoidSpins);
+        lift.EmergencyFloorPressed=_=>selectedThirdFloor=true;
+        undo.Add(()=>{if(lift!=null)lift.EmergencyFloorPressed=null;});
         CutMainPower();
         var mirror=lift.cabin.GetComponentInChildren<ApartmentMirror>(true);
         var emergency=MakeLight("Cabin emergency lamp",lift.cabin.TransformPoint(new Vector3(0,2.05f,.82f)),new Color(1,.59f,.33f),.38f,2.55f);
@@ -78,13 +83,20 @@ internal sealed partial class NightFourScene
             Resources.Load<AudioClip>("Audio/Entity/Window Pressure"),.73f,7);
         StartCoroutine(InterfereFlashlight());
         if(previewStage<4)Say("stop");
-        yield return new WaitForSeconds(previewStage>=4?.3f:4.8f);
-        if(mirror!=null&&lift!=null&&previewStage<6)
+        yield return new WaitForSeconds(previewStage>=4?.3f:1.5f);
+        Stage=avoidSpins?"Press 3, then hold your view steady for six seconds":"Press 3, then turn around three times";
+        if(mirror!=null&&previewStage<6)StartCoroutine(MirrorAnomaly(mirror));
+        for(float time=0;time<31f&&!story.FatalSequenceActive&&!turns.Complete;)
         {
-            Stage="The reflection stops following";
-            yield return MirrorAnomaly(mirror,previewStage);
+            bool engaged=!scan.phoneOpen&&!scan.documentOpen&&!scan.menuOpen;
+            turns.Observe(Eyes.forward,Time.deltaTime,engaged&&selectedThirdFloor);
+            if(engaged)time+=Time.deltaTime;
+            yield return null;
         }
+        lift.EmergencyFloorPressed=null;
+        if(!turns.Complete&&!story.FatalSequenceActive)Breach("mirror");
         if(story.FatalSequenceActive)yield break;
+        if(turns.Complete)Mark("mirror.followed");
         Stage="Emergency recovery";
         EndRule("mirror");
         foreach(var renderer in displayBits)if(renderer!=null)renderer.enabled=true;
@@ -138,7 +150,7 @@ internal sealed partial class NightFourScene
         }
     }
 
-    IEnumerator MirrorAnomaly(ApartmentMirror mirror,int previewStage)
+    IEnumerator MirrorAnomaly(ApartmentMirror mirror)
     {
         var animator=scan.GetComponentsInChildren<Animator>(true)
             .FirstOrDefault(item=>item.isHuman&&item.avatar!=null);
@@ -149,12 +161,21 @@ internal sealed partial class NightFourScene
         if(towardsCabin.sqrMagnitude<.1f)towardsCabin=-mirror.transform.forward;
         var right=Vector3.Cross(Vector3.up,towardsCabin);
         float ground=lift.cabin.position.y;
-        var whiteAt=new Vector3(reflectionPoint.x,ground,reflectionPoint.z)+towardsCabin*.86f+right*.39f;
-        var apparition=SpawnPartialFigure(whiteAt,towardsCabin,2.58f,mirror.reflectionCamera,true,bend:true);
-        if(apparition!=null)apparition.SetActive(false);
+        var whiteAt=new Vector3(reflectionPoint.x,ground,reflectionPoint.z)+towardsCabin*1.13f+right*.30f;
+        var facingMirror=Vector3.ProjectOnPlane(reflectionPoint-whiteAt,Vector3.up).normalized;
+        var apparition=SpawnPartialFigure(whiteAt,facingMirror,HasshakuPlacement.IndoorHeight,mirror.reflectionCamera,true,bend:true);
+        if(apparition!=null)
+        {
+            var rig=apparition.GetComponentInChildren<Animator>();
+            var hat=apparition.GetComponentsInChildren<Renderer>().FirstOrDefault(part=>part.name=="Hat");
+            var roof=lift.cabin.GetComponentsInChildren<Renderer>().FirstOrDefault(part=>part.name=="Cabin Ceiling");
+            if(rig!=null&&hat!=null&&roof!=null)
+                new HasshakuMotion(rig,null).FitStandingBend(hat,roof.bounds.min.y-.07f,facingMirror);
+            apparition.SetActive(false);
+        }
         Quaternion delayedHead=head!=null?head.localRotation:Quaternion.identity;
         Quaternion delayedChest=chest!=null?chest.localRotation:Quaternion.identity;
-        float turn=0,away=0;
+        float turn=0;
         bool stingerPlayed=false;
         mirror.StageReflection=()=>
         {
@@ -166,14 +187,14 @@ internal sealed partial class NightFourScene
         };
         undo.Add(()=>{if(mirror!=null)mirror.StageReflection=null;});
         StartCoroutine(Flicker(mirror.GetComponentInChildren<Light>(),.2f,.62f));
-        for(float time=0;time<9.2f&&!story.FatalSequenceActive;time+=Time.deltaTime)
+        for(float time=0;time<9.2f&&lift.EmergencyHold&&!story.FatalSequenceActive;time+=Time.deltaTime)
         {
             if(time<2.2f)
             {
                 if(head!=null)delayedHead=Quaternion.Slerp(delayedHead,head.localRotation,Time.deltaTime*2);
                 if(chest!=null)delayedChest=Quaternion.Slerp(delayedChest,chest.localRotation,Time.deltaTime*2);
             }
-            turn=Mathf.Lerp(0,Has("mirror.violation")?-23:28,Mathf.InverseLerp(2,6.4f,time));
+            turn=Mathf.Lerp(0,28,Mathf.InverseLerp(2,6.4f,time));
             if(apparition!=null)
             {
                 bool visible=time>3.3f&&time<8.1f;
@@ -184,20 +205,6 @@ internal sealed partial class NightFourScene
                     var stinger=Sound("Elevator apparition stinger",Eyes.position,
                         Resources.Load<AudioClip>("Audio/Metal Stinger"),.60f,1,spatial:0);
                     if(stinger!=null)stinger.reverbZoneMix=0;
-                }
-            }
-            if(time>2.8f)
-            {
-                Vector3 toMirror=Vector3.ProjectOnPlane(reflectionPoint-Eyes.position,Vector3.up);
-                Vector3 look=Vector3.ProjectOnPlane(Eyes.forward,Vector3.up);
-                bool facing=Vector3.Angle(look,toMirror)<72;
-                away=facing?0:away+Time.deltaTime;
-                if(away>.65f&&!Has("mirror.violation"))
-                {
-                    Sound("Something at the cabin doors",Eyes.position+towardsCabin*.65f,
-                        Resources.Load<AudioClip>("Audio/Entity/CRT Presence"),.76f,5);
-                    if(apparition!=null)apparition.transform.position-=right*.48f;
-                    Breach("mirror");
                 }
             }
             yield return null;
@@ -357,16 +364,15 @@ internal sealed partial class NightFourScene
             Sound("Corridor light relay",extinguished[i].transform.position,Metal,.37f,8);
             yield return new WaitForSeconds(.52f);
         }
-        float linger=0;
         for(float t=0;t<12;t+=Time.deltaTime)
         {
             float progress=(Feet.z-start)*direction;
             if(progress>2.35f||Mathf.Abs(Feet.y-corridorStart.y)>.8f)break;
-            linger=progress<.30f?linger+Time.deltaTime:0;
-            if(t>1.8f&&(progress< -1.55f||linger>6.2f))
+            if(t>1.8f&&progress< -1.55f)
             {
                 Sound("Something close in the dark",Eyes.position-Eyes.forward*.8f,media?.breathing,.68f,7);
                 Breach("dark");
+                if(story.FatalSequenceActive)yield break;
                 yield return new WaitForSeconds(1.1f);
                 break;
             }
@@ -390,7 +396,8 @@ internal sealed partial class NightFourScene
         Stage="The presence passes";
         var figure=SpawnPartialFigure(entry,along,HasshakuPlacement.IndoorHeight,null,true,bend:true);
         float downTime=0,upTime=0;
-        bool lowered=false,covered=false;
+        bool covered=false;
+        Vector3 previousFeet=Feet;
         int step=0;
         for(float time=0;time<13&&!story.FatalSequenceActive;time+=Time.deltaTime)
         {
@@ -399,15 +406,20 @@ internal sealed partial class NightFourScene
             if(time>step*.99f&&step<9){Footstep(point,step,.85f);step++;}
             if(step==4)step++; // Preserve the original footstep timing without replaying the vocalization.
             score.SetProximity(1-Mathf.Clamp01(Vector3.Distance(point,Feet)/4));
-            bool down=Vector3.Dot(Eyes.forward,Vector3.down)>.58f;
-            lowered|=down;
-            downTime=down?downTime+Time.deltaTime:0;
-            upTime=down?0:upTime+Time.deltaTime;
-            covered|=downTime>=6;
+            var stride=Vector3.ProjectOnPlane(Feet-previousFeet,Vector3.up);
+            previousFeet=Feet;
+            bool still=stride.magnitude<=.003f+Time.deltaTime*.23f;
+            bool down=Vector3.Dot(Eyes.forward,Vector3.down)>.51f;
+            bool eligible=still&&down&&!scan.phoneOpen&&!scan.documentOpen;
+            downTime=eligible?downTime+Time.deltaTime:0;
+            bool near=Vector3.ProjectOnPlane(point-Feet,Vector3.up).sqrMagnitude<2.25f;
+            upTime=near&&Eyes.forward.y>.42f?upTime+Time.deltaTime:0;
+            if(!covered&&downTime>=6){covered=true;Mark("po.followed");}
             if(covered&&time>8.1f)break;
-            if(!Has("po.violation")&&time>2.1f&&upTime>(lowered?.62f:3.0f)&&!covered)
+            if(!Has("po.violation")&&time>2.1f&&upTime>.38f&&!covered)
             {
                 Breach("po");
+                if(story.FatalSequenceActive)yield break;
                 score.Reveal(.87f);
             }
             yield return null;

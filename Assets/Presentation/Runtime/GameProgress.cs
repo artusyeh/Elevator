@@ -9,6 +9,7 @@ public sealed class ChapterProgress
     public int version=1,currentNight=1,highestCompletedNight;
     public bool gameCompleted;
     public List<string> storyFlags=new List<string>();
+    public List<PhoneStoryMessage> phoneHistory=new List<PhoneStoryMessage>();
 }
 
 public static class GameProgress
@@ -30,6 +31,7 @@ public static class GameProgress
                 save.highestCompletedNight<0||save.highestCompletedNight>7||
                 save.currentNight!=Mathf.Min(7,save.highestCompletedNight+1)||save.gameCompleted!=(save.highestCompletedNight==7))return false;
             save.storyFlags??=new List<string>();
+            save.phoneHistory??=new List<PhoneStoryMessage>();
             progress=save;
             return true;
         }
@@ -37,7 +39,7 @@ public static class GameProgress
         {return false;}
     }
     public static bool NewGame()=>Write(new ChapterProgress());
-    public static bool Finish(int night,IEnumerable<string> flags)
+    public static bool Finish(int night,IEnumerable<string> flags,IEnumerable<PhoneStoryMessage> messages=null)
     {
         if(!TryRead(out var progress))progress=new ChapterProgress();
         if(night!=progress.currentNight)return false;
@@ -45,6 +47,7 @@ public static class GameProgress
         progress.currentNight=Mathf.Min(night+1,7);
         progress.gameCompleted=night==7;
         foreach(var flag in flags)if(!progress.storyFlags.Contains(flag))progress.storyFlags.Add(flag);
+        if(messages!=null)progress.phoneHistory=new List<PhoneStoryMessage>(messages);
         return Write(progress);
     }
     static bool Write(ChapterProgress progress)

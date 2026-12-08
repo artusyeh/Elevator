@@ -19,8 +19,9 @@ MonoBehaviour:
   startSeconds: 78600
   startingBattery: 100
   openingLines:
-  - Alright. Night two.
-  - Hopefully tonight goes a little smoother.
+  - 'I barely slept last night.'
+  - 'Probably just not used to working this late.'
+  - 'Five more after tonight.'
   openingLineSeconds: 3.1
   fadeSeconds: 1.4
   history: []

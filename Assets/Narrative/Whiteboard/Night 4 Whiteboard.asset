@@ -26,8 +26,8 @@ MonoBehaviour:
     ink: 1
     paper: 0
     crossedOut: 0
-  - text: 1. If the elevator stops between floors, face the mirror. If your reflection
-      stops copying you, stay still until the elevator moves again.
+  - text: 1. If wet footprints point upward while you are descending the stairs,
+      do NOT continue downward.
     area:
       serializedVersion: 2
       x: 46
@@ -39,8 +39,8 @@ MonoBehaviour:
     ink: 0
     paper: 0
     crossedOut: 0
-  - text: 2. If you see wet footprints pointing up as you're going down the stairs,
-      go back to the previous landing.
+  - text: 2. If you hear Po... Po... Po..., stand still and look down at the floor
+      for six seconds.
     area:
       serializedVersion: 2
       x: 46
@@ -52,8 +52,8 @@ MonoBehaviour:
     ink: 0
     paper: 0
     crossedOut: 0
-  - text: 3. If you hear 'Po... Po... Po...', look at the floor for at least six
-      seconds. Don't look up, even if you feel someone beside you.
+  - text: 3. If the elevator suddenly stops between floors, press the button for
+      Floor 3 and turn around three full times.
     area:
       serializedVersion: 2
       x: 46
@@ -65,8 +65,8 @@ MonoBehaviour:
     ink: 0
     paper: 0
     crossedOut: 0
-  - text: 4. If the corridor lights go out behind you, keep going toward the nearest
-      light. Don't enter an unlit room.
+  - text: 4. If the lights begin switching off behind you, continue toward the nearest
+      illuminated area.
     area:
       serializedVersion: 2
       x: 46
@@ -78,7 +78,7 @@ MonoBehaviour:
     ink: 0
     paper: 0
     crossedOut: 0
-  - text: 5. If you hear an infant crying, leave the area immediately.
+  - text: 5. If you hear an infant crying, leave immediately.
     area:
       serializedVersion: 2
       x: 46
@@ -90,7 +90,7 @@ MonoBehaviour:
     ink: 0
     paper: 0
     crossedOut: 0
-  - text: 6. Do not remove protective salt or paper charms from occupied rooms.
+  - text: 6. Do not remove the protective salt or paper charms from Room 503.
     area:
       serializedVersion: 2
       x: 46
@@ -102,7 +102,7 @@ MonoBehaviour:
     ink: 0
     paper: 0
     crossedOut: 0
-  - text: 7. Ignore maintenance calls received at 2:13 AM.
+  - text: 7. If you receive a maintenance call at 2:00 AM, ignore it.
     area:
       serializedVersion: 2
       x: 46

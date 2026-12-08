@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 
 [DefaultExecutionOrder(450)]
 internal sealed class HorrorEffects : MonoBehaviour
@@ -21,6 +22,9 @@ internal sealed class HorrorEffects : MonoBehaviour
     Canvas blackout;
     float cinematicTime;
     ConsumptionTendrils tendrils;
+    DeathCinematic deathCinematic;
+    static readonly HashSet<string> SeenDeaths = new();
+    bool deathPlaying, skipRequested;
     Camera cameraView;
     AlleyStudy.AkiPlayerVisual playerVisual;
     Vector3 eyePosition;
@@ -35,7 +39,8 @@ internal sealed class HorrorEffects : MonoBehaviour
     Vector3 trailDirection;
     float followPhase, followDistance, tail, previousPhase;
     bool wasWalking;
-    internal bool CinematicRunning => tendrils != null;
+    internal bool CinematicRunning => deathPlaying;
+    internal void RequestSkip()=>skipRequested=true;
 
     public void UpdateSuspension(bool value)
     {
@@ -242,14 +247,18 @@ internal sealed class HorrorEffects : MonoBehaviour
         gait=null;
     }
 
-    public void PlayDeath(StoryDirector story,HorrorProfile profile,HorrorEncounter encounter,Action finished)
+    public void PlayDeath(StoryDirector story,HorrorProfile profile,HorrorEncounter encounter,DeathVariant variant,
+        DeathCamera? cameraOverride,Action finished,string attackMotion=null,Vector3? attacker=null)
     {
         StopPulse();
         EnsureFx();
-        playback=StartCoroutine(Death(story,profile,encounter,finished));
+        skipRequested=false;
+        deathPlaying=true;
+        playback=StartCoroutine(Death(story,profile,encounter,variant,cameraOverride,finished,attackMotion,attacker));
     }
 
-    IEnumerator Death(StoryDirector story,HorrorProfile profile,HorrorEncounter encounter,Action finished)
+    IEnumerator Death(StoryDirector story,HorrorProfile profile,HorrorEncounter encounter,DeathVariant variant,
+        DeathCamera? cameraOverride,Action finished,string attackMotion,Vector3? attacker)
     {
         var scanner=InteractionScanner.Active;
         cameraView=scanner?.eyes;
@@ -258,7 +267,7 @@ internal sealed class HorrorEffects : MonoBehaviour
         story.Presentation.Restrict(true);
         var phone=FindFirstObjectByType<PhoneControls>();
         if(phone!=null){phone.SetOpen(false);phone.SetFlashlight(false);}
-        if(cameraView==null){finished();yield break;}
+        if(cameraView==null){deathPlaying=false;finished();yield break;}
 
         var view=cameraView.transform;
         eyePosition=view.localPosition;
@@ -279,9 +288,47 @@ internal sealed class HorrorEffects : MonoBehaviour
         playerVisual=scanner.GetComponent<AlleyStudy.AkiPlayerVisual>();
         if(playerVisual!=null)playerVisual.SetCinematicCamera(true);
         var momentum=body!=null?Vector3.ProjectOnPlane(body.velocity,Vector3.up):Vector3.zero;
-        tendrils=new ConsumptionTendrils(cameraView,scanner.transform);
         blackout=PresentationUI.Canvas(gameObject,1100);
         var shade=PresentationUI.Ink(PresentationUI.Fill("Closing darkness",blackout.transform),null,Color.clear);
+        var perspective=cameraOverride??variant.camera;
+        bool previouslySeen=SeenDeaths.Contains(variant.id);
+        if(previouslySeen)
+        {
+            var hint=PresentationUI.Rect("Skip death cinematic",blackout.transform,Vector2.right,Vector2.right,
+                new Vector2(-190,57),new Vector2(290,36));
+            PresentationUI.Text(hint,GameTypography.Current?.regular,"[Space] Skip",24,
+                new Color(.73f,.72f,.67f),TextAnchor.MiddleRight);
+        }
+        if(!variant.tendrils)
+        {
+            deathCinematic=new DeathCinematic(story,scanner,playerVisual,variant,perspective,blackout.transform,attackMotion,attacker);
+            float duration=Mathf.Max(1,variant.seconds);
+            for(float time=0;time<duration;time+=Mathf.Min(Time.unscaledDeltaTime,.13f))
+            {
+                if(SkippingDeath(previouslySeen))break;
+                float t=time/duration;
+                deathCinematic.Animate(t);
+                SetPerception(Mathf.SmoothStep(.03f,1,t),variant.mirror?.96f:.72f);
+                if(perspective==DeathCamera.Surveillance)color.saturation.value=-84;
+                muffle.cutoffFrequency=Mathf.Lerp(18000,900,t*t);
+                float cut=perspective==DeathCamera.FirstPerson?0:1-Mathf.InverseLerp(.025f,.17f,time);
+                float blackoutAmount=Mathf.SmoothStep(0,1,Mathf.InverseLerp(variant.blackoutAt,.99f,t));
+                shade.color=new Color(.005f,.004f,.004f,Mathf.Max(cut,blackoutAmount));
+                yield return null;
+            }
+            shade.color=Color.black;
+            yield return null;
+            deathCinematic.Dispose();
+            deathCinematic=null;
+            FinishDeath(variant,finished);
+            yield break;
+        }
+        tendrils=new ConsumptionTendrils(cameraView,scanner.transform);
+        if(perspective!=DeathCamera.FirstPerson)
+        {
+            playerVisual?.SetExternalDeathCamera(true);
+            deathCinematic=new DeathCinematic(story,scanner,playerVisual,variant,perspective,blackout.transform);
+        }
         var eyelidRect=PresentationUI.Fill("Eyelids",blackout.transform);
         var eyelids=eyelidRect.gameObject.AddComponent<DeathEyelids>();
         eyelids.raycastTarget=false;
@@ -291,10 +338,14 @@ internal sealed class HorrorEffects : MonoBehaviour
         if(encounter?.deathIntro!=null)voice.PlayOneShot(encounter.deathIntro,NarrativeSfx.Level(.6f));
         var breath=profile.breathing!=null?profile.breathing:Sound(HorrorSensoryStyle.Breath);
         float intro=Mathf.Clamp(encounter?.deathIntroSeconds??.7f,0,1.6f);
-        float total=Mathf.Clamp(profile.deathSeconds,8,10);
+        float total=Mathf.Clamp(variant.id=="G06"?profile.deathSeconds:variant.seconds,8,10);
         float nextBreath=intro*.5f, lastTime=0;
+        bool hitFloor=false;
+        var groundImpact=Resources.Load<AudioClip>("Audio/Extinguisher Floor Impact");
+        var surfacePressure=Resources.Load<AudioClip>("Audio/Entity/Window Pressure");
         for(float time=0;time<total;time+=Mathf.Min(Time.unscaledDeltaTime,.13f))
         {
+            if(SkippingDeath(previouslySeen))break;
             float t=Mathf.Clamp01((time-intro)/(total-intro));
             float drop=Mathf.SmoothStep(0,1,Mathf.InverseLerp(profile.collapseWindow.x,profile.collapseWindow.y,t));
             float floorFall=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.57f,.88f,t));
@@ -304,25 +355,32 @@ internal sealed class HorrorEffects : MonoBehaviour
             float shudder=Mathf.Sin(t*48)*.38f*Mathf.Sin(t*Mathf.PI)*GameOptions.Current.shake;
             float bow=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.43f,.87f,t));
             float roll=2.8f*drop+shudder*.5f-25*floorFall*(playerVisual!=null?playerVisual.DeathLeanSide:1);
-            view.localRotation=eyeRotation*Quaternion.Euler(4f*drop+11f*bow-8*floorFall+shudder,1.1f*drop,roll);
+            view.localRotation=eyeRotation*Quaternion.Euler(8f*drop+17f*bow-10*floorFall+shudder,5.5f*drop-7f*floorFall,roll);
             cameraView.fieldOfView=Mathf.Lerp(fieldOfView,fieldOfView*.89f,Mathf.SmoothStep(0,1,t));
             SetPerception(Mathf.SmoothStep(.03f,1,t),.72f);
             muffle.cutoffFrequency=Mathf.Lerp(17000,440,Mathf.Pow(t,.56f));
             if(time<.85f&&body!=null&&body.enabled&&!scanner.GetComponent<AlleyStudy.AlleyWalker>().seated)
                 body.Move(momentum*(Mathf.Clamp01(1-time/.85f)*Mathf.Min(.05f,time-lastTime)));
             cinematicTime=t;
+            deathCinematic?.Animate(t,false);
             float darkness=Mathf.SmoothStep(0,1,Mathf.InverseLerp(profile.darknessWindow.x,profile.darknessWindow.y,t));
             float closure=0;
             if(!reducedFlashing)
             {
-                float first=Blink(t,.48f,.502f,.511f,.564f)*.61f;
-                float second=Blink(t,.647f,.680f,.697f,.773f)*.86f;
-                float finalClose=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.81f,.97f,t));
+                float first=Blink(t,.48f,.506f,.512f,.551f)*.43f;
+                float second=Blink(t,.655f,.685f,.697f,.761f)*.66f;
+                float finalClose=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.86f,.98f,t));
                 closure=Mathf.Max(first,Mathf.Max(second,finalClose));
                 darkness=Mathf.Max(darkness,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.93f,1,closure)));
             }
             shade.color=new Color(.006f,.004f,.004f,darkness);
             eyelids.SetClosure(closure);
+            if(!hitFloor&&t>=.61f)
+            {
+                hitFloor=true;
+                if(groundImpact!=null)voice.PlayOneShot(groundImpact,.52f);
+                if(surfacePressure!=null)voice.PlayOneShot(surfacePressure,.31f);
+            }
             if(time>=nextBreath&&t<.87f)
             {
                 voice.pitch=Mathf.Lerp(.96f,.74f,t);
@@ -335,6 +393,19 @@ internal sealed class HorrorEffects : MonoBehaviour
         if(playerVisual!=null)playerVisual.SetDeathPose(1);
         shade.color=Color.black;
         yield return null;
+        deathCinematic?.Dispose();
+        deathCinematic=null;
+        tendrils?.Dispose();
+        tendrils=null;
+        FinishDeath(variant,finished);
+    }
+
+    bool SkippingDeath(bool seen)=>skipRequested||seen&&Keyboard.current?.spaceKey.wasPressedThisFrame==true;
+
+    void FinishDeath(DeathVariant variant,Action finished)
+    {
+        SeenDeaths.Add(variant.id);
+        deathPlaying=false;
         playback=null;
         finished();
         if(blackout!=null)blackout.gameObject.SetActive(false);
@@ -344,6 +415,7 @@ internal sealed class HorrorEffects : MonoBehaviour
     void LateUpdate()
     {
         if(tendrils!=null)tendrils.Animate(cinematicTime);
+        deathCinematic?.FrameCamera();
     }
 
     static float Blink(float time,float begin,float shut,float release,float open)
@@ -388,9 +460,13 @@ internal sealed class HorrorEffects : MonoBehaviour
     public void ResetEffects()
     {
         StopPulse();
+        deathPlaying=false;
+        skipRequested=false;
         suspended=false;
         cinematicTime=0;
         if(tendrils!=null){tendrils.Dispose();tendrils=null;}
+        deathCinematic?.Dispose();
+        deathCinematic=null;
         if(blackout!=null){Destroy(blackout.gameObject);blackout=null;}
         if(cameraView!=null)
         {

@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 078f9375ebdb4d4c87386fc06dd0f05f, type: 3}
+  m_Name: Night 5 Encounters
+  m_EditorClassIdentifier: 
+  encounters: []
+  recovery:
+    area: office.zone
+    steps:
+    - work
+    - return
+    - returnkey
+    - telephone
+    - report
+    unsafeSignal: 
+    pointsPerMinute: 6
+  breathing: {fileID: 0}
+  distantVocalization: {fileID: 0}
+  minorCorruption: 25
+  moderateCorruption: 60
+  deathOverrides: []
+  deathSeconds: 9
+  collapseWindow: {x: 0.14, y: 0.58}
+  darknessWindow: {x: 0.84, y: 0.995}
+  bands:
+  - minimum: 30
+    interval: {x: 18, y: 32}
+    intensity: 0.24
+    seconds: 1.8
+    effects: 0000000001000000
+  - minimum: 60
+    interval: {x: 12, y: 24}
+    intensity: 0.48
+    seconds: 1.8
+    effects: 0200000004000000
+  - minimum: 80
+    interval: {x: 8, y: 16}
+    intensity: 0.68
+    seconds: 2.6
+    effects: 040000000000000002000000

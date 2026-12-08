@@ -6,6 +6,13 @@ using UnityEngine;
 [Serializable]public class NarrativeDoorState{public string binding;public bool locked,open;}
 [Serializable]public class NarrativeActorState{public string binding;public Vector3 position;public int waypoint;public bool walking;}
 [Serializable]public class HorrorObjectState{public string binding;public bool active,locked,open,gateLocked,gateOpen;public Vector3 position;public Quaternion rotation;}
+[Serializable]public class RetryDoorState{public string kind,name;public Vector3 position;public bool locked,open;}
+[Serializable]public class RetryPatrolState
+{
+    public int floor,waypoint,mode;
+    public Vector3 position,forward,lastKnown;
+    public float remaining;
+}
 [Serializable]public class NightState
 {
     public int version=3,night=1,index,highestCompletedNight;
@@ -17,6 +24,7 @@ using UnityEngine;
     public bool hasManagementNotice;
     public string managementNoticeTitle,managementNotice;
     public int elevatorFloor=1;
+    public float retryElevatorDoors=-1;
     public bool playerInElevator;
     public Vector3 playerCabinLocal;
     public string scene="Alley",report="",dockId;
@@ -35,4 +43,9 @@ using UnityEngine;
     public List<NarrativeActorState> actors=new List<NarrativeActorState>();
     public List<HorrorObjectState> horrorObjects=new List<HorrorObjectState>();
     public bool horrorLighting, captureHorrorLighting;
+    public List<RetryDoorState> retryDoors=new List<RetryDoorState>();
+    public RetryPatrolState retryPatrol;
+    public PhoneApplications.Page retryPhonePage;
+    public bool retryFlashlight;
+    public bool validateRetryArrival;
 }

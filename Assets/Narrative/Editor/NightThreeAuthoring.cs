@@ -81,15 +81,7 @@ public static partial class ApartmentBuilder
 
     static void AuthorThirdNightBoard(ShiftBoardContent board)
     {
-        string[] rules={
-            "Room 502 is vacant. Do not accept deliveries on behalf of its residents. If you hear conversation or movement inside, do not investigate.",
-            "If you see a tall woman in white on CCTV, immediately switch to another channel. Do not zoom in or return to that feed until the abnormal activity has ended.",
-            "If an arriving elevator produces banging sounds from inside, do not enter, even if someone is asking for help.",
-            "There are no cameras inside the security office. If a monitor displays the room you are currently in, switch off that feed.",
-            "There are no infants living in this building. If you hear one crying, leave the area immediately.",
-            "If you find your own name in the visitor register, do not fill in a departure time.",
-            "If a maintenance request has already been marked as completed before you perform it, report the discrepancy. Do not enter the room until you receive confirmation."
-        };
+        string[] rules=NightRegulations.For(3).Select(rule=>rule.text).ToArray();
         var header=new ShiftBoardContent.Entry{text="15 NOV   /   NIGHT HANDOVER",letteringSize=49,
             area=new Rect(45,22,1100,64),ink=ShiftBoardContent.Ink.Blue};
         board.entries=new[]{header}.Concat(rules.Select((rule,i)=>new ShiftBoardContent.Entry{
@@ -105,7 +97,7 @@ public static partial class ApartmentBuilder
             J("noise","Follow up the noise complaint","4F · Room 404","Speak with the family in 404 about the television complaint. Check in again when the corridor is quiet.","Day staff","n3.404.first","n3.404.done"),
             J("yuri","Speak with Yuri","5F · Room 503","Yuri reported more noise from the direction of the vacant flat. Speak with her; leave 502 alone.","Resident follow-up","n3.yuri.done"),
             J("protection","Check in with Mrs. Sato","2F · 201 / 5F · 503","Speak with Mrs. Sato. Inspect the salt and paper at 201, and the paper at 503.","Mrs. Sato","n3.sato.done","n3.protection.201","n3.protection.201.salt","n3.protection.503"),
-            J("cctv","Inspect the CCTV faults","Security office","Check the monitors at the desk. Switch away if you see someone on the fourth-floor feed. If a monitor shows the office from an unfamiliar angle, use Switch off feed.","Day staff","n3.cctv.burst","n3.cctv.white.done","n3.cctv.office.done"),
+            J("cctv","Inspect the CCTV faults","Security office","Check the monitors at the desk. Record signal interruptions or images from an unlisted camera.","Day staff","n3.cctv.burst","n3.cctv.white.done","n3.cctv.office.done"),
             J("storage","Move the former guard's belongings","Security office → 6F · 602","Pack and pick up the box at the office desk. Borrow the Room 602 key. Open the gate and door, then put the box down inside 602.","Supervisor","n3.storage.packed","n3.storage.carried","n3.storage.done"),
             J("records","Review the register and maintenance records","Security office","Read the visitor register, then report the Room 502 entry from the slip on the desk or this task.","Night handover","n3.register.seen","n3.records.reviewed","n3.records.reported"),
             J("patrol","Patrol the residential floors","2F–6F · Corridors","Walk the residential corridors and handle any outstanding visitors at reception.","Night rounds",Enumerable.Range(2,5).Select(f=>"n3.patrol."+f).ToArray()),
@@ -133,14 +125,22 @@ public static partial class ApartmentBuilder
         time.freezePhoneUntilEnd=true;
         time.phoneChoiceDialogue="n3.passenger";
         time.onPhoneLowered=new[]{Action(NarrativeActionKind.SetFlag,"n3.time.lowered",value:true)};
+        var alley=E("n3.alley",new HorrorRule{id="approach",test=HorrorRuleTest.Interact,
+            target="n3.alley.approach",penalty=HorrorPenalty.Fatal,deathVariant="A01"});
+        alley.step="arrival";alley.retryOnTrigger=true;
+        var banging=Rule("enter",HorrorRuleTest.EnterArea,"n3.banging.cabin",HorrorPenalty.Major,"n3.banging.violation");
+        banging.deathVariant="E01";
+        var officeFeed=Rule("watch",HorrorRuleTest.Interact,"n3.officefeed.watch",HorrorPenalty.Moderate,"n3.officefeed.violation");
+        officeFeed.deathVariant="O01";
         profile.encounters=new[]{
+            alley,
             E("n3.infant",Rule("approach",HorrorRuleTest.Interact,"n3.infant.approach",HorrorPenalty.Moderate,"n3.infant.violation")),
             E("n3.time",time),
-            E("n3.banging",Rule("enter",HorrorRuleTest.EnterArea,"n3.banging.cabin",HorrorPenalty.Major,"n3.banging.violation")),
-            E("n3.white",Rule("watch",HorrorRuleTest.Interact,"n3.white.watch",HorrorPenalty.Major,"n3.white.violation"),
-                Rule("zoom",HorrorRuleTest.Interact,"n3.white.zoom",HorrorPenalty.Major,"n3.white.violation"),
-                Rule("return",HorrorRuleTest.Interact,"n3.white.return",HorrorPenalty.Major,"n3.white.violation")),
-            E("n3.officefeed",Rule("watch",HorrorRuleTest.Interact,"n3.officefeed.watch",HorrorPenalty.Major,"n3.officefeed.violation")),
+            E("n3.banging",banging),
+            E("n3.white",Rule("watch",HorrorRuleTest.Interact,"n3.white.watch",HorrorPenalty.Moderate,"n3.white.violation"),
+                Rule("zoom",HorrorRuleTest.Interact,"n3.white.zoom",HorrorPenalty.Moderate,"n3.white.violation"),
+                Rule("return",HorrorRuleTest.Interact,"n3.white.return",HorrorPenalty.Moderate,"n3.white.violation")),
+            E("n3.officefeed",officeFeed),
             E("n3.register",Rule("write",HorrorRuleTest.Interact,"n3.register.write",HorrorPenalty.Moderate,"n3.register.violation"))
         };
         profile.breathing=StoryAudio("Faint Breathing");

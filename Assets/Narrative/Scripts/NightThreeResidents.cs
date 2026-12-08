@@ -10,12 +10,16 @@ internal sealed partial class NightThreeScene
     static readonly Vector3 mailboxes=new Vector3(1.50f,.04f,3.2f);
     NarrativeActor sato,yuri,passenger;
     RoomAccessLock satoEntrance,yuriEntrance,noiseEntrance;
+    Transform vacantDoorway;
     bool satoAnswering,yuriAnswering,noiseAnswering;
     bool yuriTrip,passengerTrip,yuriNearDoor,passengerAboard,passengerFastTalk;
     float infantReadyAt,liftEntryReadyAt,passengerEndedAt,passengerBoardedAt;
     Vector3 infantStart;
+    bool vacantVoiceActive;
+    string vacantVoiceRetry;
     AudioSource cry,breath;
     bool previousMoving;
+    float lastLiftArrival=float.NegativeInfinity;
     Transform[] mailboxDoors=System.Array.Empty<Transform>();
     Transform regularLeaf,regularHandle;
     readonly System.Collections.Generic.List<AudioLowPassFilter> cabinFilters=new();
@@ -28,6 +32,9 @@ internal sealed partial class NightThreeScene
         satoEntrance=doors.FirstOrDefault(door=>door.roomNumber=="201");
         yuriEntrance=doors.FirstOrDefault(door=>door.roomNumber=="503");
         noiseEntrance=doors.FirstOrDefault(door=>door.roomNumber=="404");
+        var vacantLock=doors.FirstOrDefault(door=>door.roomNumber=="502");
+        vacantDoorway=vacantLock!=null?vacantLock.transform:SceneObjects<Transform>()
+            .FirstOrDefault(item=>item.name=="502 Doorway - Vacant");
         if(sato!=null)sato.gameObject.SetActive(false);
         if(yuri!=null)yuri.gameObject.SetActive(false);
         var satoKnock=AddTarget("Knock on Room 201",new Vector3(-1.77f,3.95f,2.23f),new Vector3(.25f,1.4f,.73f),
@@ -41,6 +48,13 @@ internal sealed partial class NightThreeScene
         satoEntrance?.BindKnock(satoKnock);
         yuriEntrance?.BindKnock(yuriKnock);
         noiseEntrance?.BindKnock(first404,followUp404);
+        if(vacantDoorway!=null)
+        {
+            var at=vacantDoorway.position;
+            var reply=AddTarget("Answer the voice behind 502",at-Vector3.right*Mathf.Sign(at.x)*.20f+Vector3.up*1.18f,
+                new Vector3(.25f,.8f,.63f),()=>vacantVoiceActive,AnswerVacantRoom);
+            vacantLock?.BindKnock(reply);
+        }
         noiseEntrance?.SetKnockFeedback(()=>
             Has("n3.404.first")&&!Has("horror.complete.n3.infant")?
                 "Check farther along the fourth-floor corridor, then come back to 404.":null);
@@ -53,16 +67,21 @@ internal sealed partial class NightThreeScene
         {
             bool ground=room==201;
             if(!ground&&yuriEntrance==null)continue;
-            var point=ground?ofuda201.position:ProtectivePaper.BesideRoom503Door(transform,yuriEntrance.transform.position).position;
-            AddTarget("Check protective materials · "+room,point+Vector3.right*.06f,new Vector3(.22f,.48f,.32f),
-                ()=>AtWork&&!Has("n3.protection."+room),()=>CheckProtection(room));
+            var paper=ground?ofuda201:ProtectivePaper.BesideRoom503Door(transform,yuriEntrance.transform.position);
+            bool missing=!ground&&!Has("n3.protection."+room);
+            if(missing)paper.gameObject.SetActive(false);
+            AddTarget((missing?"Replace missing charm · ":"Check protective materials · ")+room,
+                paper.position+Vector3.right*.06f,new Vector3(.22f,.48f,.32f),
+                ()=>AtWork&&!Has("n3.protection."+room),()=>CheckProtection(room,paper));
         }
     }
 
-    void CheckProtection(int room)
+    void CheckProtection(int room,Transform paper)
     {
+        bool replaced=!paper.gameObject.activeSelf;
+        paper.gameObject.SetActive(true);
         Mark("n3.protection."+room);
-        story.Presentation.Notify(room==201?"The paper charm is still in place.":"Yuri left the paper where Mrs. Sato asked.");
+        story.Presentation.Notify(replaced?"I put a fresh charm by the door.":"The paper charm is still in place.");
     }
 
     NarrativeActor Resident(string name,string resource,Vector3 position,float height)
@@ -225,6 +244,11 @@ internal sealed partial class NightThreeScene
     {
         int floor=Floor;
         if(!Ready||noiseAnswering)return;
+        if(floor==5&&vacantDoorway!=null&&Has("n3.yuri.done")&&!Has("n3.502.voice.done")&&Near(vacantDoorway.position,2.9f))
+        {
+            StartEvent("N3-502-VOICE",VacantRoomVoice());
+            return;
+        }
         if(floor==4&&Has("n3.404.first")&&!Has("horror.complete.n3.infant")&&Time.time>=infantReadyAt&&
             (Near(AtFloor(infantSource,4),2.9f)||Near(flat404,1.5f))&&StartRule("n3.infant"))
         {
@@ -236,6 +260,28 @@ internal sealed partial class NightThreeScene
         }
         if(floor==1&&walking&&Near(mailboxes,2.3f)&&story.FinishedWorkCount>=2&&!Has("n3.mail.done"))
             StartEvent("N3-10",MailboxImpact());
+    }
+
+    IEnumerator VacantRoomVoice()
+    {
+        vacantVoiceRetry=story.CaptureHorrorCheckpoint(null,System.Array.Empty<string>(),"Before the voice behind the vacant door");
+        Stage="A voice behind Room 502";
+        var door=vacantDoorway.position;
+        var at=door+Vector3.up*1.25f+Vector3.right*Mathf.Sign(door.x)*.17f;
+        Sound("Breath behind the vacant door",at,media?.breathing,.47f,5);
+        story.Presentation.Say("Behind Room 502","Aki? Wait. It's me.",3.2f);
+        vacantVoiceActive=true;
+        for(float time=0;time<17f&&Near(door,4.2f)&&!story.FatalSequenceActive;time+=Time.deltaTime)
+            yield return null;
+        vacantVoiceActive=false;
+        if(!story.FatalSequenceActive)Mark("n3.502.voice.done");
+    }
+
+    void AnswerVacantRoom()
+    {
+        if(!vacantVoiceActive)return;
+        vacantVoiceActive=false;
+        story.LethalViolation("G01",vacantVoiceRetry);
     }
 
     IEnumerator InfantCry()
@@ -338,7 +384,14 @@ internal sealed partial class NightThreeScene
     void UpdateLiftEvents()
     {
         if(lift==null||transport==null)return;
-        bool arrived=previousMoving&&!lift.Moving;
+        if(story.ActiveRuleId=="n3.banging")
+        {
+            // Retry restores the already-arrived cabin, so there is no new arrival callback.
+            if(!RunningSequence)StartEvent("N3-09",BangingLift());
+            return;
+        }
+        if(lift.Moving)lastLiftArrival=float.NegativeInfinity;
+        else if(previousMoving)lastLiftArrival=Time.time;
         previousMoving=lift.Moving;
         UpdatePassenger();
         if(!Ready||!ClearNpc||yuriTrip||passengerTrip)return;
@@ -352,10 +405,13 @@ internal sealed partial class NightThreeScene
                 !Has("n3.preview.banging")&&Time.time>liftEntryReadyAt)
                 QueuePassenger(lift.currentFloor);
         }
-        else if(arrived&&!lift.IsInside(scan.transform)&&Near(transport.HallPoint(lift.currentFloor),3)&&
+        else if(Time.time-lastLiftArrival<3&&!lift.IsInside(scan.transform)&&Near(transport.HallPoint(lift.currentFloor),3)&&
             Time.time>passengerEndedAt+15&&(story.FinishedWorkCount>=3||Has("n3.preview.banging"))&&
             !Has("horror.complete.n3.banging")&&StartRule("n3.banging"))
+        {
+            lastLiftArrival=float.NegativeInfinity;
             StartEvent("N3-09",BangingLift());
+        }
     }
 
     void QueueYuri(int floor)
@@ -467,6 +523,7 @@ internal sealed partial class NightThreeScene
         Stage="Banging at the landing";
         int floor=lift.currentFloor;
         bool punished=false;
+        bool warnedOutside=false;
         var lights=lift.cabin.GetComponentsInChildren<Light>();
         var previous=lights.Select(l=>l.intensity).ToArray();
         var panels=new[]{lift.cabinLeft,lift.cabinRight}.Where(t=>t!=null).ToArray();
@@ -480,9 +537,17 @@ internal sealed partial class NightThreeScene
             if(banging!=null)banging.volume=NarrativeSfx.Level(t<3?.55f:.42f);
             for(int i=0;i<panels.Length;i++)panels[i].localRotation=mounts[i]*Quaternion.Euler(0,Mathf.Sin(t*84)*.8f,0);
             if(t>1.1f&&t-Time.deltaTime<=1.1f)story.PlayDialogue("n3.banging");
-            if(lift.IsInside(scan.transform)&&!punished)
+            bool inside=lift.IsInside(scan.transform);
+            if(t>.70f&&!inside)warnedOutside=true;
+            if(inside&&warnedOutside&&!punished)
             {
                 story.Publish(StoryEventKind.AreaEntered,"n3.banging.cabin");
+                if(story.FatalSequenceActive)
+                {
+                    StopSource(ref banging);
+                    for(int i=0;i<panels.Length;i++)panels[i].localRotation=mounts[i];
+                    yield break;
+                }
                 punished=Has("n3.banging.violation");
                 if(punished)
                 {

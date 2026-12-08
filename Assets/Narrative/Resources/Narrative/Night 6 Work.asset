@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7b77c3a8ce00bf40b613b127286bd67, type: 3}
+  m_Name: Night 6 Work
+  m_EditorClassIdentifier: 
+  assignments:
+  - id: n6.patrol
+    time: 
+    title: Check the upper corridor
+    location: "5F \xB7 Room 503"
+    description: Check the hall outside 503. There is no need to open the gate.
+    status: 3
+    reportReference: 
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n6.patrol.checked
+      interaction:
+        kind: 0
+        target: n6.patrol.checked
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n6.office
+    time: 
+    title: Check the office protection
+    location: "1F \xB7 Security office"
+    description: Return to the office to check that the protection is intact.
+    status: 3
+    reportReference: 
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n6.window.seen
+      interaction:
+        kind: 0
+        target: n6.window.seen
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  requests: []
+  records: []

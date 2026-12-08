@@ -29,6 +29,17 @@ internal sealed class HorrorScore : MonoBehaviour
     internal void Prepare(float progress) => approach = Mathf.Clamp01(progress);
     internal void SetProximity(float amount) => proximity = Mathf.Clamp01(amount);
 
+    internal void ChangeIntensity(Cue cue,bool impactAllowed)
+    {
+        if(active==null||releaseAt>=0||active.drone!=cue.drone||active.texture!=cue.texture||active.pulses!=cue.pulses)
+        {
+            Begin(cue);
+            return;
+        }
+        active=cue;
+        if(impactAllowed)playedImpact=false;
+    }
+
     internal void Begin(Cue cue)
     {
         if (cue == null || active == cue && releaseAt < 0) return;
@@ -140,7 +151,9 @@ internal sealed class HorrorScore : MonoBehaviour
         if (impact != null) impact.Stop();
     }
 
-    void OnDisable()
+    void OnDisable()=>Cut();
+
+    internal void Cut()
     {
         StopSources();
         active = null;

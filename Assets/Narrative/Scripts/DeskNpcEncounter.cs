@@ -43,12 +43,31 @@ public sealed class DeskNpcEncounter : MonoBehaviour
 
     OfficeDeskState appliedState;
     Scenario active;
+    Scenario finalIto;
     Transform head, shoulder, elbow, hand;
     DialogueEntry catchUpDialogue;
     float attentionTime, nextSpawnCheck, phaseTime;
     bool liftJourneyActive,waitingForEntrance,entranceColliderIgnored;
 
-    Scenario FindScenario(string id)=>Array.Find(scenarios,item=>item.night==Story.state.night&&item.visit.id==id);
+    int Night=>Story.state.night;
+    bool ItoFarewell=>Night==5&&active?.visit.id=="ito";
+    bool NakamuraFarewell=>Night==6&&active?.visit.id=="nakamura";
+    internal NarrativeActor ModelOf(string id)=>Array.Find(scenarios,item=>item.visit.id==id)?.prefab;
+    internal NpcHomeDoor HomeOf(string id)=>Array.Find(scenarios,item=>item.visit.id==id)?.home;
+
+    Scenario FindScenario(string id)
+    {
+        if(Night==7&&id=="nakamura")return null;
+        if(Night!=5||id!="ito")return Array.Find(scenarios,item=>item.night==Night&&item.visit.id==id);
+        if(finalIto!=null)return finalIto;
+        var basis=Array.FindLast(scenarios,item=>item.visit.id=="ito"&&item.destinationFloor>1);
+        if(basis==null)return null;
+        return finalIto=new Scenario{night=5,prefab=basis.prefab,conversation=LateNpcDialogue.ItoArrival,
+            destinationFloor=basis.destinationFloor,roomRoute=basis.roomRoute,minimumCompletedJobs=1,
+            knocks=basis.knocks,queueAutomatically=true,modelCredit=basis.modelCredit,
+            visit=new OfficeVisit{id="ito",name=basis.visit.name,kind=basis.visit.kind,
+                destination=basis.visit.destination,purpose="Delivery"}};
+    }
     DialogueEntry ActiveConversation=>active.conversationAfterObservation!=null&&
         !string.IsNullOrEmpty(active.observationSignal)&&Story.Has(active.observationSignal)?
         active.conversationAfterObservation:active.conversation;
@@ -95,6 +114,8 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         UpdateEntrance();
         CaptureProgress();
         if(UpdateCatchUpConversation())return;
+        if(Current.phase==OfficeNpcPhase.ExitingHome&&active.home.IsOpen&&!Actor.Walking)
+            FollowOutOfHome();
         if(!Story.Working&&(Current.phase==OfficeNpcPhase.Entering||Current.phase==OfficeNpcPhase.Attention||
             Current.phase==OfficeNpcPhase.Waiting||Current.phase==OfficeNpcPhase.ToElevator||
             Current.phase==OfficeNpcPhase.WaitingForPower))
@@ -128,6 +149,11 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         if(Current.phase==OfficeNpcPhase.AtRoom)VisitRoom();
         if(Current.phase==OfficeNpcPhase.AtDesk)
         {
+            if(ItoFarewell||NakamuraFarewell)
+            {
+                UpdateFarewell();
+                return;
+            }
             var visit=DeskState.signedIn.Find(row=>row.id==Current.id);
             if(visit?.left==true)Leave();
             else if(!Story.Working&&(!Story.AcceptsVisitorHandover||Story.CurrentId=="leave"))
@@ -165,19 +191,34 @@ public sealed class DeskNpcEncounter : MonoBehaviour
     void LookForArrival()
     {
         if(!desk.CanAcceptArrival)return;
-        var scenario=string.IsNullOrEmpty(QueuedId)?Array.Find(scenarios,item=>item.queueAutomatically&&Eligible(item)):
+        var scenario=string.IsNullOrEmpty(QueuedId)?FindScheduled():
             FindScenario(QueuedId);
-        if(scenario==null||!Eligible(scenario,string.IsNullOrEmpty(QueuedId))||SpawnVisible())return;
+        if(scenario==null||!Eligible(scenario,string.IsNullOrEmpty(QueuedId)))return;
+        bool departsHome=Night==6&&scenario.visit.id=="nakamura"&&scenario.home!=null&&scenario.inside!=null;
+        if(!departsHome&&SpawnVisible())return;
         DeskState.queuedEncounter=null;
-        DeskState.encounter=new OfficeNpcProgress{id=scenario.visit.id,phase=OfficeNpcPhase.Entering,
-            position=desk.futureEntranceBuffer.position,yaw=90};
+        DeskState.encounter=new OfficeNpcProgress{id=scenario.visit.id,
+            phase=departsHome?OfficeNpcPhase.ExitingHome:OfficeNpcPhase.Entering,
+            position=departsHome?scenario.inside.position:desk.futureEntranceBuffer.position,
+            floor=departsHome?scenario.destinationFloor:1,yaw=90};
         RestoreActor();
         Story.SaveCheckpoint();
     }
 
+    Scenario FindScheduled()
+    {
+        if(Night==5)
+        {
+            var ito=FindScenario("ito");
+            if(ito!=null&&Eligible(ito))return ito;
+        }
+        return Array.Find(scenarios,item=>item.queueAutomatically&&Eligible(item));
+    }
+
     bool Eligible(Scenario scenario,bool scheduled=true)
     {
-        if(Story.state.night!=scenario.night||(!string.IsNullOrEmpty(scenario.workStep)&&Story.CurrentId!=scenario.workStep)||
+        if(Night==7&&scenario.visit.id=="nakamura"||Night is 5 or 6&&Story.LateEncounterBusy||
+            Night!=scenario.night||(!string.IsNullOrEmpty(scenario.workStep)&&Story.CurrentId!=scenario.workStep)||
             scheduled&&Story.FinishedWorkCount<scenario.minimumCompletedJobs||
             DeskState.handled.Contains(scenario.visit.id)||elevator==null||!elevator.GetComponent<ElevatorController>().HasPower)return false;
         var player=InteractionScanner.Active;
@@ -241,6 +282,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         }
         switch(Current.phase)
         {
+            case OfficeNpcPhase.ExitingHome:active.home.Open=true;break;
             case OfficeNpcPhase.Entering:Follow(entryRoute,Current.waypoint);break;
             case OfficeNpcPhase.ToElevator:Follow(elevatorRoute,Current.waypoint);break;
             case OfficeNpcPhase.Leaving:Follow(exitRoute,Current.waypoint);break;
@@ -271,11 +313,17 @@ public sealed class DeskNpcEncounter : MonoBehaviour
                 break;
             case OfficeNpcPhase.ToRoom:ChangePhase(OfficeNpcPhase.AtRoom);break;
             case OfficeNpcPhase.GoingInside:active.home.Open=false;break;
+            case OfficeNpcPhase.ExitingHome:
+                active.home.Open=false;
+                ChangePhase(OfficeNpcPhase.ReturningToLift);
+                StartLiftTrip(Current.floor,true);
+                break;
             case OfficeNpcPhase.ReturningToLift:
                 if(!liftJourneyActive)StartLiftTrip(Current.floor,true);
                 break;
             case OfficeNpcPhase.ReturningToDesk:
                 ChangePhase(OfficeNpcPhase.AtDesk);
+                if(ItoFarewell||NakamuraFarewell)break;
                 if(!desk.OfferSignOut(Current.id))Leave();
                 break;
             case OfficeNpcPhase.Leaving:
@@ -290,7 +338,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         int to=returning?1:active.destinationFloor;
         Story.Publish(StoryEventKind.Signal,"npc.elevator.request",active.visit.destination);
         if(from==to){FinishLiftTrip(to,returning);return;}
-        bool escort=!returning&&active.visit.RequiresSignIn&&from==1;
+        bool escort=!returning&&active.visit.RequiresSignIn&&from==1&&!ItoFarewell;
         liftJourneyActive=elevator.Travel(Actor,from,to,escort,
             ()=>Story.Publish(StoryEventKind.Signal,"npc.elevator.boarded",Current.id),
             escort?()=>PlayRideDialogue():null,
@@ -398,6 +446,58 @@ public sealed class DeskNpcEncounter : MonoBehaviour
 
     void WalkInside()=>Actor.Follow(new[]{active.inside.position},tolerance:.09f);
 
+    void FollowOutOfHome()
+    {
+        var route=active.roomRoute;
+        var positions=new Vector3[route.Length+1];
+        for(int i=0;i<route.Length;i++)positions[i]=route[route.Length-1-i].position;
+        positions[^1]=elevator.HallPoint(Current.floor,.32f);
+        Actor.Follow(positions,Current.waypoint);
+    }
+
+    void UpdateFarewell()
+    {
+        var entry=ItoFarewell?LateNpcDialogue.ItoFarewell:LateNpcDialogue.NakamuraFarewell;
+        var player=InteractionScanner.Active;
+        if(Story.Dialogue.Has(entry.id))
+        {
+            if(ItoFarewell&&head!=null&&phaseTime is >20f and <23f)
+            {
+                var toward=Vector3.ProjectOnPlane(elevatorRoute[0].position-head.position,Vector3.up);
+                if(toward.sqrMagnitude>.01f)
+                    head.rotation=Quaternion.RotateTowards(head.rotation,Quaternion.LookRotation(toward),80*Time.deltaTime);
+            }
+            return;
+        }
+        if(!Current.finalConversationFinished&&player!=null&&Story.OfficeEncounterAvailable&&
+           !Story.LateEncounterBusy&&Vector3.Distance(player.transform.position,Actor.transform.position)<3.7f)
+        {
+            if(Story.PlayOfficeDialogue(entry,()=>{if(Current!=null)Current.finalConversationFinished=true;},Actor.transform))
+                return;
+        }
+        if(!Current.finalConversationFinished&&Story.Working&&phaseTime<(ItoFarewell?24f:38f))return;
+        if(NakamuraFarewell){Leave();return;}
+        var row=DeskState.signedIn.Find(visit=>visit.id==Current.id);
+        if(row?.left==true||!Story.Working){Leave();return;}
+        if(DeskState.returningVisit!=Current.id&&!desk.OfferSignOut(Current.id))Leave();
+    }
+
+#if UNITY_EDITOR
+    internal void PreviewFarewellAtDesk(string id)
+    {
+        var item=FindScenario(id);
+        if(item==null||Current!=null)return;
+        var mark=desk.visitorWindowMark;
+        DeskState.encounter=new OfficeNpcProgress{id=id,phase=OfficeNpcPhase.AtDesk,position=mark.position,
+            yaw=mark.eulerAngles.y};
+        if(item.visit.RequiresSignIn)DeskState.signedIn.Add(new OfficeVisit{id=id,name=item.visit.name,
+            kind=item.visit.kind,destination=item.visit.destination,purpose=item.visit.purpose,arrivalTime=Story.ClockText,answered=true});
+        RestoreActor();
+        var office=Story.Binding("spawn.office")?.transform;
+        if(office!=null)NightTwoScene.PreviewAim(office.position,mark.position+Vector3.up*1.4f);
+    }
+#endif
+
     void Leave()
     {
         int start=Array.FindIndex(exitRoute,mark=>mark.position.z<Actor.transform.position.z-.15f);
@@ -408,6 +508,12 @@ public sealed class DeskNpcEncounter : MonoBehaviour
 
     void FinishVisit()
     {
+        if(ItoFarewell)Story.Emit("n5.ito.departed");
+        if(NakamuraFarewell)
+        {
+            Story.AddRecord("Room 601 · Vacant","Nakamura moved out and left through the lobby.");
+            Story.Emit("n6.nakamura.departed");
+        }
         if(active.visit.RequiresSignIn||desk.Waiting?.id==active.visit.id)desk.Depart(active.visit.id);
         if(!DeskState.handled.Contains(active.visit.id))DeskState.handled.Add(active.visit.id);
         if(active.home!=null)active.home.Open=false;

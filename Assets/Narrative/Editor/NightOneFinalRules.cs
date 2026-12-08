@@ -6,21 +6,26 @@ using UnityEngine.UI;
 
 public static partial class ApartmentBuilder
 {
-    static string[] FinalizedNightOneRegulations()=>new[]
+    static string[] FinalizedNightOneRegulations()=>NightRegulations.For(1)
+        .SelectMany(rule=>new[]{rule.title,rule.text}).ToArray();
+
+    [MenuItem("Horror Game/Narrative/Refresh Revised Regulations")]
+    public static void ApplyRevisedRuleCopy()
     {
-        "Visitor registration",
-        "All outside visitors must be registered before entering the residential floors.",
-        "Borrowed keys",
-        "Return all borrowed keys before leaving the building.",
-        "Unanswered calls",
-        "If the office telephone rings and nobody responds, hang up immediately. Do not call the number back.",
-        "Elevator stops between floors",
-        "If the elevator suddenly stops between floors, face the mirror. Do not turn around, even if you feel someone standing behind you.",
-        "Uncalled elevator",
-        "If the elevator arrives without being called and nobody exits, allow the doors to close before approaching it.",
-        "Previous guard's belongings",
-        "If you find personal belongings left by the previous guard, leave them where they are."
-    };
+        AuthorNightOneFinalRules();
+        var second=AssetDatabase.LoadAssetAtPath<ShiftBoardContent>("Assets/Narrative/Whiteboard/Night 2 Whiteboard.asset");
+        var third=AssetDatabase.LoadAssetAtPath<ShiftBoardContent>("Assets/Narrative/Whiteboard/Night 3 Whiteboard.asset");
+        var fourth=AssetDatabase.LoadAssetAtPath<ShiftBoardContent>("Assets/Narrative/Whiteboard/Night 4 Whiteboard.asset");
+        var altered=AssetDatabase.LoadAssetAtPath<ShiftBoardContent>(StoryResources+"Night 4 Altered Board.asset");
+        AuthorNightTwoBoard(second);
+        AuthorThirdNightBoard(third);
+        BuildFourthNightBoards(fourth,altered);
+        foreach(var board in new[]{second,third,fourth,altered})
+        {
+            EditorUtility.SetDirty(board);
+            AssetDatabase.SaveAssetIfDirty(board);
+        }
+    }
 
     [MenuItem("Horror Game/Narrative/Apply Final Night 1 Rules")]
     public static void AuthorNightOneFinalRules()

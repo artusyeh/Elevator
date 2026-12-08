@@ -1,0 +1,805 @@
+using System;
+using System.Collections;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+internal sealed class NightFiveScene : MonoBehaviour
+{
+    // B1's main corridor is x=0, between its electrical and pump rooms.
+    static readonly Vector3 BasementBend=new(0,-2.88f,9.54f);
+    static readonly Vector3 BasementStair=new(-2.16f,-2.88f,9.54f);
+    Vector3 Doorway=new(-1.46f,11.64f,6.19f);
+    Vector3 doorwayInto=Vector3.left;
+    StoryDirector story;
+    InteractionScanner player;
+    ElevatorController lift;
+    StairAccessDoor basementDoor,stormDoor;
+    RoomAccessLock satoDoor,yuriDoor;
+    Transform sato;
+    HorrorScore score;
+    HallwayEntity threat;
+    Coroutine routine;
+    bool alley,stormDoorHeld,cabinRouteArmed;
+    float quietUntil;
+    string activeId;
+    int lastStop;
+    GameObject impossibleDoor,ordinaryLandingSign,basementPassenger;
+    GameObject lowerLanding;
+    Material doorMaterial;
+    ApartmentMirror anomalousMirror;
+    Func<Action> ordinaryReflection;
+    GameObject reflectionOccupant;
+    GameObject ordinaryPlate,duplicatedPlate;
+    internal string Stage {get;private set;}
+    internal bool SequenceActive=>routine!=null;
+    Vector3 Feet=>player.transform.position;
+    Transform Eyes=>player.eyes.transform;
+    bool Has(string id)=>story.Has("n5."+id);
+    void Mark(string id)=>story.Emit("n5."+id);
+
+    internal static NightFiveScene Install(StoryDirector story,Scene scene)
+    {
+        var root=new GameObject("Night V · The Floors Below");
+        SceneManager.MoveGameObjectToScene(root,scene);
+        var runtime=root.AddComponent<NightFiveScene>();
+        runtime.story=story;
+        runtime.alley=scene.name=="Alley";
+        runtime.score=root.AddComponent<HorrorScore>();
+        if(runtime.alley)runtime.score.BindAlley(FindFirstObjectByType<AlleySoundscape>());
+        else runtime.BindApartment();
+        return runtime;
+    }
+
+    void BindApartment()
+    {
+        lift=FindFirstObjectByType<ElevatorController>();
+        var stairs=FindObjectsByType<StairAccessDoor>(FindObjectsSortMode.None);
+        basementDoor=stairs.FirstOrDefault(door=>door.basementAccess!=null);
+        stormDoor=stairs.FirstOrDefault(door=>door.name=="Stairwell Door"&&door.basementAccess==null&&
+            Mathf.Abs(door.transform.position.y-5.8f)<.30f);
+        var rooms=FindObjectsByType<RoomAccessLock>(FindObjectsSortMode.None);
+        yuriDoor=rooms.FirstOrDefault(door=>door.roomNumber=="503");
+        FindRoomZeroWall();
+        satoDoor=rooms.FirstOrDefault(door=>door.roomNumber=="201");
+        if(yuriDoor!=null)
+        {
+            var yuriTarget=Target("Listen at Yuri's door",InsideHall(yuriDoor.transform.position)+Vector3.up*1.08f,
+                ()=>story.Working&&!Has("welfare.done"),WelfareReport);
+            yuriDoor.BindKnock(yuriTarget);
+        }
+        if(satoDoor!=null)
+        {
+            var model=NightTwoScene.ResidentAsset("Sato");
+            if(model!=null)
+            {
+                var resident=Instantiate(model,transform);
+                resident.name="Mrs. Sato · Night V";
+                resident.transform.position=satoDoor.transform.position;
+                var renderers=resident.GetComponentsInChildren<Renderer>();
+                if(renderers.Length>0)
+                {
+                    var bounds=renderers[0].bounds;
+                    foreach(var renderer in renderers)bounds.Encapsulate(renderer.bounds);
+                    resident.transform.localScale*=1.55f/Mathf.Max(.15f,bounds.size.y);
+                }
+                foreach(var collider in resident.GetComponentsInChildren<Collider>())collider.enabled=false;
+                resident.SetActive(false);
+                sato=resident.transform;
+            }
+            var satoTarget=Target("Knock for Mrs. Sato",InsideHall(satoDoor.transform.position)+Vector3.up*1.08f,
+                ()=>story.Working&&Has("welfare.done")&&!Has("sato.done")&&routine==null,
+                ()=>BeginEncounter("sato",sato==null?SpeakToSato():ResidentDoorway.Answer(satoDoor,sato,SpeakToSato)));
+            satoDoor.BindKnock(satoTarget);
+        }
+        var office=story.Binding("office.door")?.transform;
+        if(office!=null)
+        {
+            var site=office.position+Vector3.ProjectOnPlane(office.right,Vector3.up)*.52f;
+            Physics.Raycast(site+Vector3.up*.31f,Vector3.down,out var floor,.72f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            if(floor.collider!=null)site.y=floor.point.y;
+            var saltMaterial=new Material(Shader.Find("Universal Render Pipeline/Lit")){color=new Color(.79f,.76f,.70f)};
+            saltMaterial.name="Office protective salt";
+            officeSalt=ProtectiveSalt.Place(transform,site,.52f,saltMaterial,505);
+            var officeCharm=ProtectivePaper.Mount(transform,site+Vector3.up*1.36f,true).gameObject;
+            bool installed=Has("office.protected");
+            officeSalt.SetActive(installed);
+            officeCharm.SetActive(installed);
+            Target("Lay the protective salt",site+Vector3.up*.11f,()=>story.Working&&Has("sato.done")&&!Has("office.protected"),
+                ()=>{officeSalt.SetActive(true);officeCharm.SetActive(true);Mark("office.protected");story.PlayDialogue("n5.protected");});
+        }
+        if(lift!=null)
+        {
+            lift.CabinFloorRequested=OnFloorRequested;
+            ElevatorController.Arrived+=OnLiftArrived;
+        }
+        for(int floor=2;floor<=6;floor++)if(Has("lift.stop."+floor))lastStop=floor;
+    }
+
+    void FindRoomZeroWall()
+    {
+        float y=11.64f;
+        float z=yuriDoor!=null?yuriDoor.transform.position.z:5.05f;
+        // Find a continuous wall beyond 503. Keep the false opening clear of real doorways.
+        for(float offset=1.05f;offset<3.6f;offset+=.17f)
+        {
+            Vector3 centre=new(0,y+1.15f,z+offset);
+            if(!Wall(centre,out var middle)||!Wall(centre+Vector3.forward*.53f,out var right)||
+               !Wall(centre-Vector3.forward*.53f,out var left)||
+               Mathf.Abs(right.distance-middle.distance)>.06f||Mathf.Abs(left.distance-middle.distance)>.06f)
+                continue;
+            Doorway=new Vector3(middle.point.x,y,middle.point.z)+middle.normal*.49f;
+            doorwayInto=-middle.normal;
+            return;
+        }
+
+        bool Wall(Vector3 from,out RaycastHit hit)=>Physics.Raycast(from,Vector3.left,out hit,2.4f,
+            Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&hit.normal.x>.90f&&
+            hit.collider.GetComponentInParent<RoomAccessLock>()==null;
+    }
+
+    GameObject officeSalt;
+    static Vector3 InsideHall(Vector3 point)=>point-Vector3.right*Mathf.Sign(point.x)*.27f;
+
+    NightTwoInteraction Target(string label,Vector3 point,Func<bool> available,Action performed)
+    {
+        var obj=new GameObject(label);
+        obj.transform.SetParent(transform,false);
+        obj.transform.position=point;
+        var hit=obj.AddComponent<BoxCollider>();
+        hit.size=new Vector3(.23f,.50f,.60f);
+        hit.isTrigger=true;
+        var interaction=obj.AddComponent<NightTwoInteraction>();
+        interaction.Prompt=label;
+        interaction.Available=available;
+        interaction.Action=performed;
+        return interaction;
+    }
+
+    void Update()
+    {
+        player=InteractionScanner.Active;
+        if(player==null||player.eyes==null||!story.Running||story.Opening||story.FatalSequenceActive||
+            GameTransitions.Busy||GameShell.Paused)return;
+        if(alley)
+        {
+            if(story.CurrentId=="arrival"&&!Has("alley.step")&&Feet.z>25&&Feet.z<33)
+            {
+                Mark("alley.step");
+                Emit("Audio/Entity/Figure Footstep 03",Feet+Vector3.left*3+Vector3.up*.1f,.47f,13);
+            }
+            return;
+        }
+        bool closing=story.Working&&lift!=null&&lift.HasPower&&!lift.EmergencyHold&&!Has("lift.walked");
+        if(stormDoor!=null&&closing!=stormDoorHeld)
+        {
+            stormDoorHeld=closing;
+            stormDoor.MaintenanceClosure=closing;
+        }
+        if(closing&&stormDoor!=null&&stormDoor.open&&Vector3.Distance(Feet,stormDoor.transform.position)>1.25f)
+            stormDoor.open=false;
+        if(!story.Working||routine!=null||story.LateCallbackActive)return;
+        if(Has("b2.ended")&&!Has("rotation.ended")&&lift!=null&&lift.CanInterruptOccupiedTrip&&lift.IsInside(player.transform))
+        {
+            BeginEncounter("rotation",CabinStop());
+            return;
+        }
+        if(Time.time<quietUntil)return;
+        if(player.documentOpen||player.cutscenePlaying||player.phoneOpen||story.Dialogue.HasMandatory)return;
+
+        if(Feet.y< -2.45f&&Mathf.Abs(Feet.x)<1.1f&&Feet.z is >4f and <9.8f&&
+           !Has("basement.ended")&&(lift==null||!lift.IsInside(player.transform)))
+            BeginEncounter("basement",BasementChase());
+        else if(Has("welfare.done")&&!Has("doorway.done")&&Mathf.Abs(Feet.y-Doorway.y)<.48f&&
+                Mathf.Abs(Feet.x)<1.25f&&Mathf.Abs(Feet.z-Doorway.z)<1.85f)
+            BeginEncounter("000",RoomZero());
+        else if(Has("lift.walked")&&!Has("landing.ended")&&Feet.x< -2.4f&&Feet.z>10.1f&&Feet.y is >7.1f and <9.4f)
+            BeginEncounter("stairs",RepeatLanding());
+        else if(Has("welfare.done")&&!Has("wrong.number")&&Feet.y is >11.3f and <12.1f&&Feet.z is >3.2f and <5.65f)
+            BeginEncounter("number",WrongRoomNumber());
+    }
+
+    bool OnFloorRequested(int floor)
+    {
+        if(!story.Working||player==null||!lift.IsInside(player.transform))return false;
+        if(lift.EmergencyHold&&activeId=="b2")return true;
+        if(activeId=="entries")return true;
+        if(!Has("lift.walked")&&floor>lift.currentFloor&&lift.currentFloor>0)
+        {
+            int target=Math.Max(1,lastStop)+1;
+            if(floor!=target||lift.currentFloor!=target-1)
+            {
+                story.Presentation.Notify(lift.currentFloor==target-1?$"Select {target}F next.":
+                    $"Return to {target-1}F to continue the check.");
+                return true;
+            }
+            cabinRouteArmed=true;
+        }
+        if(Has("lift.walked")&&!Has("b2.ended")&&floor==1&&lift.currentFloor>=3&&!Has("b2.requested"))
+            Mark("b2.requested");
+        return false;
+    }
+
+    void OnLiftArrived(int floor)
+    {
+        if(!story.Working||player==null||!lift.IsInside(player.transform))return;
+        if(cabinRouteArmed&&!Has("lift.walked")&&floor==Math.Max(1,lastStop)+1)
+        {
+            cabinRouteArmed=false;
+            lastStop=floor;
+            Mark("lift.stop."+floor);
+            if(floor==6)
+            {
+                Mark("lift.walked");
+                story.PlayDialogue("n5.six");
+                if(!Has("guard.done"))BeginEncounter("guard",UnexpectedGuard());
+                return;
+            }
+            Stage=$"Select {floor+1}F next";
+            switch(floor)
+            {
+                case 3: Emit("Audio/Alley/Passage Metal 1",lift.Landing(floor).position,.43f,9);break;
+                case 4:
+                    Emit("Audio/Entity/Figure Footstep 02",lift.cabin.position+Vector3.up*2.25f,.62f,9);
+                    StartCoroutine(ExtraReflection());
+                    break;
+                case 5: story.PlayDialogue("n5.lift.yuri");break;
+            }
+        }
+        if(floor==1&&Has("b2.requested")&&!Has("b2.ended")&&routine==null)
+            BeginEncounter("b2",ExtraBasement());
+    }
+
+    IEnumerator ExtraReflection()
+    {
+        anomalousMirror=lift.cabin.GetComponentInChildren<ApartmentMirror>(true);
+        if(anomalousMirror==null)yield break;
+        var spot=lift.cabin.TransformPoint(new Vector3(-.37f,.045f,.98f));
+        reflectionOccupant=GuardDouble.Place(lift.cabin,"Passenger only in the mirror",spot,-lift.cabin.forward);
+        if(reflectionOccupant==null)yield break;
+        var visible=reflectionOccupant.GetComponentsInChildren<Renderer>().Where(renderer=>renderer.enabled).ToArray();
+        foreach(var renderer in visible)renderer.forceRenderingOff=true;
+        ordinaryReflection=anomalousMirror.StageReflection;
+        anomalousMirror.StageReflection=()=>{
+            var restore=ordinaryReflection?.Invoke();
+            foreach(var renderer in visible)renderer.forceRenderingOff=false;
+            return ()=>{foreach(var renderer in visible)renderer.forceRenderingOff=true;restore?.Invoke();};
+        };
+        yield return new WaitForSeconds(4.3f);
+        ClearReflection();
+        Mark("mirror.done");
+    }
+
+    void ClearReflection()
+    {
+        if(anomalousMirror!=null)anomalousMirror.StageReflection=ordinaryReflection;
+        if(reflectionOccupant!=null)Destroy(reflectionOccupant);
+        anomalousMirror=null;
+        ordinaryReflection=null;
+    }
+
+    IEnumerator UnexpectedGuard()
+    {
+        var at=new Vector3(.37f,14.54f,8.2f);
+        var retry=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before the unscheduled guard");
+        var body=GuardDouble.Place(transform,"Unscheduled guard",at,Vector3.forward);
+        if(body==null)yield break;
+        Stage="An unscheduled guard on 6F";
+        Emit("Audio/Faint Breathing",at+Vector3.up*1.3f,.41f,7);
+        for(float t=0;t<9&&!story.FatalSequenceActive;t+=Time.deltaTime)
+        {
+            if(Mathf.Abs(Feet.y-at.y)>1.0f)break;
+            if(t>1.6f&&Vector3.Distance(Feet,at)<1.08f)
+            {
+                Destroy(body);
+                story.LethalViolation("G05",retry);
+                yield break;
+            }
+            yield return null;
+        }
+        Destroy(body);
+        Mark("guard.done");
+    }
+
+    IEnumerator ExtraBasement()
+    {
+        if(!lift.IsInside(player.transform))yield break;
+        Stage="The cabin passes B1";
+        story.Presentation.ClearCinematicNotices();
+        lift.HoldForPowerFailure();
+        float original=lift.cabin.position.y;
+        lift.SetCinematicDoors(0);
+        lowerLanding=BuildLowerLanding(original-2f*ElevatorController.FloorHeight);
+        Vector3 seat=lift.cabin.TransformPoint(new Vector3(-.48f,.05f,1.35f));
+        if(Vector3.Distance(Feet,seat)>.95f&&!Physics.CheckCapsule(seat+Vector3.up*.30f,seat+Vector3.up*1.38f,.15f,
+               Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+            basementPassenger=GuardDouble.Place(lift.cabin,"Unfamiliar passenger",seat,-lift.cabin.forward);
+        story.PlayDialogue("n5.passenger");
+        var lowerLights=lowerLanding.GetComponentsInChildren<Light>();
+        for(float time=0;time<8.1f&&!story.FatalSequenceActive;time+=Time.deltaTime)
+        {
+            float down=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.18f,2.65f,time));
+            float back=Mathf.SmoothStep(0,1,Mathf.InverseLerp(5.75f,8.0f,time));
+            lift.SetAuthoredHeight(original-2f*ElevatorController.FloorHeight*down*(1-back));
+            float gap=Mathf.SmoothStep(0,1,Mathf.InverseLerp(2.8f,3.45f,time))*
+                (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(4.90f,5.51f,time)));
+            lift.SetCinematicDoors(.27f*gap);
+            lowerLights[0].intensity=1.18f*gap;
+            lowerLights[1].intensity=.78f*gap;
+            if(time>2.7f&&time-Time.deltaTime<=2.7f)
+            {
+                if(basementPassenger!=null)Destroy(basementPassenger);
+                Emit("Audio/Entity/Window Pressure",lowerLanding.transform.position+Vector3.up*1.45f,.70f,9);
+            }
+            yield return null;
+        }
+        lift.SetAuthoredHeight(original);
+        if(basementPassenger!=null)Destroy(basementPassenger);
+        if(lowerLanding!=null)Destroy(lowerLanding);
+        lowerLanding=null;
+        lift.SetCinematicDoors(null);
+        lift.ResumeAtNearestLanding();
+        Mark("b2.ended");
+    }
+
+    GameObject BuildLowerLanding(float level)
+    {
+        var landing=new GameObject("B2 · Blind service passage").transform;
+        landing.SetParent(transform,false);
+        var foot=lift.cabin.position;
+        foot.y=level;
+        landing.SetPositionAndRotation(foot,lift.cabin.rotation);
+        var wall=lift.transform.Find("Elevator Shaft/Rear Wall")?.GetComponent<Renderer>()?.sharedMaterial;
+        void Part(string label,Vector3 at,Vector3 scale)
+        {
+            var piece=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            piece.name=label;
+            piece.transform.SetParent(landing,false);
+            piece.transform.localPosition=at;
+            piece.transform.localScale=scale;
+            piece.GetComponent<Collider>().enabled=false;
+            if(wall!=null)piece.GetComponent<Renderer>().sharedMaterial=wall;
+        }
+        Part("Sunk floor",new Vector3(0,-.105f,-3.2f),new Vector3(2.6f,.21f,6.2f));
+        Part("Low service ceiling",new Vector3(0,2.58f,-3.2f),new Vector3(2.6f,.2f,6.2f));
+        for(int bay=0;bay<5;bay++)
+        {
+            float z=-.85f-1.08f*bay;
+            float opening=Mathf.Lerp(.95f,.42f,bay/4f);
+            Part("Repeating left pier",new Vector3(-opening,1.15f,z),new Vector3(.25f,2.3f,.26f));
+            Part("Repeating right pier",new Vector3(opening,1.15f,z),new Vector3(.25f,2.3f,.26f));
+            Part("Dropping header",new Vector3(0,2.2f-bay*.14f,z),new Vector3(2.45f,.18f,.23f));
+        }
+        Part("Narrow service divider",new Vector3(-.63f,.41f,-4.4f),new Vector3(1.13f,.84f,.19f));
+        Part("Water-darkened step",new Vector3(0,.12f,-2.82f),new Vector3(2.02f,.24f,1.26f));
+        Part("Water-darkened step",new Vector3(0,.26f,-3.63f),new Vector3(1.86f,.26f,1.09f));
+        Part("Blind end",new Vector3(0,1.20f,-6.15f),new Vector3(2.6f,2.4f,.12f));
+        var light=new GameObject("B2 service glow").AddComponent<Light>();
+        light.transform.SetParent(landing,false);
+        light.transform.localPosition=new Vector3(0,1.9f,-2.15f);
+        light.color=new Color(.48f,.69f,.59f);
+        light.range=3.9f;
+        light.intensity=0;
+        var floorGlow=new GameObject("B2 light around the corner").AddComponent<Light>();
+        floorGlow.transform.SetParent(landing,false);
+        floorGlow.transform.localPosition=new Vector3(.17f,.45f,-4.3f);
+        floorGlow.color=new Color(.62f,.72f,.59f);
+        floorGlow.range=4.4f;
+        floorGlow.intensity=0;
+        return landing.gameObject;
+    }
+
+    IEnumerator CabinStop()
+    {
+        if(lift==null||!lift.CanInterruptOccupiedTrip||!lift.IsInside(player.transform))yield break;
+        string retry=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before the elevator stoppage");
+        bool selected=false;
+        bool still=GameOptions.Current.avoidRequiredSpins;
+        var turns=new ElevatorRuleTurns(3,still);
+        lift.HoldForPowerFailure();
+        lift.EmergencyFloorPressed=_=>selected=true;
+        Stage="Stop between floors";
+        Emit("Audio/Entity/Window Pressure",lift.cabin.position+Vector3.up*2,.55f,7);
+        for(float time=0;time<31&&!turns.Complete&&!story.FatalSequenceActive;)
+        {
+            bool active=!player.menuOpen&&!player.phoneOpen&&!player.documentOpen;
+            turns.Observe(Eyes.forward,Time.deltaTime,selected&&active);
+            if(active)time+=Time.deltaTime;
+            yield return null;
+        }
+        if(!turns.Complete)
+        {
+            story.LethalViolation("E03",retry);
+            yield break;
+        }
+        lift.ResumeAtNearestLanding();
+        Mark("rotation.ended");
+    }
+
+    IEnumerator BasementChase(bool insidePursuit=false)
+    {
+        var start=Feet;
+        float z=start.z>6.2f?1.9f:10.9f;
+        var at=new Vector3(0,-2.87f,z);
+        if(z>8&&Mathf.Abs(start.z-BasementBend.z)<2.9f)at.z=2f;
+        Vector3 source=at+Vector3.up*1.32f;
+        Vector3 sight=Eyes.position-source;
+        if(Physics.Raycast(source,sight.normalized,Mathf.Max(0,sight.magnitude-.45f),
+               Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+        {
+            Mark("basement.ended");
+            yield break;
+        }
+        Vector3 entrance=start.z>6.2f?BasementStair+Vector3.left*.55f:
+            new Vector3(0,start.y,3.28f);
+        string checkpoint=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before entering the basement chase",entrance,start);
+        var direction=Vector3.ProjectOnPlane(start-at,Vector3.up).normalized;
+        Stage="Something in the basement";
+        score.Prepare(1);
+        yield return new WaitForSeconds(insidePursuit?.13f:1.12f);
+        threat=HallwayEntity.Spawn(transform,at,direction);
+        if(threat==null){score.Release();Mark("basement.ended");yield break;}
+        score.Begin(Cue(.64f,.11f,false));
+        var spill=new GameObject("Basement maintenance spill").AddComponent<Light>();
+        spill.transform.SetParent(threat.transform);
+        spill.color=new Color(.60f,.70f,.60f);
+        spill.range=3.3f;
+        if(basementDoor!=null){basementDoor.SetLocked(false);basementDoor.open=true;}
+        float started=Time.time;
+        float chargeAt=insidePursuit?.62f:3.65f;
+        bool chasing=false;
+        for(float t=0;t<18.5f&&Feet.y< -1.72f&&!story.FatalSequenceActive;t+=Time.deltaTime)
+        {
+            if(lift!=null&&lift.IsInside(player.transform))break;
+            if(Feet.x< -2.48f&&Mathf.Abs(Feet.z-BasementStair.z)<1.2f)break;
+            spill.transform.position=threat.Floor+Vector3.up*1.54f+direction*.56f+
+                Vector3.Cross(Vector3.up,direction)*.55f;
+            spill.intensity=1.28f*Mathf.SmoothStep(0,1,t/.7f)*(1-.37f*Mathf.Clamp01((t-chargeAt)/1.1f));
+            if(t>chargeAt&&!chasing)
+            {
+                chasing=true;
+                Stage="Basement pursuit";
+                score.ChangeIntensity(Cue(.67f,.07f,true),true);
+                score.Reveal(.97f);
+            }
+            score.SetProximity(1-Mathf.InverseLerp(1.4f,8,Vector3.Distance(Feet,threat.Floor)));
+            if(chasing)
+            {
+                var target=Feet;
+                if(!threat.CanSee(player,8,100)&&Mathf.Abs(Feet.x)>.70f)
+                    target=new Vector3(.02f,threat.Floor.y,Feet.z);
+                float speed=Mathf.Lerp(1.35f,2.73f,Mathf.Clamp01((t-chargeAt)/.68f));
+                var sprint=threat.CeilingClearance()<2.13f?HasshakuMove.HunchedSprint:HasshakuMove.FrenziedSprint;
+                threat.Step(target,speed,Time.deltaTime,move:sprint);
+            }
+            else threat.PlayPose(t>=chargeAt-.49f?"ChaseAnticipation":"ThreatenedPosture",Time.deltaTime);
+            if(chasing&&Vector3.Distance(threat.Floor,Feet)<.72f&&threat.CanSee(player,1.45f,84))
+            {
+                var attacker=threat.Floor;
+                Destroy(threat.gameObject);
+                score.Release();
+                story.LethalViolation("H01",checkpoint,attacker:attacker);
+                yield break;
+            }
+            yield return null;
+        }
+        if(threat!=null)Destroy(threat.gameObject);
+        score.Release();
+        Mark("basement.ended");
+        story.PlayDialogue(Time.time-started<6?"n5.basement.retreat":"n5.basement.escape");
+    }
+
+    static HorrorScore.Cue Cue(float volume,float ambience,bool chase)=>new(){
+        drone=Resources.Load<AudioClip>("Audio/Entity/Weight Close"),
+        texture=Resources.Load<AudioClip>("Audio/Entity/Texture"),
+        pulses=Resources.Load<AudioClip>("Audio/Entity/Pulses"),
+        impact=Resources.Load<AudioClip>("Audio/Metal Stinger"),volume=volume,ambientGain=ambience,
+        fadeIn=chase?.42f:1.4f,intensity=chase?1:.83f,impactVolume=.44f,hold=.4f,fadeOut=1.6f};
+
+    void WelfareReport()
+    {
+        story.PlayDialogue("n5.welfare");
+        story.AddRecord("Room 503 welfare check","Yuri's gate was closed. Nobody answered. Mrs. Sato may know when Yuri was last seen.");
+        Mark("welfare.done");
+    }
+
+    IEnumerator SpeakToSato()
+    {
+        Stage="Mrs. Sato explains the protection";
+        if(sato!=null)
+        {
+            yield return ResidentDoorway.Talk(story,"n5.sato",sato,finished:()=>Mark("sato.done"));
+            yield break;
+        }
+        if(!story.PlayDialogue("n5.sato"))yield break;
+        while(story.Dialogue.Has("n5.sato")&&!story.FatalSequenceActive)yield return null;
+        Mark("sato.done");
+    }
+
+    IEnumerator RoomZero(bool physicalPreview=false)
+    {
+        Stage="Room 000 only in the phone camera";
+        var world=new GameObject("Room 000");
+        world.transform.SetParent(transform,false);
+        world.transform.SetPositionAndRotation(Doorway,Quaternion.LookRotation(doorwayInto));
+        impossibleDoor=world;
+        var image=new GameObject("Room 000 camera-only doorway");
+        image.transform.SetParent(world.transform,false);
+        doorMaterial??=new Material(Shader.Find("Universal Render Pipeline/Lit")){color=new Color(.12f,.085f,.057f)};
+        Panel("Left jamb",new Vector3(-.55f,1.1f,0),new Vector3(.09f,2.2f,.09f));
+        Panel("Right jamb",new Vector3(.55f,1.1f,0),new Vector3(.09f,2.2f,.09f));
+        Panel("Door head",new Vector3(0,2.19f,0),new Vector3(1.18f,.09f,.11f));
+        var dark=Panel("Back of the recess",new Vector3(0,1.09f,.28f),new Vector3(1.1f,2.18f,.02f));
+        var black=new Material(doorMaterial){color=new Color(.011f,.012f,.012f)};
+        dark.GetComponent<MeshRenderer>().sharedMaterial=black;
+        var label=new GameObject("000",typeof(TextMesh)).GetComponent<TextMesh>();
+        label.transform.SetParent(image.transform,false);
+        label.transform.localPosition=new Vector3(0,2.16f,-.062f);
+        label.text="000";
+        label.anchor=TextAnchor.MiddleCenter;
+        label.characterSize=.030f;
+        label.fontSize=52;
+        label.color=new Color(.83f,.76f,.62f);
+        var physical=Instantiate(image,world.transform,false);
+        physical.name="Room 000 physical doorway";
+        physical.SetActive(false);
+        var hinge=new GameObject("Room 000 hinge").transform;
+        hinge.SetParent(physical.transform,false);
+        hinge.localPosition=new Vector3(-.48f,0,-.015f);
+        var leaf=GameObject.CreatePrimitive(PrimitiveType.Cube);
+        leaf.name="Room 000 door";
+        leaf.transform.SetParent(hinge,false);
+        leaf.transform.localPosition=new Vector3(.48f,1.04f,0);
+        leaf.transform.localScale=new Vector3(.97f,2.09f,.055f);
+        leaf.GetComponent<MeshRenderer>().sharedMaterial=doorMaterial;
+        var control=leaf.AddComponent<NightTwoInteraction>();
+        bool opened=false;
+        control.ContextPrompt=()=>opened?"Close Room 000":"Open Room 000";
+        control.Action=()=>{opened=!opened;DoorInteractionAudio.Play(hinge,opened?DoorSound.Open:DoorSound.Closed);};
+        var subject=image.AddComponent<PhoneCameraSubject>();
+        subject.Photographed+=()=>Mark("doorway.photographed");
+        string retry=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before finding Room 000",
+            new Vector3(0,Doorway.y,Doorway.z+(Feet.z>=Doorway.z?2.05f:-2.05f)),Doorway);
+        story.PlayDialogue("n5.room");
+        Emit("Audio/Faint Breathing",Doorway+Vector3.up*1.20f+doorwayInto*.25f,.56f,5);
+        var previous=Feet;
+        float seenAt=physicalPreview?-2f:float.PositiveInfinity;
+        for(float time=0;time<32&&Vector3.Distance(Feet,Doorway)<5.4f;time+=Time.deltaTime)
+        {
+            var camera=player.GetComponentInChildren<PhoneControls>(true)?.applications;
+            var doorwaySight=Doorway+Vector3.up*1.02f-Eyes.position;
+            bool seeing=player.phoneOpen&&camera!=null&&camera.CurrentPage==PhoneApplications.Page.Camera&&
+                Vector3.Angle(Eyes.forward,doorwaySight)<42&&!Physics.Raycast(Eyes.position,doorwaySight.normalized,
+                    doorwaySight.magnitude,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            if(seeing&&float.IsPositiveInfinity(seenAt))seenAt=time;
+            if(!physical.activeSelf&&time-seenAt>1.2f&&(!seeing||physicalPreview))
+            {
+                image.SetActive(false);
+                physical.SetActive(true);
+                Stage="Room 000 is physically present";
+            }
+            hinge.localRotation=Quaternion.RotateTowards(hinge.localRotation,Quaternion.Euler(0,opened?102:0,0),95*Time.deltaTime);
+            var last=world.transform.InverseTransformPoint(previous+Vector3.up*.80f);
+            var point=world.transform.InverseTransformPoint(Feet+Vector3.up*.80f);
+            if(physical.activeSelf&&opened&&Quaternion.Angle(hinge.localRotation,Quaternion.identity)>62f&&
+               HorrorDoorway.CrossedThreshold(last,point,new Vector3(0,1.05f,.06f),new Vector3(.89f,2.05f,.15f)))
+            {
+                Destroy(world);
+                Destroy(black);
+                story.LethalViolation("G06",retry);
+                yield break;
+            }
+            previous=Feet;
+            yield return null;
+        }
+        Destroy(world);
+        Destroy(black);
+        Mark("doorway.done");
+
+        GameObject Panel(string title,Vector3 local,Vector3 scale)
+        {
+            var item=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            item.name=title;
+            item.transform.SetParent(image.transform,false);
+            item.transform.localPosition=local;
+            item.transform.localScale=scale;
+            item.GetComponent<MeshRenderer>().sharedMaterial=doorMaterial;
+            item.GetComponent<Collider>().enabled=false;
+            return item;
+        }
+    }
+
+    IEnumerator RepeatLanding()
+    {
+        Stage="The landing number repeats";
+        var signs=FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(item=>item.name=="Floor Sign"&&
+            item.position.z>10&&item.position.x< -2.4f).ToArray();
+        var original=signs.OrderBy(item=>Mathf.Abs(item.position.y-10.62f)).FirstOrDefault();
+        var previous=signs.OrderBy(item=>Mathf.Abs(item.position.y-7.72f)).FirstOrDefault();
+        GameObject duplicate=null;
+        if(original!=null&&previous!=null&&original!=previous)
+        {
+            duplicate=Instantiate(previous.gameObject,transform,false);
+            duplicate.name="Repeated floor sign";
+            duplicate.transform.SetPositionAndRotation(original.position,original.rotation);
+            ordinaryLandingSign=original.gameObject;
+            ordinaryLandingSign.SetActive(false);
+        }
+        story.PlayDialogue("n5.stairs");
+        for(float t=0;t<22&&Feet.x< -2.24f&&Feet.y>6.25f;t+=Time.deltaTime)yield return null;
+        if(duplicate!=null)Destroy(duplicate);
+        if(ordinaryLandingSign!=null)ordinaryLandingSign.SetActive(true);
+        ordinaryLandingSign=null;
+        Mark("landing.ended");
+    }
+
+    IEnumerator WrongRoomNumber()
+    {
+        Stage="Two doors carry the same number";
+        if(yuriDoor==null){Mark("wrong.number");yield break;}
+        Vector3 sill=yuriDoor.transform.position;
+        var plates=FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(item=>item.name=="Painted Number"&&
+            item.enabled&&item.transform.position.y-sill.y is >.35f and <2.55f).Select(item=>item.transform).ToArray();
+        if(plates.Length<2){Mark("wrong.number");yield break;}
+        var yuriPlate=plates.OrderBy(item=>(item.position-(sill+Vector3.up*1.45f)).sqrMagnitude).First();
+        var at=plates.Where(item=>item!=yuriPlate).OrderBy(item=>(item.position-yuriPlate.position).sqrMagnitude).First();
+        var wrong=Instantiate(yuriPlate.gameObject,at.parent,false);
+        duplicatedPlate=wrong;
+        wrong.name="Duplicated Room 503 number";
+        wrong.transform.SetLocalPositionAndRotation(at.localPosition,at.localRotation);
+        wrong.transform.localScale=at.localScale;
+        foreach(var collider in wrong.GetComponentsInChildren<Collider>())collider.enabled=false;
+        ordinaryPlate=at.gameObject;
+        ordinaryPlate.SetActive(false);
+        Emit("Audio/Alley/Passage Metal 1",at.position,.51f,9);
+        yield return new WaitForSeconds(4.2f);
+        RestoreRoomNumber();
+        Mark("wrong.number");
+    }
+
+    void RestoreRoomNumber()
+    {
+        if(ordinaryPlate!=null)ordinaryPlate.SetActive(true);
+        if(duplicatedPlate!=null)Destroy(duplicatedPlate);
+        ordinaryPlate=null;
+        duplicatedPlate=null;
+    }
+
+    void BeginEncounter(string id,IEnumerator sequence)
+    {
+        activeId=id;
+        routine=StartCoroutine(Execute(sequence));
+    }
+
+    IEnumerator Execute(IEnumerator sequence)
+    {
+        yield return null;
+        yield return sequence;
+        activeId=null;
+        routine=null;
+        quietUntil=Time.time+4;
+    }
+
+    void Emit(string asset,Vector3 position,float gain,float range)
+    {
+        var clip=Resources.Load<AudioClip>(asset);
+        if(clip==null)return;
+        var source=new GameObject(clip.name).AddComponent<AudioSource>();
+        source.transform.SetParent(transform,false);
+        source.transform.position=position;
+        source.spatialBlend=1;
+        source.minDistance=1.1f;
+        source.maxDistance=range;
+        GameOptions.Route(source,"Effects");
+        source.PlayOneShot(clip,gain);
+        Destroy(source.gameObject,clip.length+.12f);
+    }
+
+    void OnDisable()
+    {
+        if(lift!=null)
+        {
+            lift.CabinFloorRequested=null;
+            ElevatorController.Arrived-=OnLiftArrived;
+            if(lift.EmergencyHold){lift.SetCinematicDoors(null);lift.ResumeAtNearestLanding();}
+        }
+        if(stormDoor!=null)stormDoor.MaintenanceClosure=false;
+        if(impossibleDoor!=null)Destroy(impossibleDoor);
+        if(basementPassenger!=null)Destroy(basementPassenger);
+        if(lowerLanding!=null)Destroy(lowerLanding);
+        ClearReflection();
+        RestoreRoomNumber();
+        if(ordinaryLandingSign!=null)ordinaryLandingSign.SetActive(true);
+        if(officeSalt!=null)
+        {
+            var renderer=officeSalt.GetComponent<MeshRenderer>();
+            if(renderer!=null)Destroy(renderer.sharedMaterial);
+        }
+        if(doorMaterial!=null)Destroy(doorMaterial);
+    }
+
+#if UNITY_EDITOR
+    internal bool PreviewComplete(string id)=>id switch{
+        "N5-BASEMENT"=>Has("basement.ended"),"N5-LIFT"=>Has("lift.walked"),"N5-B2"=>Has("b2.ended"),
+        "N5-ROTATION"=>Has("rotation.ended"),"N5-GUARD"=>Has("guard.done"),"N5-MIRROR"=>Has("mirror.done"),
+        "N5-STAIRS"=>Has("landing.ended"),"N5-000"=>Has("doorway.done"),"N5-WELFARE"=>Has("welfare.done"),
+        "N5-SATO"=>Has("sato.done"),"N5-PROTECTION"=>Has("office.protected"),"N5-NUMBER"=>Has("wrong.number"),_=>false};
+
+    internal void PreparePreview(string id,int stage)
+    {
+        player=InteractionScanner.Active;
+        if(player==null||alley||lift==null)return;
+        Vector3 point;
+        switch(id)
+        {
+            case "N5-BASEMENT":
+                BuildingKeys.Collect("Maintenance");
+                point=new Vector3(0,-2.86f,7.66f);
+                Aim(point,point+Vector3.back*4+Vector3.up*1.52f);
+                if(stage==1)BeginEncounter("basement",BasementChase(insidePursuit:true));
+                break;
+            case "N5-LIFT":
+                lift.RestoreAtFloor(1);
+                point=lift.cabin.TransformPoint(new Vector3(0,.055f,.77f));
+                Aim(point,lift.cabin.TransformPoint(new Vector3(.55f,1.3f,.2f)));
+                break;
+            case "N5-B2":
+                Mark("lift.walked");Mark("b2.requested");
+                lift.RestoreAtFloor(1);
+                point=lift.cabin.TransformPoint(new Vector3(0,.055f,.77f));
+                Aim(point,lift.cabin.TransformPoint(new Vector3(0,1.32f,-1.5f)));
+                BeginEncounter("b2",ExtraBasement());
+                break;
+            case "N5-STAIRS":
+                Mark("lift.walked");
+                point=new Vector3(-2.95f,8.75f,10.55f);
+                Aim(point,point+Vector3.forward);
+                break;
+            case "N5-ROTATION":
+                Mark("lift.walked");Mark("b2.ended");
+                lift.RestoreAtFloor(1);
+                point=lift.cabin.TransformPoint(new Vector3(0,.055f,.77f));
+                Aim(point,lift.cabin.TransformPoint(new Vector3(.55f,1.3f,.2f)));
+                break;
+            case "N5-MIRROR":
+                lift.RestoreAtFloor(4);
+                point=lift.cabin.TransformPoint(new Vector3(.18f,.05f,.66f));
+                var mirror=lift.cabin.GetComponentInChildren<ApartmentMirror>(true);
+                if(mirror!=null){Aim(point,mirror.transform.position);StartCoroutine(ExtraReflection());}
+                break;
+            case "N5-000":
+                Mark("welfare.done");
+                Aim(Doorway-doorwayInto*1.32f,Doorway+Vector3.up*1.18f);
+                if(stage==1)BeginEncounter("000",RoomZero(physicalPreview:true));
+                break;
+            case "N5-WELFARE" when yuriDoor!=null:
+                point=yuriDoor.transform.position;
+                Aim(new Vector3(0,11.64f,point.z),point+Vector3.up);
+                break;
+            case "N5-NUMBER" when yuriDoor!=null:
+                Mark("welfare.done");
+                point=yuriDoor.transform.position;
+                Aim(new Vector3(0,11.64f,point.z),point+Vector3.up*1.4f);
+                BeginEncounter("number",WrongRoomNumber());
+                break;
+            case "N5-SATO" when satoDoor!=null:
+                Mark("welfare.done");
+                point=satoDoor.transform.position;
+                Aim(new Vector3(0,2.94f,point.z),point+Vector3.up);
+                break;
+            case "N5-PROTECTION":
+                Mark("welfare.done");Mark("sato.done");
+                var office=story.Binding("spawn.office")?.transform;
+                if(office!=null)Aim(office.position,story.Binding("office.door")?.transform.position??office.position+Vector3.forward);
+                break;
+            case "N5-GUARD":
+                point=new Vector3(0,14.54f,10.1f);
+                Aim(point,new Vector3(.37f,15.84f,8.2f));
+                BeginEncounter("guard",UnexpectedGuard());
+                break;
+        }
+    }
+
+    static void Aim(Vector3 feet,Vector3 to)=>NightTwoScene.PreviewAim(feet,to);
+#endif
+}

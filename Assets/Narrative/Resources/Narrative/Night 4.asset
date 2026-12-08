@@ -19,9 +19,9 @@ MonoBehaviour:
   startSeconds: 78600
   startingBattery: 100
   openingLines:
-  - Of course it's fucking raining.
-  - Four nights down after tonight.
-  - Just get through the shift.
+  - 'Three nights done.'
+  - 'Don''t think about the woman. Don''t think about the fucking noises.'
+  - 'Do your job and go home.'
   openingLineSeconds: 3.1
   fadeSeconds: 1.4
   history: []

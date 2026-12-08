@@ -42,6 +42,7 @@ internal sealed partial class NightFourScene : MonoBehaviour
     GameObject[] protection;
     internal string EventId { get; private set; }
     internal string Stage { get; private set; }
+    internal bool RunningSequence=>sequence!=null;
     Vector3 Feet=>scan.transform.position;
     Transform Eyes=>scan.eyes.transform;
     bool Working=>story.Working;

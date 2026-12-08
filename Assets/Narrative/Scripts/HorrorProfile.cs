@@ -5,7 +5,7 @@ public enum HorrorRuleTest
 {
     TurnFromStart, MoveBackwards, MoveTooFast, EnterArea, OpenDoor, UsePhone,
     SwitchCctv, ZoomCctv, Interact, RemoveProtection,
-    DialogueResponse, DialogueContinued, DialogueSilence, DialogueLeft, ApproachCharacter, LeaveCharacter
+    DialogueResponse, DialogueContinued, DialogueSilence, DialogueLeft, ApproachCharacter, LeaveCharacter, MoveTooSlow
 }
 
 public enum HorrorPenalty { Minor, Moderate, Major, Fatal }
@@ -21,10 +21,13 @@ public enum HorrorSensoryStyle { Breath, Tinnitus, Footsteps, Distortion, Periph
     public string response;
     [Tooltip("Degrees for turning, metres per second for movement, or metres for character proximity.")]
     [Min(0)] public float threshold = 110;
+    [Min(0)] public float holdSeconds;
+    [Min(0)] public float graceSeconds;
     public HorrorPenalty penalty;
     [Tooltip("Use -1 for the default consequence strength.")]
     [Range(-1,100)] public float corruption = -1;
-    public bool nonFatal;
+    [Tooltip("Optional death sequence ID for a lethal result, for example C01.")]
+    public string deathVariant;
     [Tooltip("Zero applies once. Positive values allow another violation after this cooldown and a new action.")]
     [Min(0)] public float repeatAfter;
     public HorrorSensoryStyle effect;
@@ -85,7 +88,7 @@ public enum HorrorSensoryStyle { Breath, Tinnitus, Footsteps, Distortion, Periph
     public string area = "office.zone";
     public string[] steps = { "work", "return", "returnkey", "telephone", "report" };
     public string unsafeSignal;
-    [Min(0)] public float pointsPerMinute = 18;
+    [Min(0)] public float pointsPerMinute = 6;
 }
 
 [CreateAssetMenu(menuName="Narrative/Horror Encounter Profile")]
@@ -95,6 +98,9 @@ public sealed class HorrorProfile : ScriptableObject
     public OfficeRecovery recovery = new OfficeRecovery();
     public AudioClip breathing;
     public AudioClip distantVocalization;
+    [Range(0,100)] public float minorCorruption = 25;
+    [Range(0,100)] public float moderateCorruption = 60;
+    public DeathVariant[] deathOverrides = Array.Empty<DeathVariant>();
     [Range(8,10)] public float deathSeconds = 9;
     [Tooltip("Normalized time window for the camera collapse after the encounter-specific introduction.")]
     public Vector2 collapseWindow = new Vector2(.14f,.58f);

@@ -1,0 +1,345 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c01627ff263f9f449947774371c77d0, type: 3}
+  m_Name: Night 5 Dialogue
+  m_EditorClassIdentifier: 
+  entries:
+  - id: n5.passenger
+    category: 2
+    priority: 30
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 'Passenger'
+      text: 'B2, please.'
+      seconds: 0
+      pauseAfter: 0.28
+      voice: {fileID: 0}
+    - speaker: 'Aki'
+      text: 'There is no B2.'
+      seconds: 0
+      pauseAfter: 0.28
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: closing.basement
+    category: 2
+    priority: 35
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: ''
+      text: 'That thing fucking chased me. It knew where I was.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'And that voice in the hall... that wasn''t Yuri.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'Two more. I''ve come this far. Two more fucking nights.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: closing
+    category: 2
+    priority: 35
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: ''
+      text: 'That voice in the hall... that wasn''t Yuri.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'Two more shifts.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'I''ve come this far. Two more fucking nights.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: opening
+    category: 2
+    priority: 35
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: 'Landlord (text)'
+      text: 'Aki, I still haven''t received the rent.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Aki (text)'
+      text: 'I''m sorry. I''ll have it soon.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Landlord (text)'
+      text: 'You''ve been saying that for weeks. Monday is the final deadline. After that we''ll need to talk about your tenancy.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Supervisor (text)'
+      text: 'Four shifts done. Three more and we release the full payment.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Yuri · 02:13 AM'
+      text: 'Aki? Are you coming tonight?'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: '...Yuri?'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'No. That''s impossible.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'Three more nights. I''ll get paid, find out where she went, and never go back.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n5.six
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Six. Okay. They all opened.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n5.lift.yuri
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: From the hallway
+      text: Can you hold that?
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: ...Yuri?
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n5.welfare
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Yuri? It's me.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: Still nothing. I'll ask Mrs. Sato.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n5.sato
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Have you heard from Yuri?
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: She hasn't been back.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: I heard her in the lift.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: Don't go looking when it sounds like her.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    - speaker: Mrs. Sato
+      text: I put salt by your office. Use it. If the line breaks, lay it again.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n5.protected
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: There. I hope that's enough.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n5.room
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: From down the hall
+      text: Aki? Over here.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n5.stairs
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: Three again. I just came from three.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: I'm going back.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n5.basement.retreat
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: I'm not going back down there.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n5.basement.escape
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: What the hell was that?
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  routes: []

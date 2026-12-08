@@ -13,6 +13,72 @@ MonoBehaviour:
   m_Name: Night 3 Dialogue
   m_EditorClassIdentifier: 
   entries:
+  - id: closing
+    category: 2
+    priority: 35
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: ''
+      text: 'That woman... I saw her outside. Then she was inside the building.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'How the fuck did nobody else notice her?'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Aki (text)'
+      text: 'What happens if I stop after tonight?'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Supervisor (text)'
+      text: 'You only get paid if you complete all seven shifts.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'Yeah. I thought so.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: opening
+    category: 2
+    priority: 35
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: 'Landlord (text)'
+      text: 'Just a reminder. Monday is still the deadline.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'Yeah, yeah. I know.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'Four more nights after this.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: n3.shutter
     category: 0
     priority: 17
@@ -258,17 +324,17 @@ MonoBehaviour:
     restrict: 0
     lines:
     - speaker: Aki
-      text: Hi. Sorry to bother you. Did you have the TV on earlier?
+      text: Hi. I'm here about the noise you reported.
       seconds: 0
       pauseAfter: 0.14
       voice: {fileID: 0}
     - speaker: Resident, 404
-      text: The kids watched something before dinner. I turned it off hours ago.
+      text: It sounded like someone dragging furniture inside the wall. Then there was knocking above the kids' beds.
       seconds: 0
       pauseAfter: 0.14
       voice: {fileID: 0}
     - speaker: Aki
-      text: Okay. I'll check the hall.
+      text: I'll check the landing. The flat upstairs was quiet when I came through.
       seconds: 0
       pauseAfter: 0.14
       voice: {fileID: 0}

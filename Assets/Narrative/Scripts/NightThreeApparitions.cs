@@ -32,7 +32,7 @@ internal sealed partial class NightThreeScene
         if(shutter!=null&&!Has("n3.shutter.done")&&Near(new Vector3(-.6f,.04f,shutter.position.z),2.1f))
             StartEvent("N3-01",ShutterImpact());
         else if(!Has("n3.alley.crossed")&&Position.z>crossingTriggerZ&&Position.z<Junction.z&&Mathf.Abs(Position.x)<3.5f)
-            StartEvent("N3-02",FirstCrossing());
+            StartEvent("N3-02",FirstCrossing(StartRule("n3.alley")));
         else if(Has("n3.alley.crossed")&&!Has("n3.alley.empty")&&Near(Junction,3.8f))
             StartEvent("N3-03",EmptyPassage());
         else if(vending!=null&&!Has("n3.vending.done")&&Near(new Vector3(.5f,.04f,vending.position.z),2.35f))
@@ -82,8 +82,7 @@ internal sealed partial class NightThreeScene
             apparitionAnimator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
             apparitionAnimator.applyRootMotion=false;
         }
-        figurePlacement=HasshakuPlacement.Fit(figure,alley?HasshakuPlacement.OutdoorHeight:
-            tallInLobby?HasshakuPlacement.IndoorHeight:2.76f);
+        figurePlacement=HasshakuPlacement.Fit(figure,alley?HasshakuPlacement.OutdoorHeight:HasshakuPlacement.IndoorHeight);
         figurePlacement.Place(start,alley);
         return figure;
     }
@@ -104,20 +103,38 @@ internal sealed partial class NightThreeScene
         return See(midpoint,range,aperture)||See(midpoint+Vector3.up*(alley?1.02f:.62f),range,aperture);
     }
 
-    IEnumerator FirstCrossing()
+    IEnumerator FirstCrossing(bool armed)
     {
+        float warnedAt=-1;
         Stage="Across the junction";
-        if(SpawnFigure(crossingEntry,crossingExit-crossingEntry)==null){Mark("n3.alley.crossed");yield break;}
-        PlayFigure("SlowWalk",.68f);
+        if(SpawnFigure(crossingEntry,crossingExit-crossingEntry)==null)
+        {
+            if(armed)Mark("n3.alley.end");
+            Mark("n3.alley.crossed");yield break;
+        }
+        var locomotion=apparitionAnimator!=null?new HasshakuMotion(apparitionAnimator,(point,_)=>FigureStep(point,.33f)):null;
         entityScore.Begin(media?.alleyAppearance);
         Sound("Distant alley vocalization",crossingEntry,media?.po,.16f,17);
         bool seen=false;
         const float crossingDuration=11.8f;
+        Vector3 previous=crossingEntry;
+        var practical=FindObjectsByType<Light>(FindObjectsSortMode.None)
+            .Where(item=>item.enabled&&item.type!=LightType.Directional&&item.intensity>.10f&&
+                Vector3.Distance(item.transform.position,Junction+Vector3.up*2.6f)<7f)
+            .OrderBy(item=>Vector3.Distance(item.transform.position,Junction+Vector3.up*2.6f)).FirstOrDefault();
+        float practicalLevel=practical!=null?practical.intensity:0;
+        Action resetPractical=()=>{if(practical!=null)practical.intensity=practicalLevel;};
+        if(practical!=null)restore.Add(resetPractical);
         for(float t=0;t<crossingDuration;t+=Time.deltaTime)
         {
             var at=Vector3.Lerp(crossingEntry,crossingExit,t/crossingDuration);
             figurePlacement.Place(at,true);
-            FigureStep(at,.33f);
+            StepFigure(at);
+            if(practical!=null)
+            {
+                float nearby=1-Mathf.InverseLerp(1.6f,5.4f,Vector3.Distance(at+Vector3.up*2.6f,practical.transform.position));
+                practical.intensity=practicalLevel*(1+.24f*nearby);
+            }
             entityScore.SetProximity(Mathf.InverseLerp(15,4,Vector3.Distance(Position,figure.transform.position)));
             if(!seen&&SawFigure(24,26))
             {
@@ -125,23 +142,64 @@ internal sealed partial class NightThreeScene
                 entityScore.Reveal();
                 story.PlayDialogue("n3.alley.seen");
             }
+            if(armed&&ThreatenAtPassage(ref warnedAt)){StopPractical();yield break;}
             yield return null;
         }
-        yield return HideBeyondCrossing(crossingExit,Vector3.right);
+        StopPractical();
+        for(float t=0;t<4;t+=Time.deltaTime)
+        {
+            var at=crossingExit+Vector3.right*t*.73f;
+            figurePlacement.Place(at,true);
+            StepFigure(at);
+            if(armed&&ThreatenAtPassage(ref warnedAt))yield break;
+            if(t>.72f&&warnedAt<0&&!SawFigure(24,48))break;
+            yield return null;
+        }
+
+        void StopPractical()
+        {
+            resetPractical();
+            restore.Remove(resetPractical);
+        }
+
+        void StepFigure(Vector3 at)
+        {
+            float distance=Vector3.Distance(at,previous);
+            previous=at;
+            if(locomotion==null)return;
+            locomotion.Sample("SlowWalk",Time.deltaTime,distance,1.8f*figure.transform.lossyScale.x,true);
+            locomotion.GroundContacts(HasshakuMove.Upright,distance);
+        }
+        if(figure!=null)Destroy(figure);
         entityScore.Release();
+        if(armed)Mark("n3.alley.end");
         Mark("n3.alley.crossed");
     }
 
-    IEnumerator HideBeyondCrossing(Vector3 start,Vector3 dir)
+    bool ThreatenAtPassage(ref float warnedAt)
     {
-        for(float t=0;t<4f;t+=Time.deltaTime)
+        if(figure==null||story.ActiveRuleId!="n3.alley")return false;
+        float distance=Vector3.Distance(Position,figure.transform.position);
+        bool insidePassage=Position.x>2.55f&&Mathf.Abs(Position.z-Junction.z)<1.6f;
+        if(!insidePassage||distance>=5)
         {
-            figurePlacement.Place(start+dir*t*.73f,true);
-            if(t>.28f&&!SawFigure(24,48))break;
-            FigureStep(figure.transform.position,.27f);
-            yield return null;
+            warnedAt=-1;
+            return false;
         }
-        if(figure!=null)Destroy(figure);
+        if(warnedAt<0)
+        {
+            warnedAt=Time.time;
+            Stage="The passage goes quiet";
+            entityScore.SetProximity(1);
+            Sound("Pressure at the passage",figure.transform.position+Vector3.up,
+                Resources.Load<AudioClip>("Audio/Entity/Window Pressure"),.65f,11);
+        }
+        if(Time.time-warnedAt<1.05f||Position.x<3.45f||distance>2.35f)return false;
+        Stage="Hasshaku-sama stops";
+        PlayFigure("HeadTilt",.70f);
+        if(entityScore!=null)entityScore.enabled=false;
+        story.Publish(StoryEventKind.Interaction,"n3.alley.approach");
+        return story.FatalSequenceActive;
     }
 
     IEnumerator EmptyPassage()

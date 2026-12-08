@@ -6,7 +6,9 @@ using UnityEditor.SceneManagement;
 public sealed partial class NightDevelopmentWindow : EditorWindow
 {
     int night=1,index;
-    bool generalTools;
+    bool generalTools, deathTools, monsterTools,environmentTools;
+    bool checkpointTools;
+    int retrySelection;
     string testMessage="Please check the entrance when you get a moment.";
     float battery=100;
     string horrorStatus;
@@ -56,10 +58,25 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
     void DrawControls()
     {
         EditorGUILayout.LabelField("Night authoring / development only",EditorStyles.boldLabel);
-        int tab=GUILayout.Toolbar(generalTools?4:night-1,new[]{"Night 1","Night 2","Night 3","Night 4","General Tools"});
-        generalTools=tab==4;
-        if(!generalTools&&tab+1!=night){night=tab+1;eventIndex=eventStage=index=0;}
+        int tab=GUILayout.Toolbar(environmentTools?10:monsterTools?9:deathTools?8:generalTools?7:night-1,
+            new[]{"Night 1","Night 2","Night 3","Night 4","Night 5","Night 6","Night 7","General Tools","Death Sequences","Monster Animation","Environment"});
+        generalTools=tab==7;
+        deathTools=tab==8;
+        monsterTools=tab==9;
+        environmentTools=tab==10;
+        if(!generalTools&&!deathTools&&!monsterTools&&!environmentTools&&tab+1!=night){night=tab+1;eventIndex=eventStage=index=0;}
         var director=StoryDirector.Active;
+        if(environmentTools){DrawEnvironmentTools();return;}
+        if(monsterTools)
+        {
+            DrawMonsterAnimation();
+            return;
+        }
+        if(deathTools)
+        {
+            DrawDeathTools(director);
+            return;
+        }
         if(!generalTools)
         {
             using(new EditorGUI.DisabledScope(Application.isPlaying&&GameTransitions.Busy))
@@ -85,6 +102,8 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
         testMessage=EditorGUILayout.TextField("Supervisor text",testMessage);if(GUILayout.Button("Send test message"))director.Send("Supervisor",testMessage);
         battery=EditorGUILayout.Slider("Battery %",battery,0,100);if(GUILayout.Button("Apply battery")){var phone=Object.FindFirstObjectByType<PhoneBattery>();if(phone!=null)phone.SetCharge(battery);}
         if(GUILayout.Button("Save checkpoint"))director.SaveCheckpoint();if(GUILayout.Button("Load checkpoint"))director.LoadCheckpoint();
+        checkpointTools=EditorGUILayout.Foldout(checkpointTools,"Retry checkpoints",true);
+        if(checkpointTools)DrawCheckpointTools(director);
         if(GUILayout.Button("Test NPC waypoint movement"))SpawnTestActor();
         DrawHorrorTools(director);
         var reception=Object.FindFirstObjectByType<OfficeDeskDuty>();
@@ -111,6 +130,56 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
         if(GUILayout.Button("Test bell and register without NPC"))reception.Arrive(reception.demoDelivery);
         if(GUILayout.Button("Test resident complaint without NPC"))reception.Arrive(reception.demoResident);
         if(GUILayout.Button("Mark test delivery departed"))reception.Depart(reception.demoDelivery.id);
+    }
+
+    void DrawCheckpointTools(StoryDirector director)
+    {
+        string[] history=director.DevelopmentRetryHistory;
+        if(history.Length==0)EditorGUILayout.HelpBox("No safe checkpoint has been recorded.",MessageType.Info);
+        using(new EditorGUI.DisabledScope(!director.IsDevelopmentPreview||GameTransitions.Busy))
+        {
+            if(GUILayout.Button("Preview death and retry"))director.PreviewDeathSequence(null,null);
+            if(history.Length!=0)
+            {
+                retrySelection=EditorGUILayout.Popup("Checkpoint",Mathf.Clamp(retrySelection,0,history.Length-1),
+                    history.Select(item=>item.Split('\n')[0]).ToArray());
+                EditorGUILayout.LabelField(history[retrySelection],EditorStyles.wordWrappedLabel);
+                EditorGUILayout.LabelField(director.DevelopmentRetryDetails(retrySelection),EditorStyles.wordWrappedLabel);
+                if(GUILayout.Button("Restore selected checkpoint"))director.RestoreDevelopmentRetry(retrySelection);
+            }
+        }
+        if(!director.IsDevelopmentPreview)EditorGUILayout.LabelField("Start a development preview to test restoration.");
+        if(!string.IsNullOrEmpty(director.DevelopmentRetryResult))
+            EditorGUILayout.LabelField(director.DevelopmentRetryResult,EditorStyles.wordWrappedLabel);
+    }
+
+    int environmentNight=1;
+    void DrawEnvironmentTools()
+    {
+        EditorGUILayout.LabelField("Environmental storytelling",EditorStyles.boldLabel);
+        environmentNight=EditorGUILayout.IntSlider("Night",environmentNight,1,7);
+        if(!Application.isPlaying)
+        {
+            if(GUILayout.Button("Enter Play Mode"))EditorApplication.EnterPlaymode();
+            return;
+        }
+        using(new EditorGUI.DisabledScope(GameTransitions.Busy))
+        {
+            if(GUILayout.Button("Missing person poster"))Open("ENV-POSTER","arrival");
+            if(GUILayout.Button("Phone history"))Open("CONTRACT-LANDLORD","arrival");
+            if(environmentNight>=2&&GUILayout.Button("Yuri's notebook"))Open("ENV-YURI","work");
+            if(GUILayout.Button("Room 601 doorway"))Open("ENV-601","work");
+            if(environmentNight>=3&&GUILayout.Button("Former guard's belongings"))Open(environmentNight>=6?"N6-BOX":"N3-15","work");
+            if(environmentNight is >=4 and <=6&&GUILayout.Button("Room 404"))Open("N"+environmentNight+"-404","work");
+            if(environmentNight==5&&GUILayout.Button("Vacant Room 502"))Open("N5-502","work");
+            if(environmentNight==4&&GUILayout.Button("Storm damage"))Open("N4-05","arrival",1);
+        }
+
+        void Open(string eventId,string beat,int stage=0)
+        {
+            int chapter=eventId=="N6-BOX"?6:eventId=="N3-15"?3:environmentNight;
+            StoryDirector.EnsureRuntime()?.StartDevelopmentPreview(chapter,eventId,stage,0,beat);
+        }
     }
     void DrawHorrorTools(StoryDirector director)
     {

@@ -308,7 +308,7 @@ public static partial class NightOnePlaytest
         yield return Until(()=>Director.Has("n3.sato.done"),"Night 3 Mrs. Sato conversation",55);
         yield return ChapterUse("Check protective materials · 201");
         yield return ChapterUse("Check the salt line");
-        yield return ChapterUse("Check protective materials · 503");
+        yield return ChapterUse("Replace missing charm · 503");
         Check(Status("n3.protection")==PhoneManagementData.TaskStatus.Completed,
             "Mrs. Sato and both protected doors were checked");
         yield return ChapterUse("Sort and pack the former guard's belongings");
@@ -514,7 +514,7 @@ public static partial class NightOnePlaytest
                 Check(Status("n3.protection")!=PhoneManagementData.TaskStatus.Completed,"Sato mission still requires checking both protective materials");
                 yield return ChapterUse("Check protective materials · 201");
                 yield return ChapterUse("Check the salt line");
-                yield return ChapterUse("Check protective materials · 503");
+                yield return ChapterUse("Replace missing charm · 503");
                 Check(Status("n3.protection")==PhoneManagementData.TaskStatus.Completed,
                     "Night 3 protection mission completes with "+(yuriFirst?"Yuri first":"Sato first"));
             }
@@ -1086,12 +1086,21 @@ public static partial class NightOnePlaytest
                 .First(b=>b.action==ElevatorButton.Action.Floor&&b.floor==4);
             Use(button,InteractionScanner.Active.transform.position);
             yield return Until(()=>Director.Has("n4.outage"),"Elevator power failure",35);
-            var mirror=lift.cabin.GetComponentInChildren<ApartmentMirror>(true);
-            var camera=InteractionScanner.Active.eyes.transform;
-            camera.rotation=Quaternion.LookRotation(mirror.transform.position-camera.position);
-            InteractionScanner.Active.GetComponent<AlleyStudy.AlleyWalker>().SyncLookPitch();
-            yield return Until(()=>Director.Has("n4.mirror.done"),"Elevator mirror encounter",50);
-            Check(!Director.Has("n4.mirror.violation"),"Facing the mirror follows the elevator rule");
+            var player=InteractionScanner.Active.transform;
+            var emergencyButton=lift.cabin.GetComponentsInChildren<ElevatorButton>()
+                .First(b=>b.action==ElevatorButton.Action.Floor&&b.floor==3);
+            UseFromHere(emergencyButton);
+            yield return null;
+            if(GameOptions.Current.avoidRequiredSpins)yield return 7.8f;
+            else
+                for(int i=0;i<22;i++)
+                {
+                    player.Rotate(0,54,0);
+                    yield return .04f;
+                }
+            yield return Until(()=>Director.Has("n4.mirror.done"),"Elevator emergency procedure",50);
+            Check(Director.Has("n4.mirror.followed")&&!Director.Has("n4.mirror.violation"),
+                "Floor 3 and three turns clear the elevator rule");
             yield return Until(()=>lift.DoorAmount>.8f&&!lift.Moving,"Elevator emergency recovery",25);
             yield return ChapterUseObject(stairKey,"Stairwell key");
         }

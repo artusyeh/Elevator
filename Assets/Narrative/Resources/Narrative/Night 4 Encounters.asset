@@ -49,7 +49,7 @@ MonoBehaviour:
       threshold: 110
       penalty: 2
       corruption: -1
-      nonFatal: 0
+      deathVariant: E03
       repeatAfter: 0
       effect: 3
       intensity: 0.5
@@ -112,7 +112,7 @@ MonoBehaviour:
       threshold: 110
       penalty: 2
       corruption: -1
-      nonFatal: 0
+      deathVariant: S01
       repeatAfter: 0
       effect: 3
       intensity: 0.5
@@ -173,9 +173,9 @@ MonoBehaviour:
       target: n4.dark.breach
       response: 
       threshold: 110
-      penalty: 1
+      penalty: 2
       corruption: -1
-      nonFatal: 0
+      deathVariant: C03
       repeatAfter: 0
       effect: 3
       intensity: 0.5
@@ -236,9 +236,9 @@ MonoBehaviour:
       target: n4.po.breach
       response: 
       threshold: 110
-      penalty: 1
+      penalty: 2
       corruption: -1
-      nonFatal: 0
+      deathVariant: C02
       repeatAfter: 0
       effect: 3
       intensity: 0.5
@@ -301,7 +301,6 @@ MonoBehaviour:
       threshold: 110
       penalty: 1
       corruption: -1
-      nonFatal: 0
       repeatAfter: 0
       effect: 3
       intensity: 0.5
@@ -364,7 +363,6 @@ MonoBehaviour:
       threshold: 110
       penalty: 1
       corruption: -1
-      nonFatal: 1
       repeatAfter: 0
       effect: 3
       intensity: 0.5
@@ -397,7 +395,7 @@ MonoBehaviour:
     - work
     - report
     unsafeSignal: 
-    pointsPerMinute: 18
+    pointsPerMinute: 6
   breathing: {fileID: 8300000, guid: b0452ea29465fb0488aea894d40d44e2, type: 3}
   distantVocalization: {fileID: 8300000, guid: d95a569032494fd0813962c93a911400, type: 3}
   deathSeconds: 9

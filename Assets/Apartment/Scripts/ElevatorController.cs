@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 public sealed class ElevatorController : MonoBehaviour
 {
+    internal const float FloorHeight=2.9f;
     public Transform cabin;
     public Transform[] landings,leftDoors,rightDoors;
     public int[] landingFloors;
@@ -18,7 +19,7 @@ public sealed class ElevatorController : MonoBehaviour
     [Range(1,6)] public int emergencyFloor=1;
     public bool HasPower=>BuildingPower.IsPowered(powerCircuit);
     public bool Moving { get; private set; }
-    public bool CanOperateDoors=>!Moving&&settle<=0;
+    public bool CanOperateDoors=>!emergencyHold&&!Moving&&settle<=0;
     public int Direction { get; private set; }
     public int TargetFloor { get; private set; }=1;
     public int DisplayedFloor { get; private set; }=1;
@@ -28,6 +29,7 @@ public sealed class ElevatorController : MonoBehaviour
     readonly HashSet<CharacterController> passengers=new HashSet<CharacterController>();
     readonly HashSet<CharacterController> crossing=new HashSet<CharacterController>();
     int storyRequest=-1;
+    int cabinDescent=-1;
     bool wantOpen=true;
     float baseHeight,startHeight,travelTime,elapsed,settle,dwell;
     CharacterController rider;
@@ -38,8 +40,26 @@ public sealed class ElevatorController : MonoBehaviour
     float shakeClock;
     bool previousPower=true;
     bool emergencyHold;
+    internal System.Action<int> EmergencyFloorPressed;
+    internal System.Func<int,bool> CabinFloorRequested;
+    internal bool AcceptsEmergencyFloor(int floor)=>emergencyHold&&floor==3&&EmergencyFloorPressed!=null;
+    float? cinematicDoorAmount;
+    float savedCinematicGap;
+    internal void SetCinematicDoors(float? amount)
+    {
+        if(amount.HasValue)
+        {
+            if(!cinematicDoorAmount.HasValue)savedCinematicGap=DoorAmount;
+            DoorAmount=Mathf.Clamp01(amount.Value);
+        }
+        else if(cinematicDoorAmount.HasValue)DoorAmount=savedCinematicGap;
+        else return;
+        cinematicDoorAmount=amount;
+        if(cabinLeft!=null&&cabinRight!=null)ApplyDoors();
+    }
     internal bool EmergencyHold=>emergencyHold;
-    internal bool CanInterruptTrip=>HasPower&&Moving&&!emergencyHold&&passengers.Count==0&&crossing.Count==0&&!StoryInControl&&
+    internal bool CanInterruptTrip=>passengers.Count==0&&CanInterruptOccupiedTrip;
+    internal bool CanInterruptOccupiedTrip=>HasPower&&Moving&&!emergencyHold&&crossing.Count==0&&!StoryInControl&&
         currentFloor>0&&TargetFloor>0&&elapsed>.36f&&travelTime-elapsed>.4f;
     internal void HoldForPowerFailure()
     {
@@ -50,13 +70,28 @@ public sealed class ElevatorController : MonoBehaviour
     }
     internal void ResumeAtNearestLanding()
     {
-        float offset=(cabin.position.y-baseHeight)/2.9f;
+        float offset=(cabin.position.y-baseHeight)/FloorHeight;
         emergencyFloor=Mathf.Clamp(Mathf.RoundToInt(offset)+1,1,6);
         emergencyHold=false;
+        EmergencyFloorPressed=null;
+    }
+    internal void SetAuthoredHeight(float height)
+    {
+        if(!emergencyHold)return;
+        var previous=cabin.position;
+        cabin.position=new Vector3(previous.x,height,previous.z);
+        KeepRiderInCabin(previous);
+        KeepPassengers(cabin.position-previous);
+        float displacement=height-previous.y;
+        Direction=Mathf.Approximately(displacement,0)?0:displacement<0?-1:1;
+        int floor=Mathf.RoundToInt((height-baseHeight)/FloorHeight)+1;
+        DisplayedFloor=floor<0?-2:Mathf.Min(floor,6);
+        RefreshDisplay();
+        Physics.SyncTransforms();
     }
     AlleyStudy.AlleyWalker cachedPlayer;
     AlleyStudy.AlleyWalker Player=>cachedPlayer!=null?cachedPlayer:(cachedPlayer=Object.FindFirstObjectByType<AlleyStudy.AlleyWalker>());
-    void Awake(){baseHeight=cabin.position.y-(currentFloor-1)*2.9f;TargetFloor=currentFloor;RefreshDisplay();}
+    void Awake(){baseHeight=cabin.position.y-(currentFloor-1)*FloorHeight;TargetFloor=DisplayedFloor=currentFloor;RefreshDisplay();}
     public bool StoryInControl=>storyRequest>=0;
     public bool DoorsReady(int floor)=>!Moving&&currentFloor==floor&&DoorAmount>=.995f;
     public bool HasPassenger(CharacterController body)=>passengers.Contains(body);
@@ -80,9 +115,17 @@ public sealed class ElevatorController : MonoBehaviour
     bool CanRequest(int floor)=>floor>=0&&floor<=6&&HasPower&&(floor!=0||basementAccess!=null&&basementAccess.CanEnter);
     public void RequestFloor(int floor)
     {
+        if(AcceptsEmergencyFloor(floor)){EmergencyFloorPressed?.Invoke(floor);return;}
         if(!CanRequest(floor)||StoryInControl)return;
         if(!Moving&&floor==currentFloor){wantOpen=true;return;}
         requests[floor]=true;wantOpen=false;
+    }
+    internal void RequestCabinFloor(int floor)
+    {
+        if(!Moving&&!emergencyHold&&!StoryInControl&&floor<currentFloor&&CanRequest(floor)&&
+           Player!=null&&IsInside(Player.transform))
+            cabinDescent=floor;
+        RequestFloor(floor);
     }
     public void RequestPassengerFloor(int floor)
     {
@@ -94,18 +137,20 @@ public sealed class ElevatorController : MonoBehaviour
     public void RequestStoryFloor(int floor)
     {
         if(!CanRequest(floor))return;
+        cabinDescent=-1;
         System.Array.Clear(requests,0,requests.Length);
         ClearPassengerRequests();
         if(!Moving&&floor==currentFloor){storyRequest=-1;wantOpen=true;return;}
         storyRequest=floor;
         wantOpen=false;
     }
-    public void OpenDoors(){if(!Moving&&settle<=0){wantOpen=true;dwell=2;}}
-    public void CloseDoors(){if(!Moving&&settle<=0&&HasPower){wantOpen=false;dwell=0;}}
-    public void RestoreAtFloor(int floor)
+    public void OpenDoors(){if(CanOperateDoors){wantOpen=true;dwell=2;}}
+    public void CloseDoors(){if(CanOperateDoors&&HasPower){wantOpen=false;dwell=0;}}
+    public void RestoreAtFloor(int floor)=>RestoreAtFloor(floor,1);
+    internal void RestoreAtFloor(int floor,float doors)
     {
-        RemoveShake();emergencyHold=false;rider=null;passengers.Clear();crossing.Clear();ClearPassengerRequests();storyRequest=-1;Moving=false;Direction=0;currentFloor=Mathf.Clamp(floor,0,6);TargetFloor=DisplayedFloor=currentFloor;System.Array.Clear(requests,0,requests.Length);settle=dwell=0;DoorAmount=1;wantOpen=true;
-        var position=cabin.position;position.y=baseHeight+(currentFloor-1)*2.9f;cabin.position=position;ApplyDoors();RefreshDisplay();Physics.SyncTransforms();
+        RemoveShake();emergencyHold=false;rider=null;passengers.Clear();crossing.Clear();ClearPassengerRequests();storyRequest=cabinDescent=-1;Moving=false;Direction=0;currentFloor=Mathf.Clamp(floor,0,6);TargetFloor=DisplayedFloor=currentFloor;System.Array.Clear(requests,0,requests.Length);settle=dwell=0;DoorAmount=Mathf.Clamp01(doors);wantOpen=DoorAmount>.05f;
+        var position=cabin.position;position.y=baseHeight+(currentFloor-1)*FloorHeight;cabin.position=position;ApplyDoors();RefreshDisplay();Physics.SyncTransforms();
     }
     void Update()
     {
@@ -125,6 +170,7 @@ public sealed class ElevatorController : MonoBehaviour
     }
     public void Tick(float dt)
     {
+        if(cinematicDoorAmount.HasValue)return;
         if(emergencyHold){KeepRiderInCabin(cabin.position);return;}
         dt=Mathf.Clamp(dt,0,.1f);shakeClock+=dt;
         bool power=HasPower;
@@ -133,11 +179,12 @@ public sealed class ElevatorController : MonoBehaviour
             System.Array.Clear(requests,0,requests.Length);
             ClearPassengerRequests();
             storyRequest=-1;
+            cabinDescent=-1;
             if(Moving)
             {
                 // Ground-floor rescue keeps the maintenance panel reachable while stairs are locked.
                 TargetFloor=Mathf.Clamp(emergencyFloor,1,6);
-                startHeight=cabin.position.y;float destination=baseHeight+(TargetFloor-1)*2.9f;
+                startHeight=cabin.position.y;float destination=baseHeight+(TargetFloor-1)*FloorHeight;
                 Direction=destination>startHeight?1:-1;elapsed=0;travelTime=Mathf.Max(2.5f,Mathf.Abs(destination-startHeight)/.6f);
             }
             else{wantOpen=true;dwell=2;}
@@ -157,22 +204,22 @@ public sealed class ElevatorController : MonoBehaviour
             if(next>=0&&DoorAmount<=.0001f&&settle<=0&&dwell<=0)
             {
                 TargetFloor=next;Direction=TargetFloor>currentFloor?1:-1;startHeight=cabin.position.y;
-                travelTime=Mathf.Max(2.5f,Mathf.Abs((TargetFloor-1)*2.9f+baseHeight-startHeight)/metresPerSecond);elapsed=0;Moving=true;
+                cabinDescent=-1;
+                travelTime=Mathf.Max(2.5f,Mathf.Abs((TargetFloor-1)*FloorHeight+baseHeight-startHeight)/metresPerSecond);elapsed=0;Moving=true;
                 CaptureRider();
             }
         }
         else
         {
             elapsed+=dt;float t=Mathf.Clamp01(elapsed/travelTime);float eased=t*t*(3-2*t);float old=cabin.position.y;
-            var p=cabin.position;p.y=Mathf.Lerp(startHeight,baseHeight+(TargetFloor-1)*2.9f,eased);
+            var p=cabin.position;p.y=Mathf.Lerp(startHeight,baseHeight+(TargetFloor-1)*FloorHeight,eased);
             var previousPosition=cabin.position;
             cabin.position=p;
             var delta=Vector3.up*(p.y-old);
             KeepRiderInCabin(previousPosition);
-            passengers.RemoveWhere(body=>body==null||!body.enabled);
-            foreach(var body in passengers)PlaceRider(body,body.transform.position+delta);
+            KeepPassengers(delta);
             Physics.SyncTransforms();
-            DisplayedFloor=Mathf.Clamp(Mathf.RoundToInt((p.y-baseHeight)/2.9f)+1,0,6);
+            DisplayedFloor=Mathf.Clamp(Mathf.RoundToInt((p.y-baseHeight)/FloorHeight)+1,0,6);
             if(t>=1){currentFloor=TargetFloor;DisplayedFloor=currentFloor;requests[currentFloor]=passengerRequests[currentFloor]=false;if(storyRequest==currentFloor)storyRequest=-1;Moving=false;Direction=0;settle=.35f;dwell=2.3f;RemoveShake();rider=null;Arrived?.Invoke(currentFloor);}
         }
         RefreshDisplay();
@@ -186,6 +233,12 @@ public sealed class ElevatorController : MonoBehaviour
         riderFloorOffset=Mathf.Clamp(cabin.InverseTransformPoint(rider.transform.position).y,.025f,.10f);
         eyes=player.eyes.transform;
         eyeRest=eyes.localPosition;
+    }
+
+    void KeepPassengers(Vector3 delta)
+    {
+        passengers.RemoveWhere(body=>body==null||!body.enabled);
+        foreach(var body in passengers)PlaceRider(body,body.transform.position+delta);
     }
 
     void KeepRiderInCabin(Vector3 previousCabinPosition)
@@ -217,6 +270,7 @@ public sealed class ElevatorController : MonoBehaviour
     int NextFloor()
     {
         if(storyRequest>=0)return storyRequest;
+        if(cabinDescent>=0&&CanRequest(cabinDescent)&&Player!=null&&IsInside(Player.transform))return cabinDescent;
         int best=-1;
         for(int i=0;i<requests.Length;i++)
             if(i!=currentFloor&&(requests[i]||passengerRequests[i])&&(best<0||Mathf.Abs(i-currentFloor)<Mathf.Abs(best-currentFloor)))best=i;
@@ -225,13 +279,14 @@ public sealed class ElevatorController : MonoBehaviour
     void ApplyDoors()
     {
         float offset=Mathf.Lerp(.275f,.96f,DoorAmount);
-        for(int i=0;i<leftDoors.Length;i++){int floor=landingFloors!=null&&i<landingFloors.Length?landingFloors[i]:i+1;float v=floor==currentFloor&&!Moving?offset:.275f;var a=leftDoors[i].localPosition;var b=rightDoors[i].localPosition;a.x=-v;b.x=v;leftDoors[i].localPosition=a;rightDoors[i].localPosition=b;}
+        bool atLanding=!Moving&&Mathf.Abs(cabin.position.y-(baseHeight+(currentFloor-1)*FloorHeight))<.025f;
+        for(int i=0;i<leftDoors.Length;i++){int floor=landingFloors!=null&&i<landingFloors.Length?landingFloors[i]:i+1;float v=floor==currentFloor&&atLanding?offset:.275f;var a=leftDoors[i].localPosition;var b=rightDoors[i].localPosition;a.x=-v;b.x=v;leftDoors[i].localPosition=a;rightDoors[i].localPosition=b;}
         var l=cabinLeft.localPosition;var r=cabinRight.localPosition;l.x=-offset;r.x=offset;cabinLeft.localPosition=l;cabinRight.localPosition=r;
     }
     void RefreshDisplay(){if(displays!=null)foreach(var display in displays)if(display!=null)display.Show(DisplayedFloor,Direction);}
     void LateUpdate()
     {
-        if(emergencyHold||!Moving||!vibration||rider==null||eyes==null||GameShell.Paused)return;
+        if(cinematicDoorAmount.HasValue||emergencyHold||!Moving||!vibration||rider==null||eyes==null||GameShell.Paused)return;
         float envelope=Mathf.Clamp01(elapsed/.5f)*Mathf.Clamp01((travelTime-elapsed)/.5f);
         var offset=new Vector3(Mathf.Sin(shakeClock*39)*.0035f+Mathf.Sin(shakeClock*63)*.0015f,Mathf.Sin(shakeClock*47)*.0025f,0)*envelope;
         eyes.localPosition=eyeRest+offset*GameOptions.Current.shake;shook=true;

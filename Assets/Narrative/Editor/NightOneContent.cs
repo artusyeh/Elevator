@@ -123,17 +123,24 @@ public static partial class ApartmentBuilder
         AuthorWorkEncounters(night);
         night.unattendedOfficeLift=true;
         night.managementNotice=HandoverNotice;
-        night.openingLines=new[]{"Two months behind on rent.","Then I get a call about a night shift. Twenty-four thousand yen.","He didn't even ask for an interview.","I said yes before he could change his mind."};
+        night.openingLines=new[]{"Two months behind on rent. Monday's my last chance.",
+            "Seven nights. ¥350,000 if I finish. If I leave early, I get nothing.","There has to be a catch.","Whatever. It's just a security job."};
         string HistoryStamp(int dayOffset, int hour, int minute) => night.CalendarDate
             .AddDays(dayOffset).AddHours(hour).AddMinutes(minute).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
         night.history=new[]{
+            new PhoneStoryMessage{id="rent.history.october",contact="Landlord",time=HistoryStamp(-9,9,12),body="I still haven't received October's rent. Can you bring part of it this weekend?",read=true},
+            new PhoneStoryMessage{id="rent.history.request",contact="Landlord",time=HistoryStamp(-9,10,3),body="I don't have enough yet. Could I have another week?",outgoing=true,read=true},
+            new PhoneStoryMessage{id="rent.history.extension",contact="Landlord",time=HistoryStamp(-9,12,36),body="All right. The 11th, then. Please let me know before that if you can't pay.",read=true},
             new PhoneStoryMessage{id="rent.1",contact="Landlord",time=HistoryStamp(-2,18,11),body="You're two months behind on rent, Aki. When can you pay?",read=true},
             new PhoneStoryMessage{id="rent.2",contact="Landlord",time=HistoryStamp(-2,18,16),body="Sorry. I'm still waiting to hear back about work.",outgoing=true,read=true},
-            new PhoneStoryMessage{id="rent.3",contact="Landlord",time=HistoryStamp(0,17,46),body="I need a date from you by Friday. Even if you can't pay it all.",read=true},
-            new PhoneStoryMessage{id="rent.4",contact="Landlord",time=HistoryStamp(0,17,49),body="I got a job. First shift tonight. I'll send what I can when I get paid.",outgoing=true,read=true}};
+            new PhoneStoryMessage{id="rent.3",contact="Landlord",time=HistoryStamp(0,17,46),body="Monday the 20th is the final deadline for the overdue rent.",read=true},
+            new PhoneStoryMessage{id="rent.4",contact="Landlord",time=HistoryStamp(0,17,49),body="I got a job. First shift tonight. I can pay after the last shift.",outgoing=true,read=true},
+            new PhoneStoryMessage{id="recruitment.offer",contact="Supervisor",time=HistoryStamp(-1,16,47),body="The night security job at Aoba is still open. Can you start tomorrow at ten?",read=true},
+            new PhoneStoryMessage{id="recruitment.aki",contact="Supervisor",time=HistoryStamp(-1,16,55),body="Yes. Is the pay the same as in the listing?",outgoing=true,read=true},
+            new PhoneStoryMessage{id="recruitment.terms",contact="Supervisor",time=HistoryStamp(-1,17,9),body="Yes. Seven nights, ¥350,000 at the end. We can't pay for part of the contract if you leave early.",read=true}};
         night.approachMessages=new[]{new PhoneStoryMessage{id="approach.office",contact="Supervisor",body=DaytimeHandover},new PhoneStoryMessage{id="approach.guard",contact="Supervisor",body="The last guard hasn't been in for a few days. He won't pick up. I figured he'd quit."},new PhoneStoryMessage{id="approach.belongings",contact="Supervisor",body="His jacket's still in the office. Leave it there for now. I'll call him again tomorrow."}};
         var beats=new List<NarrativeBeat>();
-        beats.Add(Beat("arrival","Get to Aoba Apartments","Follow the alley to the apartment entrance. Press Tab to check the supervisor's message.",new[]{Condition(StoryEventKind.AreaEntered,"Apartment")},new[]{Action(NarrativeActionKind.LightingMood,value:false),Action(NarrativeActionKind.Message,"Supervisor","Hi Aki, it's the building supervisor. Aoba Apartments is right at the end of the lane. ¥24,000 a night, like we said.",completion:"intro.supervisor"),Action(NarrativeActionKind.Message,"Supervisor",AppCheck,completion:"intro.app")}));
+        beats.Add(Beat("arrival","Get to Aoba Apartments","Follow the alley to the apartment entrance. Press Tab to check the supervisor's message.",new[]{Condition(StoryEventKind.AreaEntered,"Apartment")},new[]{Action(NarrativeActionKind.LightingMood,value:false),Action(NarrativeActionKind.Message,"Supervisor","Hi Aki, it's the building supervisor. Aoba Apartments is right at the end of the lane. The full contract is ¥350,000 after the seventh shift.",completion:"intro.supervisor"),Action(NarrativeActionKind.Message,"Supervisor",AppCheck,completion:"intro.app")}));
         var handover=Beat("handover.board","Read the handover board","Read the whiteboard beside the mailboxes before signing in.",new[]{Condition(StoryEventKind.Signal,ShiftWhiteboard.ReadSignal)},message:OfficeKeyMessage);
         beats.Add(handover);
         beats.Add(Beat("begin","Start the night shift","The office key is in the utility room. Once you're inside the office, tap Start shift in Apartment Management.",new[]{Condition(StoryEventKind.ItemCollected,"Management",current:true),Condition(StoryEventKind.DoorUnlocked,"office.door",current:true),Condition(StoryEventKind.Signal,"shift.begin")},new[]{Action(NarrativeActionKind.SetTime,number:22*3600),Action(NarrativeActionKind.TaskStatus,"handover","InProgress")},message:SignInMessage));
@@ -162,7 +169,7 @@ public static partial class ApartmentBuilder
         handover.spawnBinding="spawn.board";
         Document("Guard Logbook","Previous guard's shift log","04 NOV — 22:05\nChecked the entrance. Left 201's parcel outside her door, as requested.\n\n05 NOV — 00:40\nTube on 4F slow to come on. Told maintenance. Water pressure fine.\n\n07 NOV — 01:08\nHeard someone talking on the stairs at 3F. Empty when I got there. Might've been someone at the entrance.\n\n09 NOV — 03:15\nLift stopped at 6 twice. No call lit up on the panel. Ask about the contacts in the morning.\n\n11 NOV — 23:50\nMrs. Sato in 201 asked if I'd heard anyone outside her door after midnight. Said she knew the voice. Wouldn't say whose.\n\n12 NOV — 02:13\nAnother noise call from 5F. Going up.");
         Document("Unfinished Note","An unfinished note","Check 5F complaints against the call log.\n\nAsk Mrs. Sato in 201 about the voice. She started telling me, then—");
-        Document("Employee ID","An employee identification card","AOBA APARTMENTS\nSECURITY STAFF\nEmployee No. 017\n\nThe name's rubbed off. He looks older than me in the photo. This was next to the jacket.");
+        Document("Employee ID","An employee identification card","AOBA APARTMENTS\nSECURITY STAFF\nEmployee No. 017\n\nThe surname reads Kuroda. He looks older than me in the photo. This was next to the jacket.");
         Document("Guard Jacket","The abandoned jacket","Black leather. The cuffs are worn smooth.\n\nAn old bus ticket in one pocket. A pen in the other. It won't write.");
         Document("Coffee Mug","A cold cup of coffee","There's a dried ring inside and a little coffee left at the bottom.");
         Document("Night Regulations","Night-shift regulations",string.Join("\n\n",AssetDatabase.LoadAssetAtPath<PhoneContent>("Assets/Phone/Prototype Content.asset").regulations));

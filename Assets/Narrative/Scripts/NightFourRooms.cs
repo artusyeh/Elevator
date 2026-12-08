@@ -6,8 +6,6 @@ using UnityEngine;
 internal sealed partial class NightFourScene
 {
     static readonly Vector3 CandlePoint=new(1.65f,8.74f,1.89f);
-    GameObject infantCandle;
-    bool candleActive;
     Light local503Lamp;
     RoomAccessLock room402Access;
     RoomCircuitPanel room402Panel;
@@ -224,24 +222,20 @@ internal sealed partial class NightFourScene
         if(!Arm("candle"))yield break;
         Stage="Crying behind the door";
         var cry=Sound("Infant behind 402",CandlePoint+Vector3.right*1.1f+Vector3.up*.6f,media?.infant,NarrativeSfx.Level(.63f),11,true);
-        candleActive=true;
-        var wax=MaterialOf(new Color(.65f,.55f,.37f),.2f);
-        var place=CandlePoint+Vector3.up*.08f+Vector3.forward*.45f;
-        infantCandle=Solid("Candle",place,new Vector3(.047f,.080f,.047f),wax,false,PrimitiveType.Cylinder);
-        infantCandle.SetActive(false);
-        AddTarget("Place the candle beside the door",place+Vector3.up*.12f,new Vector3(.38f,.36f,.43f),()=>candleActive,
-            ()=>{if(candleActive){candleActive=false;infantCandle.SetActive(true);Mark("candle.placed");}});
-        for(float t=0;t<20&&candleActive&&Near(CandlePoint,4.0f);t+=Time.deltaTime)yield return null;
-        candleActive=false;
-        if(cry!=null)Destroy(cry.gameObject);
-        if(Has("candle.placed"))
+        float insideTime=0;
+        for(float t=0;t<20&&!story.FatalSequenceActive&&Near(CandlePoint,4.6f);t+=Time.deltaTime)
         {
-            var flame=MakeLight("Candle flame",place+Vector3.up*.08f,new Color(1,.48f,.10f),.75f,.8f);
-            yield return new WaitForSeconds(.92f);
-            Destroy(flame.gameObject);
-            Sound("Crying behind Aki",Eyes.position-Eyes.forward*.59f,media?.infant,.94f,7);
-            Breach("candle");
+            bool inside=Feet.x>2.15f&&Mathf.Abs(Feet.y-CandlePoint.y)<.5f&&Mathf.Abs(Feet.z-CandlePoint.z)<1.14f;
+            insideTime=inside?insideTime+Time.deltaTime:0;
+            if(insideTime>=1.6f)
+            {
+                Sound("Crying behind Aki",Eyes.position-Eyes.forward*.59f,media?.infant,.74f,7);
+                Breach("candle");
+                break;
+            }
+            yield return null;
         }
+        if(cry!=null)Destroy(cry.gameObject);
         if(!story.FatalSequenceActive)EndRule("candle");
     }
 }

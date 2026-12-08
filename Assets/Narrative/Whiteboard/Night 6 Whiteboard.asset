@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d803eb8440827d84c836472f80adecf4, type: 3}
+  m_Name: Night 6 Whiteboard
+  m_EditorClassIdentifier: 
+  entries:
+  - text: 18 NOV   /   HANDOVER
+    area:
+      serializedVersion: 2
+      x: 45
+      y: 23
+      width: 1100
+      height: 64
+    letteringSize: 45
+    tilt: 0
+    ink: 1
+    paper: 0
+    crossedOut: 0

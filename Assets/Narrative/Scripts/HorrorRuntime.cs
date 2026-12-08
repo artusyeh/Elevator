@@ -7,6 +7,7 @@ internal sealed class HorrorRuntime
     readonly HorrorEffects effects;
     HorrorEncounter active;
     HorrorProfile preview;
+    HorrorProfile fallbackDeathProfile;
     NightState boundState;
     RuleProgress[] rules;
     Vector3 startForward, lastPosition;
@@ -14,6 +15,7 @@ internal sealed class HorrorRuntime
     float forwardDistance;
     string checkpoint;
     string pendingRetry;
+    string lastDeath, selectedDeath;
     Action cleanup;
     PhoneApplications affectedPhone;
     HorrorRule phoneRule;
@@ -28,9 +30,11 @@ internal sealed class HorrorRuntime
         public float next;
         public bool held;
         public bool nearCharacter;
+        public float heldSeconds;
     }
 
     internal string ActiveId => active?.id;
+    internal string ActiveRetry => checkpoint;
     HorrorProfile Profile => preview != null ? preview : story.definition?.horror;
     internal HorrorRuntime(StoryDirector story)
     {
@@ -47,12 +51,13 @@ internal sealed class HorrorRuntime
         pendingRetry = null;
         rules = null;
         boundState = null;
+        selectedDeath=null;
         Dying = false;
         effects.ResetEffects();
     }
 
-    internal static float DefaultPenalty(HorrorPenalty penalty) => penalty switch {
-        HorrorPenalty.Minor => 8, HorrorPenalty.Moderate => 18, HorrorPenalty.Major => 30, _ => 100
+    float DefaultPenalty(HorrorPenalty penalty) => penalty switch {
+        HorrorPenalty.Minor => Profile.minorCorruption, HorrorPenalty.Moderate => Profile.moderateCorruption, _ => 100
     };
 
     public bool TryPreview(HorrorProfile profile, string id, Action onEnd)
@@ -95,8 +100,8 @@ internal sealed class HorrorRuntime
     {
         var scanner = InteractionScanner.Active;
         if (boundState != story.state) { boundState = story.state; cueAt = -1; }
-        checkpoint = story.CaptureHorrorCheckpoint(entry.safeSpawn,entry.restoreBindings);
-        if (string.IsNullOrEmpty(checkpoint)) return false;
+        Vector3? retryPosition=entry.id=="n3.alley"?scanner.transform.position-Vector3.forward*2.2f:null;
+        checkpoint = story.CaptureHorrorCheckpoint(entry.safeSpawn,entry.restoreBindings,entry.id,retryPosition);
         pendingRetry = null;
         active = entry;
         elapsed = 0;
@@ -209,7 +214,7 @@ internal sealed class HorrorRuntime
                 foreach (var item in rules)
                 {
                     var rule = item.rule;
-                    if (rule == null) continue;
+                    if (rule == null || elapsed<rule.graceSeconds) continue;
                     if(rule.test is HorrorRuleTest.ApproachCharacter or HorrorRuleTest.LeaveCharacter)
                     {
                         if(!TryCharacterProximity(rule,position,out bool near))continue;
@@ -224,12 +229,15 @@ internal sealed class HorrorRuntime
                             Vector3.ProjectOnPlane(scanner.eyes.transform.forward,Vector3.up)) >= rule.threshold,
                         HorrorRuleTest.MoveBackwards => Vector3.Dot(velocity,startForward) < -rule.threshold,
                         HorrorRuleTest.MoveTooFast => velocity.magnitude > rule.threshold,
+                        HorrorRuleTest.MoveTooSlow => velocity.magnitude < rule.threshold,
                         HorrorRuleTest.UsePhone => scanner.phoneOpen&&(string.IsNullOrEmpty(rule.phoneChoiceDialogue)||
                             story.Dialogue.CurrentId==rule.phoneChoiceDialogue&&story.Dialogue.HasChoices),
                         _ => false
                     };
-                    if (held && !item.held) Violate(item);
-                    item.held = held;
+                    item.heldSeconds=held?item.heldSeconds+dt:0;
+                    bool sustained=held&&item.heldSeconds>=rule.holdSeconds;
+                    if (sustained && !item.held) Violate(item);
+                    item.held = sustained;
                     if (Dying) return;
                 }
                 if (!active.requireAuthoredEnding && elapsed>=active.duration &&
@@ -242,7 +250,6 @@ internal sealed class HorrorRuntime
         if (suspended) return;
         if (story.state.corruption >= 100)
         {
-            if (string.IsNullOrEmpty(checkpoint)) checkpoint = story.CaptureHorrorCheckpoint(null,Array.Empty<string>());
             Die();
             return;
         }
@@ -274,14 +281,14 @@ internal sealed class HorrorRuntime
         item.count++;
         item.next = elapsed + rule.repeatAfter;
         float points = rule.corruption < 0 ? DefaultPenalty(rule.penalty) : rule.corruption;
-        story.state.corruption = Mathf.Clamp(story.state.corruption + points,0,rule.nonFatal?99:100);
+        bool lethal=rule.penalty is HorrorPenalty.Major or HorrorPenalty.Fatal;
+        story.state.corruption=lethal?100:Mathf.Clamp(story.state.corruption+points,0,100);
 #if UNITY_EDITOR
         if(story.IsDevelopmentPreview&&!story.Has("development.rule.violation"))
             story.state.signals.Add("development.rule.violation");
 #endif
-        if (rule.penalty == HorrorPenalty.Fatal) story.state.corruption = 100;
         story.Run(rule.onViolation);
-        if (story.state.corruption >= 100) { Die(); return; }
+        if (story.state.corruption >= 100) { Die(rule.deathVariant); return; }
         if (rule.test==HorrorRuleTest.UsePhone && !string.IsNullOrEmpty(rule.phoneTime))
         {
             affectedPhone=InteractionScanner.Active.GetComponentInChildren<PhoneApplications>(true);
@@ -291,7 +298,7 @@ internal sealed class HorrorRuntime
                 affectedPhone.SetHorrorTime(rule.phoneTime);
             }
         }
-        if(active.footstepsAheadOnReturn)return;
+        if(active.footstepsAheadOnReturn&&rule.test!=HorrorRuleTest.MoveTooSlow)return;
         if(active.followingFootsteps)effects.FollowingScare();
         else effects.Pulse(rule.effect,rule.intensity,rule.effectSeconds,Profile.breathing,
             playAudio:active.id is not ("n3.infant" or "n4.candle"));
@@ -322,29 +329,65 @@ internal sealed class HorrorRuntime
             if (result.count == 0 && result.rule != null) story.Run(result.rule.onSuccess);
         story.Run(completed.ending);
         story.Emit("horror.finished." + completed.id);
-        if (completed.essential) story.SaveCheckpoint();
+        story.SaveCheckpoint();
     }
 
-    void Die()
+    void Die(string variantId=null,DeathCamera? cameraOverride=null,bool directPreview=false,string attackMotion=null,Vector3? attacker=null)
     {
         if (Dying) return;
         Dying = true;
+        story.Dialogue.Clear();
+        var profile=Profile;
+        if(profile==null)profile=fallbackDeathProfile??=ScriptableObject.CreateInstance<HorrorProfile>();
+        var variant=DeathVariants.Pick(story,profile,variantId,active?.id,lastDeath,directPreview);
+        lastDeath=selectedDeath=variant.id;
         RestorePhone();
         effects.StopFollowing();
         story.Run(active?.deathOpeningActions);
-        effects.PlayDeath(story,Profile,active,() => {
-            GameShell.Active?.ShowDeath(story.state.night, string.IsNullOrEmpty(checkpoint) ? null : (Action)Retry);
-        });
+        effects.PlayDeath(story,profile,active,variant,cameraOverride,() => {
+            GameShell.Active?.ShowDeath(story.state.night,Retry);
+        },attackMotion,attacker);
     }
+
+    internal void LethalViolation(string variantId,string returnPoint=null,string attackMotion=null,Vector3? attacker=null)
+    {
+        if(Dying||!story.Running||story.Opening||InteractionScanner.Active==null)return;
+        checkpoint=returnPoint??(Active?checkpoint:null);
+        Die(variantId,attackMotion:attackMotion,attacker:attacker);
+    }
+
+    internal void MinorViolation()
+    {
+        if(Dying||Profile==null||!story.Running)return;
+        story.state.corruption=Mathf.Clamp(story.state.corruption+DefaultPenalty(HorrorPenalty.Minor),0,100);
+        if(story.state.corruption>=100){LethalViolation(null);return;}
+        effects.Pulse(HorrorSensoryStyle.Distortion,.35f,1.35f,Profile.breathing);
+    }
+
+#if UNITY_EDITOR
+    internal string SelectedDeath=>selectedDeath;
+    internal bool DeathPlaying=>effects.CinematicRunning;
+    internal void SkipDeath()=>effects.RequestSkip();
+    internal void RetryDeath(){if(Dying&&!effects.CinematicRunning)Retry();}
+    internal bool PreviewDeath(string id,DeathCamera? cameraOverride)
+    {
+        if(Profile==null||!story.Running||story.Opening||Dying||InteractionScanner.Active==null)return false;
+        if(id!=null&&(DeathVariants.Find(id,Profile)==null||
+            (DeathVariants.Find(id,Profile).locations&DeathVariants.Where(story,InteractionScanner.Active))==0))return false;
+        checkpoint=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Death preview");
+        Die(id,cameraOverride,true);
+        return true;
+    }
+#endif
 
     void Retry()
     {
         var developmentProfile=preview;
         var encounterId=active?.id;
-        if(story.LoadHorrorCheckpoint(checkpoint))
+        if(story.LoadHorrorCheckpoint(checkpoint,out bool restoredEncounter))
         {
             preview=developmentProfile;
-            if(developmentProfile==null)pendingRetry=encounterId;
+            if(restoredEncounter&&developmentProfile==null)pendingRetry=encounterId;
         }
     }
 

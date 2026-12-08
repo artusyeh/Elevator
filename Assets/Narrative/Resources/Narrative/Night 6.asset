@@ -1,0 +1,246 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f4d3c9536362f04d9111f257588a5ad, type: 3}
+  m_Name: Night 6
+  m_EditorClassIdentifier: 
+  nightNumber: 6
+  title: The Face at the Window
+  protagonist: Aki
+  date: 2017-11-18
+  startSeconds: 78600
+  startingBattery: 100
+  openingLines:
+  - 'I haven''t slept properly in days.'
+  - 'Every time I close my eyes, I hear that fucking sound.'
+  - 'Your final two shifts are confirmed. Please finish the remaining checks before the contract ends.'
+  - 'I''ll finish it. Then I''m going to the police. Someone needs to know what happened here.'
+  openingLineSeconds: 3.1
+  fadeSeconds: 1.4
+  history:
+  - contact: 'Supervisor'
+    time: '2017-11-18 20:02'
+    body: 'Your final two shifts are confirmed. Please finish the remaining checks before the contract ends.'
+    id: n6.contract.return
+    outgoing: 0
+    read: 0
+  closingMessages:
+  - contact: 'Supervisor'
+    time: ''
+    body: 'Tomorrow''s my last shift. I''m done after that.'
+    id: n6.contract.last
+    outgoing: 1
+    read: 1
+  - contact: 'Supervisor'
+    time: ''
+    body: 'Of course. Your replacement is already arranged. Please be there to greet her.'
+    id: n6.contract.replacement
+    outgoing: 0
+    read: 1
+  approachSignal: approach.apartment
+  approachMessages: []
+  management: {fileID: 11400000, guid: cc53d35479bde5840b819c1a9aa22cec, type: 2}
+  dialogue: {fileID: 11400000, guid: 08487467d6513b144a4b367faf532241, type: 2}
+  environment: {fileID: 11400000, guid: 0f4cf7a0e0089934d85a53dcf7f32ec2, type: 2}
+  workBeatId: work
+  workEncounters: []
+  unattendedOfficeLift: 0
+  horror: {fileID: 11400000, guid: 9d26b1f55f897304885b45af4457ee78, type: 2}
+  shiftLabel: Overnight security
+  staffPortalName: Aoba Property Management
+  managementNoticeTitle: Security handover
+  managementNotice: The fourth-floor lift lobby and the fifth-floor corridor need
+    a walk-through. Leave 503 closed.
+  beats:
+  - id: arrival
+    title: Return to Aoba Apartments
+    objective: Return to Aoba Apartments
+    guidance: 
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: begin
+    conditions:
+    - kind: 1
+      target: Apartment
+      value: 
+      checkCurrentStateOnEnter: 1
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Alley
+    spawnBinding: spawn.alley
+    waitForSignals: []
+    freshSignals: 0
+    enter: []
+    exit: []
+  - id: begin
+    title: Start your shift
+    objective: Start your shift
+    guidance: Sign in through Apartment Management.
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: work
+    conditions:
+    - kind: 0
+      target: shift.begin
+      value: 
+      checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter:
+    - kind: 2
+      target:
+      completionId:
+      text:
+      number: 79200
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    exit: []
+  - id: work
+    title: Patrol the building
+    objective: Patrol the building
+    guidance: Check the upper corridor and the office protection.
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: report
+    conditions:
+    - kind: 0
+      target: work.complete
+      value: 
+      checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter:
+    - kind: 0
+      target: Supervisor
+      completionId: n6.patrol
+      text: The stair and lift routes both work. The 5F residents are still reporting
+        footsteps by the door.
+      number: 0
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    exit: []
+  - id: report
+    title: Submit the shift report
+    objective: Submit the shift report
+    guidance: Use the desk report or Records in Apartment Management.
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: leave
+    conditions:
+    - kind: 0
+      target: report.submitted
+      value: 
+      checkCurrentStateOnEnter: 0
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter:
+    - kind: 2
+      target:
+      completionId:
+      text:
+      number: 107100
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    exit: []
+  - id: leave
+    title: 
+    objective: 
+    guidance: 
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: home
+    conditions:
+    - kind: 1
+      target: Alley
+      value: 
+      checkCurrentStateOnEnter: 1
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Apartment
+    spawnBinding: spawn.office
+    waitForSignals: []
+    freshSignals: 0
+    enter:
+    - kind: 6
+      target: leave.allowed
+      completionId: 
+      text: 
+      number: 0
+      value: 1
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    - kind: 2
+      target:
+      completionId:
+      text:
+      number: 108000
+      value: 0
+      circuit: {fileID: 0}
+      audio: {fileID: 0}
+      sequence: {fileID: 0}
+    exit: []
+  - id: home
+    title: 
+    objective: 
+    guidance: 
+    supervisorMessage: 
+    protagonistDialogue: 
+    nextStepId: 
+    conditions:
+    - kind: 1
+      target: alley.exit
+      value: 
+      checkCurrentStateOnEnter: 1
+    completionPause: 0
+    holdForContinuation: 0
+    checkpointOnBegin: 1
+    checkpointOnComplete: 1
+    scriptedSequence: {fileID: 0}
+    scene: Alley
+    spawnBinding: spawn.voice
+    waitForSignals: []
+    freshSignals: 0
+    enter: []
+    exit: []

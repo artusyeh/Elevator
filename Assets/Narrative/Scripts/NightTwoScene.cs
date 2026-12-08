@@ -10,7 +10,7 @@ internal sealed partial class NightTwoScene : MonoBehaviour
     ElevatorController lift;
     ElevatorPassengerService passengers;
     NarrativeActor sato, yuri;
-    bool alley, yuriTravelling, yuriReachedDoor, yuriTalking, timeQuestion;
+    bool alley, yuriTravelling, yuriReachedDoor, yuriTalking, timeQuestion,timeQuestionPhoneOpen;
     bool feetMoving,satoAnswering,yuriAnswering;
     Vector3 lastPosition, stepsDirection, stepsStart;
     float movementTime, officeTime, quietUntil, stepsRetry, yuriRetry;
@@ -51,7 +51,7 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         if(scan==null||scan.eyes==null)return;
         if(lastBeat!=story.CurrentId){lastBeat=story.CurrentId;lastBeatTime=Time.time;}
         float dt=Time.deltaTime;
-        Vector3 p=WorkPosition, delta=Vector3.ProjectOnPlane(p-lastPosition,Vector3.up);
+        Vector3 p=WorkPosition, displacement=p-lastPosition, delta=Vector3.ProjectOnPlane(displacement,Vector3.up);
         lastPosition=p;
         feetMoving=delta.sqrMagnitude<.8f&&delta.magnitude>dt*.32f;
         movementTime=feetMoving?movementTime+dt:0;
@@ -61,8 +61,14 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         {
             UpdateYuri(p);
             UpdateLaundry(p);
-            UpdatePatrol(p);
+            bool stairsPreview=false;
+#if UNITY_EDITOR
+            stairsPreview=developmentEvent=="N2-BACKWARD";
+#endif
+            if(!UpdateBackwardStairs(p,displacement,dt,stairsPreview))UpdatePatrol(p);
             UpdateDisappearingMessage(p);
+            if(story.FinishedWorkCount>=2&&CanScare&&!Has("n2.fourknocks.done")&&story.IsInArea("office.zone")&&
+                FindFirstObjectByType<OfficeDeskDuty>()?.Waiting==null)StartScare(FourKnocks());
         }
         if(story.CurrentId=="closeout")UpdateCloseout(dt);
     }
@@ -404,20 +410,25 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         story.SetMaintenance("N2-502","Open");
         story.AddRecord("Noise near Room 502","Yuri from 503 hears voices from the direction of 502 late at night. The occupancy list shows 502 is vacant.");
         if(!yuriTravelling||lift==null||!lift.IsInside(scan.transform))return;
+        timeQuestionPhoneOpen=scan.phoneOpen;
         timeQuestion=story.PlayConversation("n2.yuri.time",yuri.transform,()=>timeQuestion=false);
     }
 
     void UpdateYuri(Vector3 p)
     {
-        if(timeQuestion&&scan.phoneOpen&&story.Dialogue.CurrentId=="n2.yuri.time"&&
+        if(timeQuestion&&scan.phoneOpen&&!timeQuestionPhoneOpen&&story.Dialogue.CurrentId=="n2.yuri.time"&&
             story.Dialogue.HasChoices&&yuri!=null&&Near(yuri.transform.position,3.4f))
         {
             timeQuestion=false;
             story.Dialogue.ResolvePhysicalResponse("phone");
+            Mark("n2.time.violation");
+            story.MinorViolation();
+            if(story.FatalSequenceActive)return;
             story.PlayOfficeDialogue(new DialogueEntry{id="n2.yuri.clock.live",priority=20,
                 lines=new[]{new DialogueLine{speaker="Aki",text="It's "+story.ClockText+"."},
                     new DialogueLine{speaker="Yuri",text="Thanks."}}},null,yuri.transform);
         }
+        if(timeQuestion)timeQuestionPhoneOpen=scan.phoneOpen;
         if(yuriTalking&&!story.Dialogue.Has("n2.yuri.lift")&&!story.Dialogue.Has("n2.yuri.noise"))yuriTalking=false;
         if(timeQuestion&&!story.Dialogue.Has("n2.yuri.time"))timeQuestion=false;
         if(yuri==null||passengers==null||Has("n2.yuri.met")&&!yuriTravelling||yuriReachedDoor||yuriAnswering||

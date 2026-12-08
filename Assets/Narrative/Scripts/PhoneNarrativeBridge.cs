@@ -22,7 +22,6 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
     PhoneStoryMessage firstUnreadMessage;
     PhoneManagementData lastTaskData;
     int rulesChapter;
-    float baseRulesHeight;
     readonly System.Collections.Generic.List<GameObject> nightRuleRows=new();
     PhoneManagementData.Request transientRequest;
     string currentContact="Supervisor";
@@ -102,42 +101,33 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
         var scroll=page.root!=null?page.root.GetComponentInChildren<ScrollRect>(true):null;
         if(scroll==null||scroll.content==null)return;
         var content=scroll.content;
-        if(baseRulesHeight<=0)baseRulesHeight=content.sizeDelta.y;
         foreach(var old in nightRuleRows){old.SetActive(false);Destroy(old);}
         nightRuleRows.Clear();
         var children=content.Cast<RectTransform>().ToArray();
-        var lastTitle=children.Where(row=>row.name=="Rule Title").OrderBy(row=>row.anchoredPosition.y).FirstOrDefault();
-        var lastBody=children.Where(row=>row.name=="Rule Text").OrderBy(row=>row.anchoredPosition.y).FirstOrDefault();
-        var lastDivider=children.Where(row=>row.name=="Divider").OrderBy(row=>row.anchoredPosition.y).FirstOrDefault();
-        if(lastTitle==null||lastBody==null)return;
-        int offset=0;
-        string[][] titles={
-            new[]{"Following footsteps","Protective materials","Reception knocks","Time checks","Woman at the office window","Disconnected washer"},
-            new[]{"Vacant Room 502","Woman in white on CCTV","Banging elevator","Office camera","Infant crying","Register entry","Unfamiliar maintenance record"},
-            new[]{"Elevator mirror","Wet footprints","Vocalization","Corridor blackout","Infant crying","Protective materials","Maintenance calls"}};
-        for(int i=2;i<=Mathf.Min(night,4);i++)
+        var title=children.FirstOrDefault(row=>row.name=="Rule Title");
+        var body=children.FirstOrDefault(row=>row.name=="Rule Text");
+        var divider=children.FirstOrDefault(row=>row.name=="Divider");
+        if(title==null||body==null)return;
+        foreach(var row in children)
+            if(row.name is "Rule Title" or "Rule Text" or "Divider")row.gameObject.SetActive(false);
+        var rules=NightRegulations.For(night);
+        const float rowHeight=300;
+        for(int i=0;i<rules.Length;i++)
         {
-            var data=Resources.Load<NightDefinition>("Narrative/Night "+i);
-            var entries=data?.environment?.phases.FirstOrDefault()?.board?.entries;
-            if(entries==null)continue;
-            foreach(var item in entries.Where(e=>e.text.Length>2&&char.IsDigit(e.text[0])&&e.text[1]=='.'))
-            {
-                int index=item.text[0]-'1';
-                if(index<0||index>=titles[i-2].Length)continue;
-                offset++;
-                AddRow(lastTitle,"Night "+i+" · "+titles[i-2][index]);
-                AddRow(lastBody,item.text.Substring(2).TrimStart());
-                if(lastDivider!=null)AddRow(lastDivider,null);
-            }
+            float offset=i*rowHeight;
+            AddRow(title,$"{i+1:00}  {rules[i].title}",offset);
+            AddRow(body,rules[i].text,offset);
+            if(divider!=null)AddRow(divider,null,offset);
         }
-        content.sizeDelta=new Vector2(content.sizeDelta.x,baseRulesHeight+offset*300);
+        content.sizeDelta=new Vector2(content.sizeDelta.x,rules.Length*rowHeight+20);
 
-        void AddRow(RectTransform template,string value)
+        void AddRow(RectTransform template,string value,float offset)
         {
             var row=Instantiate(template,content,false);
             row.name="Night-specific rule";
-            row.anchoredPosition=template.anchoredPosition-Vector2.up*(offset*300);
+            row.anchoredPosition=template.anchoredPosition-Vector2.up*offset;
             if(value!=null)row.GetComponent<Text>().text=value;
+            row.gameObject.SetActive(true);
             nightRuleRows.Add(row.gameObject);
         }
     }
@@ -159,7 +149,10 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
                 lastTaskData=data;Clear(taskContent);taskCount=tasks.Length;manager.taskStatuses=new Text[data.assignments.Length];taskContent.sizeDelta=new Vector2(720,taskCount*230+25);
                 for(int i=0;i<taskCount;i++){var (task,index)=tasks[i];var row=Row(taskTemplate,taskContent,-110-i*230,index);row.name="Assignment · "+task.id;row.time.gameObject.SetActive(false);row.title.text=task.title;row.location.text=task.location;manager.taskStatuses[index]=row.status;}
             }
-            foreach(var (task,index) in tasks)manager.taskStatuses[index].text=PhoneManagement.StatusLabel(manager.GetTaskStatus(task.id));
+            var evidence=MaintenancePhotography.Pending(director).Select(item=>item.Task).ToHashSet();
+            foreach(var (task,index) in tasks)manager.taskStatuses[index].text=
+                evidence.Contains(task.id)&&NarrativeWork.Finished(director.state,task.id)?"Photo needed":
+                PhoneManagement.StatusLabel(manager.GetTaskStatus(task.id));
             manager.RefreshOpenTask();
             var ordinaryRequests=data.requests.Where(r=>r.postedAtHandover||director.state.requests.Any(s=>s.id==r.reference));
             var requests=transientRequest!=null?ordinaryRequests.Prepend(transientRequest).ToArray():ordinaryRequests.ToArray();
@@ -170,7 +163,8 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
                 {
                     var item=requests[i];
                     var row=Row(requestTemplate,maintenanceContent,-150-i*305,i);
-                    row.name=item.reference;row.time.text=item.reference+"  ·  "+item.time;row.title.text=item.title;row.location.text=item.location;row.body.text=item.description;
+                    row.name=item.reference;row.time.text=string.IsNullOrEmpty(item.time)?item.reference:item.reference+"  ·  "+item.time;
+                    row.title.text=item.title;row.location.text=item.location;row.body.text=item.description;
                     if(item.reference=="N3-ERR")
                     {
                         var navigation=row.GetComponent<PhoneNavigationButton>();
@@ -327,6 +321,13 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
         if(StoryDirector.Active?.CurrentId!="report")return;
         apps.Open(PhoneApplications.Page.Records);
         reportInput.text="";
+        var help=reportForm.transform.Find("Help")?.GetComponent<Text>();
+        if(help!=null)
+        {
+            int count=StoryDirector.Active.PhonePhotos.EvidenceLabels().Length;
+            help.text=count==0?"Summarize your patrol and any incidents.":
+                $"Summarize your patrol and any incidents.\n{count} evidence {(count==1?"photo":"photos")} attached.";
+        }
         reportForm.SetActive(true);
     }
     public void CancelReport(){reportForm.SetActive(false);}

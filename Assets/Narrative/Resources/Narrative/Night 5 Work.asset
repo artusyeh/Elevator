@@ -1,0 +1,115 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7b77c3a8ce00bf40b613b127286bd67, type: 3}
+  m_Name: Night 5 Work
+  m_EditorClassIdentifier: 
+  assignments:
+  - id: n5.lift
+    time: 
+    title: Check the elevator stops
+    location: "1F \u2192 6F"
+    description: Start at 1F. Use the cabin buttons to go up one floor at a time.
+    status: 3
+    reportReference: 
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n5.lift.walked
+      interaction:
+        kind: 0
+        target: n5.lift.walked
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n5.welfare
+    time: 
+    title: Check on Yuri
+    location: "5F \xB7 Room 503"
+    description: Listen at Room 503. Leave the gate closed.
+    status: 3
+    reportReference: 
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n5.welfare.done
+      interaction:
+        kind: 0
+        target: n5.welfare.done
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n5.sato
+    time: 
+    title: Speak with Mrs. Sato
+    location: "2F \xB7 Room 201"
+    description: Knock at 201 and ask whether she has heard from Yuri.
+    status: 3
+    reportReference: 
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks:
+    - n5.welfare
+    requiredItems: []
+    requirements:
+    - id: n5.sato.done
+      interaction:
+        kind: 0
+        target: n5.sato.done
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n5.protection
+    time: 
+    title: Lay the office protection
+    location: "1F \xB7 Security office"
+    description: Put the salt and paper charm by the office entrance, as Mrs. Sato suggested.
+    status: 3
+    reportReference: 
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: 
+    prerequisiteTasks:
+    - n5.sato
+    requiredItems: []
+    requirements:
+    - id: n5.office.protected
+      interaction:
+        kind: 0
+        target: n5.office.protected
+        value: 
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  requests: []
+  records: []

@@ -19,11 +19,37 @@ MonoBehaviour:
   startSeconds: 78600
   startingBattery: 100
   openingLines:
-  - Third night already.
-  - Four more after this. I can do that.
+  - 'Just a reminder. Monday is still the deadline.'
+  - 'Yeah, yeah. I know.'
+  - 'Four more nights after this.'
   openingLineSeconds: 3.1
   fadeSeconds: 1.4
-  history: []
+  history:
+  - contact: 'Landlord'
+    time: '2017-11-15 19:20'
+    body: 'Just a reminder. Monday is still the deadline.'
+    id: rent.3.reminder
+    outgoing: 0
+    read: 0
+  - contact: 'Landlord'
+    time: '2017-11-15 19:22'
+    body: 'I know. I''m working on it.'
+    id: rent.3.ack
+    outgoing: 0
+    read: 0
+  closingMessages:
+  - contact: 'Supervisor'
+    time: ''
+    body: 'What happens if I stop after tonight?'
+    id: n3.contract.ask
+    outgoing: 1
+    read: 1
+  - contact: 'Supervisor'
+    time: ''
+    body: 'You only get paid if you complete all seven shifts.'
+    id: n3.contract.reply
+    outgoing: 0
+    read: 1
   approachSignal: 
   approachMessages: []
   management: {fileID: 11400000, guid: f1f507f2a109cfa4cbf590fd32742f27, type: 2}

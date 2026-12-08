@@ -132,10 +132,29 @@ public sealed class PhoneCameraSubject : MonoBehaviour
                     !GeometryUtility.TestPlanesAABB(planes,renderer.bounds))continue;
                 Vector3 delta=renderer.bounds.center-camera.transform.position;
                 if(delta.sqrMagnitude<.001f)continue;
-                bool occluded=Physics.Linecast(camera.transform.position,renderer.bounds.center,~Mask,QueryTriggerInteraction.Ignore);
+                bool occluded=TryFindWorldOccluder(camera,renderer.bounds.center,~Mask,out _);
                 if(!occluded){photographed.Add(subject);break;}
             }
         }
         foreach(var subject in photographed)subject.Photographed?.Invoke();
+    }
+
+    internal static bool TryFindWorldOccluder(Camera camera,Vector3 point,int mask,out RaycastHit nearest)
+    {
+        nearest=default;
+        var origin=camera.transform.position;
+        var direction=point-origin;
+        float distance=direction.magnitude;
+        if(distance<=.001f)return false;
+        var player=camera.GetComponentInParent<InteractionScanner>()??InteractionScanner.Active;
+        float closest=float.PositiveInfinity;
+        foreach(var hit in Physics.RaycastAll(origin,direction/distance,distance,mask,QueryTriggerInteraction.Ignore))
+        {
+            if(player!=null&&hit.transform.IsChildOf(player.transform))continue;
+            if(hit.distance>=closest)continue;
+            nearest=hit;
+            closest=hit.distance;
+        }
+        return nearest.collider!=null;
     }
 }

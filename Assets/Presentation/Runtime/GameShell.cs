@@ -193,12 +193,11 @@ public sealed class GameShell : MonoBehaviour
         var field=PresentationUI.Ink(PresentationUI.Fill("Dry ink field",panel),theme.shade,new Color(.71f,.55f,.51f,.28f));
         field.raycastTarget=false;
         Label("Current night","NIGHT "+GameTransitions.Roman(deathNight),.09f,.746f,.7f,31,theme.smallCaps,theme.muted);
-        Label("End of shift","YOUR SHIFT HAS ENDED.",.087f,.627f,.82f,79,theme.serif,theme.paper);
+        Label("Death heading","YOU DIED",.087f,.627f,.82f,79,theme.serif,theme.paper);
         var brush=PresentationUI.Ink(Row("Ending brush",.092f,.54f,.52f,12),theme.brush,theme.ink);
         deathBrush=PresentationUI.RevealMaterial(brush);
         if(deathBrush!=null)StartCoroutine(RevealDeathBrush(deathBrush));
         Button("Try Again","Try Again",.099f,.416f,.42f,()=>retryDeath?.Invoke(),retryDeath!=null,theme.paper,37);
-        Button("Return to Main Menu","Return to Main Menu",.099f,.336f,.53f,ReturnToTitle,true,theme.muted,37);
     }
     System.Collections.IEnumerator RevealDeathBrush(Material brush)
     {
@@ -313,6 +312,7 @@ public sealed class GameShell : MonoBehaviour
                 Cycle("Reduced flashing",y-.228f,values.reducedFlashing?"On":"Off",()=>values.reducedFlashing=!values.reducedFlashing,false);
                 Cycle("Motion Blur",y-.304f,values.disableMotionBlur?"Off":"On",()=>values.disableMotionBlur=!values.disableMotionBlur,false);
                 Cycle("Walking Motion",y-.380f,values.disableWalkingMotion?"Off":"On",()=>values.disableWalkingMotion=!values.disableWalkingMotion,false);
+                Cycle("Replace required spins",y-.456f,values.avoidRequiredSpins?"On":"Off",()=>values.avoidRequiredSpins=!values.avoidRequiredSpins,false);
                 break;
         }
         Button("Back","Back",.11f,.092f,.21f,Back,true,theme.muted,35);

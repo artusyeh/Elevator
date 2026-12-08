@@ -23,7 +23,7 @@ MonoBehaviour:
     completedJobs: 2
     essential: 0
     requireElevator: 0
-    requireNpcFree: 1
+    requireNpcFree: 0
     requireFreeHands: 1
     trigger:
       kind: 0
@@ -36,6 +36,7 @@ MonoBehaviour:
       value: 
       checkCurrentStateOnEnter: 0
     requireAuthoredEnding: 0
+    retryOnTrigger: 1
     minimumForwardDistance: 6.5
     followingFootsteps: 1
     footstepsAheadOnReturn: 1
@@ -46,8 +47,11 @@ MonoBehaviour:
       target: 
       response: 
       threshold: 105
-      penalty: 0
+      penalty: 2
       corruption: -1
+      deathVariant: C01
+      holdSeconds: 0.22
+      graceSeconds: 0.7
       repeatAfter: 0
       effect: 0
       intensity: 0.35
@@ -65,6 +69,16 @@ MonoBehaviour:
         sequence: {fileID: 0}
       phoneTime: 
       onPhoneLowered: []
+    - id: stop
+      test: 16
+      threshold: 0.12
+      holdSeconds: 3.2
+      graceSeconds: 1.2
+      penalty: 0
+      corruption: -1
+      effect: 3
+      intensity: 0.45
+      effectSeconds: 1.4
     introduction:
     - kind: 34
       target: n2.steps
@@ -176,7 +190,7 @@ MonoBehaviour:
     - closeout
     - report
     unsafeSignal: 
-    pointsPerMinute: 18
+    pointsPerMinute: 6
   breathing: {fileID: 8300000, guid: b0452ea29465fb0488aea894d40d44e2, type: 3}
   distantVocalization: {fileID: 8300000, guid: d95a569032494fd0813962c93a911400, type: 3}
   deathSeconds: 9

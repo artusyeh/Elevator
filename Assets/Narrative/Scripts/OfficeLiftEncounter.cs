@@ -10,6 +10,7 @@ internal sealed class OfficeLiftEncounter
     Phase phase;
     float elapsed;
     bool reacted;
+    string retryPoint;
     internal bool InProgress => phase==Phase.SendingUp||phase==Phase.Returning||phase==Phase.Showing;
     internal bool Finished => phase==Phase.Finished;
     internal string Stage => phase switch{Phase.SendingUp=>"Elevator leaving 1F",Phase.Returning=>"Elevator returning",
@@ -27,6 +28,7 @@ internal sealed class OfficeLiftEncounter
             phase = story.Has(StartedSignal) ? Phase.Finished : Phase.Waiting;
             elapsed = 0;
             reacted = false;
+            retryPoint=null;
         }
         if (phase == Phase.Finished || !night.completedSteps.Contains(story.definition.workBeatId)) return;
         var lift = story.Binding("lift")?.elevator;
@@ -44,6 +46,7 @@ internal sealed class OfficeLiftEncounter
                 return;
             }
             if ((elapsed += seconds) < 2.25f) return;
+            if(night.night==1)retryPoint=story.CaptureHorrorCheckpoint(null,System.Array.Empty<string>(),"Before the abnormal elevator arrival");
             night.signals.Add(StartedSignal);
             story.SaveCheckpoint();
             // When the cabin is downstairs, send it up first so the return still has a real arrival.
@@ -71,6 +74,12 @@ internal sealed class OfficeLiftEncounter
                 elapsed = 0;
                 break;
             case Phase.Showing:
+                if(night.night==1&&player!=null&&lift.DoorsReady(1)&&lift.IsInside(player.transform))
+                {
+                    phase=Phase.Finished;
+                    story.LethalViolation("E01",retryPoint);
+                    break;
+                }
                 if (elapsed >= 5f || !lift.DoorsReady(1))
                 {
                     if (lift.DoorsReady(1) && LiftAvailable(lift)) lift.CloseDoors();

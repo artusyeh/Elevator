@@ -13,6 +13,118 @@ MonoBehaviour:
   m_Name: Night 4 Dialogue
   m_EditorClassIdentifier: 
   entries:
+  - id: closing.refused
+    category: 2
+    priority: 35
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: ''
+      text: 'Yuri? Please... just answer me.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'I knew something was wrong. I should''ve gotten her out of there.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'Fuck the money. I''m not coming back here.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: closing.cleaned
+    category: 2
+    priority: 35
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: ''
+      text: 'Yuri? Please... just answer me.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'She trusted me. She fucking trusted me.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'Fuck the money. I''m not coming back here.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: closing
+    category: 2
+    priority: 35
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: ''
+      text: 'Yuri?'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'Please... just answer me.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'Fuck the money. I''m not coming back here.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: opening
+    category: 2
+    priority: 35
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: ''
+      text: 'Three nights done.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'Don''t think about the woman. Don''t think about the fucking noises.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'Do your job and go home.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
   - id: n4.handover
     category: 0
     priority: 18

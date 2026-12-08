@@ -43,6 +43,12 @@ public sealed class CctvSystem : MonoBehaviour
         }
         // Stagger cameras: at most one low-resolution scene render per player frame.
         int oldest=-1;float stamp=float.MaxValue;
+        int remote=RemoteSurveillance.ChannelRequested(this);
+        if(remote>=0)
+        {
+            float updated=lastUpdate.TryGetValue(remote,out float seen)?seen:-100;
+            if(Time.unscaledTime-updated>=1/refreshRate){oldest=remote;stamp=updated;}
+        }
         for(int slot=0;slot<monitors.Length;slot++)if(visible[slot]&&monitors[slot]!=null&&monitors[slot].Powered)
         {
             var monitor=monitors[slot];

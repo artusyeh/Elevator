@@ -122,8 +122,7 @@ MonoBehaviour:
     time: 
     title: Inspect the CCTV faults
     location: Security office
-    description: Check the monitors at the desk. Switch away if you see someone on the
-      fourth-floor feed. If a monitor shows the office from an unfamiliar angle, use Switch off feed.
+    description: Check the monitors at the desk. Record signal interruptions or images from an unlisted camera.
     status: 3
     reportReference: 
     reportSource: Day staff

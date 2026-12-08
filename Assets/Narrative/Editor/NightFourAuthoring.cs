@@ -79,27 +79,21 @@ public static partial class ApartmentBuilder
 
     static void BuildFourthNightBoards(ShiftBoardContent board, ShiftBoardContent altered)
     {
-        string[] rules={
-            "If the elevator stops between floors, face the mirror. If your reflection stops copying you, stay still until the elevator moves again.",
-            "If you see wet footprints pointing up as you're going down the stairs, go back to the previous landing.",
-            "If you hear 'Po... Po... Po...', look at the floor for at least six seconds. Don't look up, even if you feel someone beside you.",
-            "If the corridor lights go out behind you, keep going toward the nearest light. Don't enter an unlit room.",
-            "If you hear an infant crying, leave the area immediately.",
-            "Do not remove protective salt or paper charms from occupied rooms.",
-            "Ignore maintenance calls received at 2:13 AM."
-        };
+        string[] rules=NightRegulations.For(4).Select(rule=>rule.text).ToArray();
         var header=new ShiftBoardContent.Entry{area=new Rect(42,21,1115,103),letteringSize=34,ink=ShiftBoardContent.Ink.Blue,
             text="16 NOV — Night handover\nLeak by the office. Check the main electrical equipment and vacant 402."};
         ShiftBoardContent.Entry Line(string text,int row,int offset=0,bool crossed=false) => new ShiftBoardContent.Entry{
             text=text,area=new Rect(46,132+row*88+offset,1100,87),letteringSize=27,tilt=row%2==0?-.13f:.22f,crossedOut=crossed};
         board.entries=new[]{header}.Concat(rules.Select((rule,i)=>Line((i+1)+". "+rule,i))).ToArray();
-        string[] replacements={
-            "Enter the room and put a candle beside the door to resolve the disturbance.",
-            "Remove the salt and papers from 503. The resident has complained.",
-            "All emergency maintenance requests must be completed immediately."
-        };
-        altered.entries=new[]{header}.Concat(rules.Select((rule,i)=>Line((i+1)+". "+rule,i,crossed:i>=4)))
-            .Concat(replacements.Select((rule,i)=>Line(rule,i+4,27))).ToArray();
+        altered.entries=new[]{header}.Concat(rules.SelectMany((rule,i)=>
+        {
+            string replacement=NightRegulations.BoardOverride(4,i,true);
+            var original=Line((i+1)+". "+rule,i,crossed:replacement!=null);
+            if(replacement==null)return new[]{original};
+            var falseLine=Line((i+1)+". "+replacement,i,27);
+            falseLine.ink=ShiftBoardContent.Ink.Red;
+            return new[]{original,falseLine};
+        })).ToArray();
     }
 
     static void BuildFourthNightWork(PhoneManagementData work)
@@ -145,13 +139,14 @@ public static partial class ApartmentBuilder
             safeSpawn=spawn,requireAuthoredEnding=true,retryOnTrigger=true,
             trigger=Condition(StoryEventKind.Signal,"n4."+id+".arm"),
             completion=Condition(StoryEventKind.Signal,"n4."+id+".end"),
-            rules=new[]{new HorrorRule{id=id,test=HorrorRuleTest.Interact,target="n4."+id+".breach",penalty=penalty,nonFatal=id=="clean",
+            rules=new[]{new HorrorRule{id=id,test=HorrorRuleTest.Interact,target="n4."+id+".breach",penalty=penalty,
+                deathVariant=id switch{"mirror"=>"E03","prints"=>"S01","dark"=>"C03","po"=>"C02",_=>null},
                 effect=HorrorSensoryStyle.Distortion,intensity=.5f,effectSeconds=1.7f,
                 onViolation=new[]{Action(NarrativeActionKind.SetFlag,"n4."+id+".violation",value:true)}}}
         };
         profile.encounters=new[]{Rule("mirror",HorrorPenalty.Major,"n4.retry.lift"),
-            Rule("prints",HorrorPenalty.Major,"n4.retry.stairs"),Rule("dark",HorrorPenalty.Moderate),
-            Rule("po",HorrorPenalty.Moderate),Rule("candle",HorrorPenalty.Moderate),Rule("clean",HorrorPenalty.Moderate)};
+            Rule("prints",HorrorPenalty.Major,"n4.retry.stairs"),Rule("dark",HorrorPenalty.Major),
+            Rule("po",HorrorPenalty.Major),Rule("candle",HorrorPenalty.Moderate),Rule("clean",HorrorPenalty.Moderate)};
         profile.breathing=StoryAudio("Faint Breathing");
         profile.distantVocalization=StoryAudio("Po Po Po");
         profile.recovery.steps=new[]{"work","report"};

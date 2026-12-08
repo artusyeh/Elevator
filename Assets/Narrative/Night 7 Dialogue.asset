@@ -1,0 +1,233 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c01627ff263f9f449947774371c77d0, type: 3}
+  m_Name: Night 7 Dialogue
+  m_EditorClassIdentifier: 
+  entries:
+  - id: n7.sato
+    category: 2
+    priority: 30
+    mandatory: 1
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: 'Aki'
+      text: 'We need to get out of here.'
+      seconds: 0
+      pauseAfter: 0.28
+      voice: {fileID: 0}
+    - speaker: 'Mrs. Sato'
+      text: 'You still can.'
+      seconds: 0
+      pauseAfter: 0.28
+      voice: {fileID: 0}
+    - speaker: 'Aki'
+      text: 'What about you?'
+      seconds: 0
+      pauseAfter: 0.28
+      voice: {fileID: 0}
+    - speaker: 'Mrs. Sato'
+      text: 'I''ve lived here long enough, dear.'
+      seconds: 0
+      pauseAfter: 0.28
+      voice: {fileID: 0}
+    - speaker: 'Mrs. Sato'
+      text: 'When the time comes, don''t wait for anyone. Just leave.'
+      seconds: 0
+      pauseAfter: 0.28
+      voice: {fileID: 0}
+    - speaker: 'Mrs. Sato'
+      text: 'And if you hear my voice calling for you, don''t come back.'
+      seconds: 0
+      pauseAfter: 0.28
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: final.call
+    category: 2
+    priority: 35
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: 'Caller'
+      text: 'Seven nights for that much money?'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Caller'
+      text: 'There has to be a catch.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: final.replacement
+    category: 2
+    priority: 35
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: ''
+      text: '...What?'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: final.payment
+    category: 2
+    priority: 35
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: ''
+      text: 'It''s over...'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'It''s actually fucking over.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: opening
+    category: 2
+    priority: 35
+    mandatory: 1
+    oneTime: 0
+    restrict: 0
+    lines:
+    - speaker: 'Landlord (text)'
+      text: 'Will you have the rent tomorrow?'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Aki (text)'
+      text: 'Yes. Tonight''s my last shift.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: 'Supervisor (text)'
+      text: 'Final shift tonight. Payment goes through after handover. You can check the building cameras from your phone. Please stay until your replacement arrives.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'One last fucking night. Get in, do the job, get paid, get out.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    - speaker: ''
+      text: 'That''s it.'
+      seconds: 0
+      pauseAfter: 0.24
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n7.leak
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: The salt. It's all washed away.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n7.escape
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: I'm leaving. I don't care if anyone's coming.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n7.replacement
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: That's my uniform.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  - id: n7.exit
+    category: 2
+    priority: 25
+    mandatory: 0
+    oneTime: 1
+    restrict: 0
+    lines:
+    - speaker: Aki
+      text: If you're still in there, who is that outside?
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    response:
+      seconds: 0
+      choices: []
+      onSilence: []
+      ending: []
+    leaveDistance: 0
+  routes: []

@@ -133,9 +133,10 @@ public sealed class ObjectInspection : MonoBehaviour
         pivot.localRotation = rotation;
 
         CreateCamera(layer);
-        AddLight("Soft Key", layer, new Vector3(-1.6f, 2.2f, -2.4f), new Color(1, .92f, .82f), 42);
-        AddLight("Cool Fill", layer, new Vector3(1.9f, .65f, -1.5f), new Color(.76f, .86f, 1), 22);
-        AddLight("Rim", layer, new Vector3(.65f, 1.2f, 2), new Color(.83f, .9f, 1), 31);
+        float lightScale=document.previewLightScale>0?document.previewLightScale:1f;
+        AddLight("Soft Key", layer, new Vector3(-1.6f, 2.2f, -2.4f), new Color(1, .92f, .82f), 42*lightScale);
+        AddLight("Cool Fill", layer, new Vector3(1.9f, .65f, -1.5f), new Color(.76f, .86f, 1), 22*lightScale);
+        AddLight("Rim", layer, new Vector3(.65f, 1.2f, 2), new Color(.83f, .9f, 1), 31*lightScale);
         heading.text = document.title;
         description.text = document.body;
         overlay.SetActive(true);

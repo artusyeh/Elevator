@@ -27,7 +27,7 @@ public static partial class NightOnePlaytest
             !GameProgress.NewGame())
             throw new IOException("Could not start New Game in the isolated chapter test save.");
         if(int.TryParse(Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_START"),out int chapter)&&
-            chapter>=2&&chapter<=4&&!GameProgress.TryRead(out _))
+            chapter>=2&&chapter<=7&&!GameProgress.TryRead(out _))
         {
             if(!GameProgress.NewGame())throw new IOException("Could not create the isolated chapter test save.");
             for(int completed=1;completed<chapter;completed++)
@@ -66,6 +66,7 @@ public static partial class NightOnePlaytest
             "room404"=>RunRoom404Checks(),
             "night2-tube"=>RunNightTwoTubeCheck(),
             "night3-cctv"=>RunNightThreeCctvAfterRecord(),
+            "late-production"=>RunLateProduction(),
             _=>Environment.GetEnvironmentVariable("ELEVATOR_ROOM_TASKS_TEST")=="1"?RunRoomTaskChecks():
             Environment.GetEnvironmentVariable("ELEVATOR_NIGHT4_WELFARE_TEST")=="1"?RunWelfareChecks():
             Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_START")=="4"?RunNightFourOnly():

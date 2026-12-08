@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -23,6 +24,8 @@ public sealed class NarrativePresentation : MonoBehaviour
     string readSignal;
     bool restorePhone;
     PhoneMessageNotification incoming;
+    readonly HashSet<int> viewedOpenings=new();
+    readonly HashSet<int> viewedClosings=new();
     public ObjectInspection Inspection { get; private set; }
     public bool Reading => modal.activeSelf || (Inspection != null && Inspection.IsOpen);
     public bool Busy=>Reading||blackout.alpha>.01f;
@@ -42,19 +45,48 @@ public sealed class NarrativePresentation : MonoBehaviour
     {
         var scan=InteractionScanner.Active;if(scan!=null)scan.cutscenePlaying=true;
         blackout.gameObject.SetActive(true);blackout.alpha=1;
-        bool finished=false;
-        var director=StoryDirector.Active;
         var entry=night.dialogue?.Find("opening");
         if(entry==null&&night.openingLines?.Length>0)
         {
             entry=new DialogueEntry{id="opening",category=DialogueCategory.Narrative,mandatory=true,
                 lines=night.openingLines.Select(text=>new DialogueLine{text=text,seconds=night.openingLineSeconds,pauseAfter=.22f}).ToArray()};
         }
-        if(entry!=null&&director.PlayOfficeDialogue(entry,()=>finished=true))
-            while(!finished)yield return null;
+        yield return TransitionDialogue(entry,viewedOpenings.Contains(night.nightNumber)||
+            StoryDirector.Active.state.highestCompletedNight>=night.nightNumber);
+        viewedOpenings.Add(night.nightNumber);
         monologue.text="";
         float t=0;while(t<night.fadeSeconds){t+=Time.deltaTime;blackout.alpha=1-Mathf.SmoothStep(0,1,t/night.fadeSeconds);yield return null;}
         blackout.alpha=0;blackout.gameObject.SetActive(false);if(scan!=null)scan.cutscenePlaying=false;
+    }
+    internal IEnumerator Closing(NightDefinition night,DialogueEntry entry)
+    {
+        var phone=FindFirstObjectByType<PhoneControls>();
+        if(phone!=null&&phone.IsOpen)phone.SetOpen(false);
+        Restrict(true);
+        ClearObjective();
+        StoryDirector.Active.Dialogue.Clear();
+        yield return Fade(1,.85f);
+        yield return TransitionDialogue(entry,viewedClosings.Contains(night.nightNumber));
+        viewedClosings.Add(night.nightNumber);
+        Restrict(false);
+    }
+
+    IEnumerator TransitionDialogue(DialogueEntry entry,bool seen)
+    {
+        if(entry==null)yield break;
+        var dialogue=StoryDirector.Active.Dialogue;
+        bool finished=false;
+        if(!dialogue.Enqueue(entry,()=>finished=true))yield break;
+        if(seen)Notify("[Space] Skip");
+        while(!finished)
+        {
+            if(seen&&!GameShell.Paused&&Keyboard.current?.spaceKey.wasPressedThisFrame==true)
+            {
+                dialogue.Clear();
+                break;
+            }
+            yield return null;
+        }
     }
     public void Say(string speaker,string text,float seconds,string completionId=null) =>
         StoryDirector.Active.PlayLegacyDialogue(speaker,text,seconds,completionId);
@@ -78,6 +110,12 @@ public sealed class NarrativePresentation : MonoBehaviour
     public void Restrict(bool value){var scan=InteractionScanner.Active;if(scan!=null)scan.SetCutscenePlaying(value);}
     public IEnumerator Fade(float target,float seconds){blackout.gameObject.SetActive(true);float initial=blackout.alpha,elapsed=0;while(elapsed<seconds){elapsed+=Time.deltaTime;blackout.alpha=Mathf.Lerp(initial,target,Mathf.SmoothStep(0,1,elapsed/seconds));yield return null;}blackout.alpha=target;if(target<=0)blackout.gameObject.SetActive(false);}
     public void Notify(string text){notification.text=text;notificationUntil=Time.unscaledTime+4;}
+    internal void ClearCinematicNotices()
+    {
+        notification.text="";
+        notificationUntil=0;
+        incoming?.Clear();
+    }
     public void NotifyMessage(PhoneStoryMessage message)
     {
         Notifications().Enqueue(message);
