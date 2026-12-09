@@ -30,6 +30,7 @@ internal sealed class EntityPatrol
     internal float SearchSeconds { get; set; }=6.2f;
     internal float StairChaseSpeed { get; set; }=3.60f;
     internal bool Captured { get; private set; }
+    internal bool SeesPlayer { get; private set; }
     internal Vector3 Position=>surface?.AboveFloor==true?entity.transform.position:entity.Floor;
     internal HasshakuMove Movement=>entity.Movement;
     internal string ActiveTraversal=>surface?.Stage;
@@ -89,6 +90,7 @@ internal sealed class EntityPatrol
         var flashlight=player.GetComponentInChildren<PhoneControls>(true)?.flashlight;
         bool inRange=!protectedArea&&Mathf.Abs(feet.y-Position.y)<(stairArea?2.7f:1.24f);
         bool sight=inRange&&entity.CanSee(player,DetectionRange*(flashlight?.IsOn==true?1.28f:1),67);
+        SeesPlayer=sight;
         bool running=walker!=null&&(walker.GroundVelocity.magnitude>2.65f||
             horizontalTravel>Mathf.Max(.014f,2.65f*seconds)&&horizontalTravel<.43f);
         bool stairSound=!protectedArea&&running&&stairs.HearStairs(Position,feet);

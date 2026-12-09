@@ -35,6 +35,7 @@ public sealed class DialoguePlayer : MonoBehaviour
     string lastLine;
     int responseInputFrame=-1,selectedResponse,confirmedResponse=-1;
     float confirmationTime;
+    float fearCaptionUntil;
 
     public string CurrentId => current?.entry.id;
     public bool HasChoices => waitingForResponse&&confirmedResponse<0;
@@ -46,6 +47,24 @@ public sealed class DialoguePlayer : MonoBehaviour
     public bool HasMandatory => current?.entry.mandatory==true || pending.Exists(request=>request.entry.mandatory);
     public bool Has(string id) => !string.IsNullOrEmpty(id) &&
         (CurrentId == id || pending.Exists(request => request.entry.id == id));
+    internal bool AllowsFearReaction=>!suspended&&current==null&&pending.Count==0;
+    internal bool AllowsFearAudio=>!suspended&&current==null&&
+        !pending.Exists(request=>request.entry.mandatory||request.readyAt-playbackTime<=.045f);
+
+    internal bool TryFearCaption(string line)
+    {
+        if(!AllowsFearReaction||subtitle==null||!GameOptions.Current.subtitles)return false;
+        subtitle.text="Aki: "+line;
+        fearCaptionUntil=playbackTime+Mathf.Clamp(1+line.Length/24f,1.4f,2.3f);
+        return true;
+    }
+
+    internal void ClearFearCaption()
+    {
+        if(fearCaptionUntil<=0)return;
+        if(current==null&&subtitle!=null)subtitle.text="";
+        fearCaptionUntil=0;
+    }
 
     public void Initialize(Text label)
     {
@@ -98,6 +117,7 @@ public sealed class DialoguePlayer : MonoBehaviour
         if (entry == null || string.IsNullOrWhiteSpace(entry.id) || entry.lines == null ||
             !Array.Exists(entry.lines, line => line != null && !string.IsNullOrWhiteSpace(line.text)))
             return false;
+        ClearFearCaption();
         // Two sources may ask for the same line. One playback satisfies both callbacks.
         var duplicate = CurrentId == entry.id && current.speaker==speaker ? current :
             pending.Find(request => request.entry.id == entry.id && request.speaker==speaker);
@@ -129,12 +149,14 @@ public sealed class DialoguePlayer : MonoBehaviour
 
     public void DropOptional()
     {
+        ClearFearCaption();
         pending.RemoveAll(request => !request.entry.mandatory);
         if (current != null && !current.entry.mandatory) StopCurrent();
     }
 
     public void Clear()
     {
+        ClearFearCaption();
         pending.Clear();
         StopCurrent(true);
         SetSuspended(false);
@@ -189,6 +211,7 @@ public sealed class DialoguePlayer : MonoBehaviour
         if(suspended)return;
         float dt=Mathf.Min(Time.unscaledDeltaTime,.10f);
         playbackTime += dt;
+        if(fearCaptionUntil>0&&playbackTime>=fearCaptionUntil)ClearFearCaption();
         pending.RemoveAll(request => (!request.entry.mandatory && request.expires < playbackTime) || OutOfRange(request));
         if(current!=null&&OutOfRange(current))
         {

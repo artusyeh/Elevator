@@ -135,6 +135,7 @@ internal sealed class CloseScareView : MonoBehaviour
         Render(0);
         Present(0);
         if(sound!=null)impact.PlayOneShot(sound,Mathf.Min(.78f,(mode==2?.75f:.64f)*strength));
+        PlayerFearAudio.CloseScare(entry.shot,full||expand,phoneSurface!=null,mode!=0);
         return true;
 
         void SetRestArm(Transform bone,int side)

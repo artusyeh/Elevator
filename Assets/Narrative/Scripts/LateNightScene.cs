@@ -353,7 +353,11 @@ internal sealed class LateNightScene : MonoBehaviour
         var at=storageDoor.transform.position-Vector3.right*.33f+Vector3.up*1.30f;
         Sound("Audio/Faint Breathing",at,.45f,6);
         yield return new WaitForSeconds(.79f);
-        if(Sheltered)story.PlayDialogue("n6.storage.voice");
+        if(Sheltered)
+        {
+            PlayerFearAudio.React(PlayerFearAudio.Reaction.Distress,PlayerFearAudio.Context.Yuri);
+            story.PlayDialogue("n6.storage.voice");
+        }
         Mark("storage.voice");
     }
 
@@ -371,6 +375,7 @@ internal sealed class LateNightScene : MonoBehaviour
         if(guard!=null)
         {
             Sound("Audio/Entity/Figure Footstep 02",ground.point,.45f,9);
+            PlayerFearAudio.React(PlayerFearAudio.Reaction.Jumpscare,PlayerFearAudio.Context.Double);
             yield return GuardDouble.Approach(guard,1.7f);
             story.CloseScare(CloseRangeScares.Shot.Double,guard.transform.position+Vector3.up*1.42f);
             Destroy(guard);
@@ -675,6 +680,7 @@ internal sealed class LateNightScene : MonoBehaviour
         lift.HoldForPowerFailure();
         Stage="Face the mirror";
         Sound("Audio/Entity/Window Pressure",lift.cabin.position+Vector3.up*1.8f,.58f,7);
+        PlayerFearAudio.React(PlayerFearAudio.Reaction.Startle,PlayerFearAudio.Context.Elevator);
         float away=0;
         for(float t=0;t<8.1f;t+=Time.deltaTime)
         {
@@ -683,6 +689,8 @@ internal sealed class LateNightScene : MonoBehaviour
                 var spot=lift.cabin.TransformPoint(new Vector3(0,.03f,.91f));
                 if(Vector3.Distance(spot,Feet)>.66f)
                     cabinPresence=HallwayEntity.Spawn(lift.cabin,spot,-lift.cabin.forward);
+                if(cabinPresence!=null&&Vector3.Angle(Eyes.forward,mirror.transform.position-Eyes.position)<64)
+                    PlayerFearAudio.React(PlayerFearAudio.Reaction.Terror,PlayerFearAudio.Context.Mirror);
             }
             if(cabinPresence!=null)cabinPresence.PlayPose("ConfinedElevator",Time.deltaTime);
             if(t>5.3f&&cabinPresence!=null)Destroy(cabinPresence.gameObject);
@@ -839,6 +847,10 @@ internal sealed class LateNightScene : MonoBehaviour
             return;
         }
         patrol.Tick(scan,Protected||Sheltered,Time.deltaTime,night==7&&Has("protection.failed"));
+        if(patrol.State==EntityPatrol.Mode.Chasing&&!patrol.Captured)
+            PlayerFearAudio.TrackPursuit(this,Vector3.Distance(patrol.Position,Feet),patrol.SeesPlayer,
+                night==7?PlayerFearAudio.Context.Escape:PlayerFearAudio.Context.None);
+        else if(previousMode==EntityPatrol.Mode.Chasing)PlayerFearAudio.EndPursuit(this);
         story.MonsterLighting(patrol.Position);
         score.SetProximity(1-Mathf.InverseLerp(1.3f,11,Vector3.Distance(patrol.Position,Feet)));
         if(previousMode!=patrol.State)
@@ -870,6 +882,7 @@ internal sealed class LateNightScene : MonoBehaviour
 
     void ClearPatrol()
     {
+        PlayerFearAudio.EndPursuit(this);
         if(figure!=null)Destroy(figure.gameObject);
         figure=null;
         patrol=null;
@@ -930,6 +943,7 @@ internal sealed class LateNightScene : MonoBehaviour
             if(!witnessed&&bend>.93f&&Protected&&!scan.phoneOpen&&Vector3.Angle(Eyes.forward,face-Eyes.position)<35)
             {
                 witnessed=true;
+                PlayerFearAudio.React(PlayerFearAudio.Reaction.Terror,PlayerFearAudio.Context.Window);
                 score.Reveal(.94f);
                 story.PlayDialogue("n6.face");
             }
@@ -1108,6 +1122,7 @@ internal sealed class LateNightScene : MonoBehaviour
         if(paper!=null)paper.SetActive(false);
         Mark("protection.failed");
         SetDamagedFeed();
+        if(!alreadyWashed)PlayerFearAudio.React(PlayerFearAudio.Reaction.Terror,PlayerFearAudio.Context.Protection);
         if(!alreadyWashed)story.CloseScare(CloseRangeScares.Shot.Dark);
         if(!alreadyWashed)story.PlayDialogue("n7.leak");
         story.SetManagementNotice("Emergency exit","Leave through the lobby now. Leave keys where they are and do not wait for handover.");

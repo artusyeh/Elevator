@@ -6,12 +6,17 @@ using UnityEditor.SceneManagement;
 public sealed partial class NightDevelopmentWindow : EditorWindow
 {
     int night=1,index;
-    enum ToolPage { Chapter, Desk, Pursuit, Checkpoints, Deaths, Animation, Environment, General, Jumpscares }
+    enum ToolPage { Chapter, Desk, Pursuit, Checkpoints, Deaths, Animation, Environment, General, Jumpscares, AkiReactions }
     static readonly string[] Nights=Enumerable.Range(1,7).Select(n=>"Night "+n).ToArray();
-    static readonly string[] Pages={"Chapter","Desk","Pursuit","Checkpoints","Deaths","Monster Animation","Environment","General","Jumpscares"};
+    static readonly string[] Pages={"Chapter","Desk","Pursuit","Checkpoints","Deaths","Monster Animation","Environment","General","Jumpscares","Aki Reactions"};
     int scareIndex,scareSite,scareSound=1,scareMode;
     bool defaultScareDuration=true;
     float scareDuration=.32f,scareIntensity=1;
+    PlayerFearAudio.Reaction akiReaction=PlayerFearAudio.Reaction.Jumpscare;
+    PlayerFearAudio.Context akiContext;
+    PlayerFearAudio.Channels akiChannels=PlayerFearAudio.Channels.All;
+    int akiVariation,akiShot;
+    bool akiPhone;
     ToolPage page;
     int retrySelection;
     string testMessage="Please check the entrance when you get a moment.";
@@ -110,7 +115,49 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
             case ToolPage.Environment: DrawEnvironmentTools();return;
             case ToolPage.General: DrawGeneralTools(director);return;
             case ToolPage.Jumpscares: DrawJumpscareTools();return;
+            case ToolPage.AkiReactions: DrawAkiReactions();return;
         }
+    }
+
+    void DrawAkiReactions()
+    {
+        akiReaction=(PlayerFearAudio.Reaction)EditorGUILayout.EnumPopup("Reaction",akiReaction);
+        akiContext=(PlayerFearAudio.Context)EditorGUILayout.EnumPopup("Encounter",akiContext);
+        akiChannels=(PlayerFearAudio.Channels)EditorGUILayout.EnumFlagsField("Preview channels",akiChannels);
+        akiVariation=EditorGUILayout.Popup("Voice take",akiVariation,new[]{"Rotate takes","Take 1","Take 2","Take 3"});
+        akiPhone=EditorGUILayout.Toggle("Raise phone",akiPhone);
+        var choices=CloseRangeScares.Entries;
+        akiShot=EditorGUILayout.Popup("Combine with",akiShot,choices.Select(item=>item.id+" · "+item.title).ToArray());
+        using(new EditorGUI.DisabledScope(Application.isPlaying&&GameTransitions.Busy))
+        using(new EditorGUILayout.HorizontalScope())
+        {
+            if(GUILayout.Button("Preview reaction"))
+            {
+                SaveReactionPreview();
+                StartPreview(night,PlayerFearAudio.PreviewId,(int)akiReaction,"work",continueStory:false);
+            }
+            if(GUILayout.Button("Preview together"))
+            {
+                SaveReactionPreview();
+                var shot=choices[akiShot];
+                string prefix=CloseRangeScares.PreviewPrefix;
+                SessionState.SetFloat(prefix+"duration",0);
+                SessionState.SetFloat(prefix+"intensity",1);
+                SessionState.SetInt(prefix+"sound",1);
+                int stage=64|((int)akiReaction<<7)|(akiPhone||akiChannels==PlayerFearAudio.Channels.Phone?32:shot.full?16:0);
+                StartPreview(night,prefix+shot.id,stage,shot.site==CloseRangeScares.Site.Alley?"arrival":"work",continueStory:false);
+            }
+            if(GUILayout.Button("Reset preview"))StartPreview(night,null,0,"work",continueStory:false);
+        }
+    }
+
+    void SaveReactionPreview()
+    {
+        string id=PlayerFearAudio.PreviewId;
+        SessionState.SetInt(id+".channels",(int)akiChannels);
+        SessionState.SetInt(id+".context",(int)akiContext);
+        SessionState.SetInt(id+".variation",akiVariation-1);
+        SessionState.SetBool(id+".phone",akiPhone);
     }
 
     void DrawJumpscareTools()

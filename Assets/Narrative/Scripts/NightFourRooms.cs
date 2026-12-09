@@ -209,6 +209,7 @@ internal sealed partial class NightFourScene
         score.Release();
         Mark("yuri.missing");
         Stage="Room 503 is empty";
+        PlayerFearAudio.React(PlayerFearAudio.Reaction.Distress,PlayerFearAudio.Context.Yuri);
         story.Presentation.Objective("","");
         yield return Conversation("gone");
         yield return Conversation(Has("cleaned")?"removed":"left");

@@ -349,8 +349,12 @@ public sealed partial class StoryDirector : MonoBehaviour
             else if(previewEvent is HasshakuDevelopmentPreview.EventId or HasshakuDevelopmentPreview.PursuitEventId)
                 HasshakuDevelopmentPreview.Bind(this,previewStage);
             else if(previewEvent=="PHOTO-EVIDENCE")MaintenancePhotography.Preview(this,previewStage);
+            else if(previewEvent==PlayerFearAudio.PreviewId)GetComponent<PlayerFearAudio>()?.ConfigurePreview(previewStage);
             else if(previewEvent?.StartsWith(CloseRangeScares.PreviewPrefix,StringComparison.Ordinal)==true)
+            {
+                if((previewStage&64)!=0)GetComponent<PlayerFearAudio>()?.ConfigurePreview(previewStage>>7,combined:true);
                 closeScares?.Preview(previewEvent,previewStage);
+            }
             else if(!string.IsNullOrEmpty(previewEvent)&&!PrepareDevelopmentCheck(previewEvent,previewStage)&&microHorror?.Preview(previewEvent)!=true)
             {
                 if(state.night==1)PrepareFirstNightPreview(previewEvent,previewStage);

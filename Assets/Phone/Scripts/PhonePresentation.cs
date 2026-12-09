@@ -20,6 +20,8 @@ public sealed class PhonePresentation : MonoBehaviour
     Camera owner;
     PhoneBattery battery;
     AlleyStudy.AkiPlayerVisual playerBody;
+    Vector3 neutralPosition;
+    Quaternion neutralRotation;
     readonly System.Collections.Generic.Dictionary<Camera,int> hiddenUiMasks=new System.Collections.Generic.Dictionary<Camera,int>();
     public float Amount {get;private set;}
     void Awake()
@@ -59,12 +61,23 @@ public sealed class PhonePresentation : MonoBehaviour
     void Apply(float value)
     {
         float t=value*value*(3-2*value);
-        visual.SetLocalPositionAndRotation(
-            Vector3.Lerp(FlashlightActive?flashlightPosition:loweredPosition,raisedPosition,t),
-            Quaternion.Slerp(Quaternion.Euler(loweredRotation),Quaternion.Euler(raisedRotation),t));
+        neutralPosition=Vector3.Lerp(FlashlightActive?flashlightPosition:loweredPosition,raisedPosition,t);
+        neutralRotation=Quaternion.Slerp(Quaternion.Euler(loweredRotation),Quaternion.Euler(raisedRotation),t);
+        float flinch=Raised?PlayerFearAudio.PhoneFlinch*t:0;
+        visual.SetLocalPositionAndRotation(neutralPosition+new Vector3(.003f,-.006f,-.002f)*flinch,
+            neutralRotation*Quaternion.Euler(.9f*flinch,0,-1.65f*flinch));
         visual.localScale=modelScale;
         if(modelRenderers!=null)foreach(var renderer in modelRenderers)if(renderer!=null)renderer.enabled=HandsetVisible;
         if(screen!=null){screen.alpha=HandsetVisible?(FlashlightActive?1:t)*(battery!=null?battery.ScreenBrightness:1):0;screen.interactable=HandsetVisible&&Raised&&value>.95f&&(battery==null||battery.CanUse);screen.blocksRaycasts=screen.interactable;}
+    }
+    internal void RearPose(Transform lens,out Vector3 position,out Quaternion rotation)
+    {
+        var parent=visual.parent;
+        position=lens.position;
+        rotation=parent!=null?parent.rotation*neutralRotation:neutralRotation;
+        if(!lens.IsChildOf(visual))return;
+        var neutralLens=neutralPosition+neutralRotation*Vector3.Scale(visual.InverseTransformPoint(lens.position),visual.localScale);
+        position=parent!=null?parent.TransformPoint(neutralLens):neutralLens;
     }
     void LateUpdate(){Tick(Time.unscaledDeltaTime);}
 }

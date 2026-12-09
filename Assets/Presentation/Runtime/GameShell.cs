@@ -414,6 +414,7 @@ public sealed class GameShell : MonoBehaviour
         Label("Menu fonts","IM Fell English  /  Igino Marini",.11f,.498f,.76f,37,theme.serif,theme.paper);
         Label("Character art","Visitor, resident and cat models  /  vinish.dev · CC BY 4.0",.11f,.420f,.76f,37,theme.serif,theme.paper);
         Label("Cat recordings","Zabuhailo and BigSoundBank.com  /  CC0",.11f,.342f,.76f,37,theme.serif,theme.paper);
+        Label("Aki reactions","Aki reaction recordings  /  AderuMoro on Freesound · CC BY 4.0 · edited",.11f,.264f,.83f,34,theme.serif,theme.paper);
         Button("Back","Back",.11f,.16f,.25f,Back);
     }
     Text Label(string name,string value,float x,float y,float width,int size,Font font,Color color)

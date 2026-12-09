@@ -257,7 +257,11 @@ public sealed class PhoneCameraApp : MonoBehaviour
         }
         rearCamera.cullingMask=(eyes.cullingMask&~(1<<5)&~(1<<30))|PhoneCameraSubject.Mask;
         if(anomalousView!=null)rearCamera.transform.SetPositionAndRotation(anomalousView.position,anomalousView.rotation);
-        else rearCamera.transform.SetPositionAndRotation(rearLens.position,phone.visual.rotation);
+        else
+        {
+            phone.RearPose(rearLens,out Vector3 position,out Quaternion rotation);
+            rearCamera.transform.SetPositionAndRotation(position,rotation);
+        }
         rearCamera.fieldOfView=2*Mathf.Atan(Mathf.Tan(31*Mathf.Deg2Rad)/zoom)*Mathf.Rad2Deg;
         return true;
     }

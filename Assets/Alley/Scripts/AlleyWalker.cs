@@ -143,14 +143,16 @@ namespace AlleyStudy
             float speedRatio = movingSpeed / Mathf.Max(.1f, speed);
             cameraBob.Tick(eyes.transform, phase, movingSpeed, speed, CrouchAmount, phoneInterfaceOpen, zoom, dt,
                 breathing != null ? breathing.CameraOffset(speedRatio) : Vector3.zero,
-                breathing != null ? breathing.CameraPitch(speedRatio) : 0);
+                breathing != null ? breathing.CameraPitch(speedRatio) : 0,
+                PlayerFearAudio.CameraFlinch);
         }
 
         void LateUpdate()
         {
             // Advance breathing once, even when camera motion is disabled. The character keeps breathing.
             if (!GameShell.Paused && !GameTransitions.Busy)
-                breathing?.Tick(GroundVelocity.magnitude / Mathf.Max(.1f, speed), Time.deltaTime);
+                breathing?.Tick(GroundVelocity.magnitude / Mathf.Max(.1f, speed), Time.deltaTime,
+                    PlayerFearAudio.Stress*Mathf.Clamp01(GameOptions.Current.shake));
             // The full body applies bob before solving the phone hand. Support players without that body too.
             if (bodyVisual != null && bodyVisual.isActiveAndEnabled) return;
             if (GroundVelocity.magnitude > .05f)

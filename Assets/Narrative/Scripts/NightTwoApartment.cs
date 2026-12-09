@@ -152,6 +152,7 @@ internal sealed partial class NightTwoScene
         yield return new WaitForSeconds(.40f);
         if(hair==null)MakeDrumHair();
         hair.gameObject.SetActive(true);
+        PlayerFearAudio.React(PlayerFearAudio.Reaction.Jumpscare,PlayerFearAudio.Context.Washer);
         story.CloseScare(CloseRangeScares.Shot.Washer,washerFront);
         for(float t=0;t<.72f;t+=Time.deltaTime)
         {
@@ -499,8 +500,8 @@ internal sealed partial class NightTwoScene
         Destroy(flash.gameObject);
         Mark("n2.tube.broken");
         DisableTube();
-        PlayerFearAudio.Scare();
         Cue(Resources.Load<AudioClip>("Audio/Light Breaking"),tubeSite,.80f,15,2.4f);
+        PlayerFearAudio.React(PlayerFearAudio.Reaction.Jumpscare,PlayerFearAudio.Context.Fluorescent);
         story.CloseScare(CloseRangeScares.Shot.Dark,tubeSite-Vector3.up*.30f,impactAlreadyPlaying:true);
         story.PlayDialogue("n2.tube");
         story.SetMaintenance("N2-TUBE","Open");
@@ -529,8 +530,8 @@ internal sealed partial class NightTwoScene
     IEnumerator WindowHit()
     {
         Mark("n2.window.done");
-        PlayerFearAudio.Scare();
         Cue(Resources.Load<AudioClip>("Audio/Entity/Window Pressure"),reception+Vector3.right*.12f,.92f,14);
+        PlayerFearAudio.React(PlayerFearAudio.Reaction.Jumpscare,PlayerFearAudio.Context.Window);
         story.CloseScare(CloseRangeScares.Shot.Glass,officeGlass!=null?officeGlass.position:reception,impactAlreadyPlaying:true);
         story.PlayDialogue("n2.window");
         if(officeGlass==null)yield break;

@@ -139,6 +139,7 @@ internal sealed partial class NightThreeScene
             if(!seen&&SawFigure(24,26))
             {
                 seen=true;Mark("n3.alley.witnessed");
+                PlayerFearAudio.React(PlayerFearAudio.Reaction.Terror,PlayerFearAudio.Context.Alley);
                 entityScore.Reveal();
                 story.PlayDialogue("n3.alley.seen");
             }

@@ -32,19 +32,21 @@ namespace AlleyStudy
         [NonSerialized] float phase, effort, amplitude;
         public float Sample { get; private set; }
 
-        public void Tick(float speedRatio, float dt)
+        public void Tick(float speedRatio, float dt, float fear=0)
         {
             if (dt <= 0) return;
             float exertion = Mathf.InverseLerp(1, 1.55f, speedRatio);
             effort = Mathf.Lerp(effort, exertion, 1 - Mathf.Exp(-dt / Mathf.Clamp(recoveryTime, .1f, 10)));
             float rate = Mathf.Clamp(breathsPerMinute, 4, 35) / 60 *
-                Mathf.Lerp(1, Mathf.Clamp(sprintRateMultiplier, 1, 2), effort);
+                Mathf.Lerp(1, Mathf.Clamp(sprintRateMultiplier, 1, 2), effort) *
+                Mathf.Lerp(1,1.44f,Mathf.Clamp01(fear));
             phase = Mathf.Repeat(phase + dt * rate, 1);
             float targetAmplitude = enabled ? Mathf.Clamp(intensity, 0, 2) * Mathf.Lerp(1, 1.2f, effort) : 0;
             amplitude = Mathf.Lerp(amplitude, targetAmplitude, 1 - Mathf.Exp(-dt * 3));
             // The quiet harmonic makes inhalation/exhalation feel less mechanically uniform.
             float cycle = phase * Mathf.PI * 2;
-            Sample = (Mathf.Sin(cycle) + .12f * Mathf.Sin(cycle * 2)) / 1.12f * amplitude;
+            float irregularity=Mathf.Clamp01(fear)*.18f*Mathf.Sin(cycle*2+.7f);
+            Sample = (Mathf.Sin(cycle+irregularity) + .12f * Mathf.Sin(cycle * 2)) / 1.12f * amplitude;
         }
 
         public Vector3 CameraOffset(float speedRatio)

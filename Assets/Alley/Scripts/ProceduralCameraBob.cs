@@ -66,7 +66,8 @@ namespace AlleyStudy
 
         /// <summary>Call after the unmodified camera pose is complete, once per rendered frame.</summary>
         public void Tick(Transform camera, float phase, float horizontalSpeed, float walkSpeed,
-            float crouch, bool phoneOpen, float zoom, float dt, Vector3 breathingOffset = default, float breathingPitch = 0)
+            float crouch, bool phoneOpen, float zoom, float dt, Vector3 breathingOffset = default, float breathingPitch = 0,
+            Vector3 startleOffset = default)
         {
             Restore();
             if (!enabled || intensity <= 0 || camera == null || dt <= 0)
@@ -112,7 +113,7 @@ namespace AlleyStudy
             appliedCamera = camera;
             basePosition = camera.localPosition;
             baseRotation = camera.localRotation;
-            appliedPosition = basePosition + offset;
+            appliedPosition = basePosition + offset + startleOffset;
             appliedRotation = baseRotation * Quaternion.Euler(angles);
             camera.SetLocalPositionAndRotation(appliedPosition, appliedRotation);
             applied = true;

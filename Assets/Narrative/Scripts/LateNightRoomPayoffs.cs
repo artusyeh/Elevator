@@ -176,6 +176,7 @@ internal sealed partial class LateNightCallbacks
             for(int i=0;i<originalLayers.Length;i++)originalLayers[i].gameObject.layer=layers[i];
             foreach(var renderer in figure.GetComponentsInChildren<Renderer>(true))renderer.forceRenderingOff=false;
             Sound("Audio/Entity/Window Pressure",support,.83f,12f);
+            PlayerFearAudio.React(PlayerFearAudio.Reaction.Terror,PlayerFearAudio.Context.Ceiling404,handset:true);
             for(float drop=0;drop<.76f&&In404();drop+=Time.deltaTime)
                 yield return DropFrame(drop);
             if(Player==null||!In404())break;
@@ -185,9 +186,13 @@ internal sealed partial class LateNightCallbacks
             for(float chase=0;chase<5.5f&&In404();chase+=Time.deltaTime)
             {
                 pursuit.Tick(Player,false,Time.deltaTime);
+                if(pursuit.State==EntityPatrol.Mode.Chasing&&!pursuit.Captured)
+                    PlayerFearAudio.TrackPursuit(this,Vector3.Distance(Feet,pursuit.Position),pursuit.SeesPlayer,
+                        PlayerFearAudio.Context.Ceiling404);
                 if(pursuit.Captured){story.LethalViolation("H01",checkpoint,pursuit.CaptureMotion,figure.Floor);break;}
                 yield return null;
             }
+            PlayerFearAudio.EndPursuit(this);
             break;
         }
         if(practical!=null)practical.intensity=brightness;
@@ -420,6 +425,7 @@ internal sealed partial class LateNightCallbacks
             {pivot.localRotation=Quaternion.Euler(0,Mathf.SmoothStep(0,-66,t/1.65f),0);yield return null;}
         }
         Sound("Audio/Entity/Window Pressure",at,.50f,7);
+        PlayerFearAudio.React(PlayerFearAudio.Reaction.Jumpscare,PlayerFearAudio.Context.Washer);
         story.CloseScare(CloseRangeScares.Shot.Washer,at,impactAlreadyPlaying:true);
         var trace=new GameObject("Movement inside the washer");
         trace.transform.SetParent(transform,true);

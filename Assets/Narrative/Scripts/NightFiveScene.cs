@@ -265,6 +265,8 @@ internal sealed class NightFiveScene : MonoBehaviour
             foreach(var renderer in visible)renderer.forceRenderingOff=false;
             return ()=>{foreach(var renderer in visible)renderer.forceRenderingOff=true;restore?.Invoke();};
         };
+        if(Vector3.Angle(Eyes.forward,anomalousMirror.transform.position-Eyes.position)<50)
+            PlayerFearAudio.React(PlayerFearAudio.Reaction.Startle,PlayerFearAudio.Context.Mirror);
         story.CloseScare(CloseRangeScares.Shot.Mirror,anomalousMirror.mirrorSurface?.bounds.center);
         yield return new WaitForSeconds(4.3f);
         ClearReflection();
@@ -333,7 +335,10 @@ internal sealed class NightFiveScene : MonoBehaviour
                 Emit("Audio/Entity/Window Pressure",lowerLanding.transform.position+Vector3.up*1.45f,.70f,9);
             }
             if(time>=3.37f&&time-Time.deltaTime<3.37f)
+            {
+                PlayerFearAudio.React(PlayerFearAudio.Reaction.Jumpscare,PlayerFearAudio.Context.LowerLanding);
                 story.CloseScare(CloseRangeScares.Shot.Elevator,lift.cabin.TransformPoint(new Vector3(0,1.52f,-.08f)));
+            }
             yield return null;
         }
         lift.SetAuthoredHeight(original);
@@ -403,6 +408,7 @@ internal sealed class NightFiveScene : MonoBehaviour
         lift.EmergencyFloorPressed=_=>selected=true;
         Stage="Stop between floors";
         Emit("Audio/Entity/Window Pressure",lift.cabin.position+Vector3.up*2,.55f,7);
+        PlayerFearAudio.React(PlayerFearAudio.Reaction.Startle,PlayerFearAudio.Context.Elevator);
         for(float time=0;time<31&&!turns.Complete&&!story.FatalSequenceActive;)
         {
             bool active=!player.menuOpen&&!player.phoneOpen&&!player.documentOpen;
@@ -464,9 +470,16 @@ internal sealed class NightFiveScene : MonoBehaviour
                 chasing=true;
                 Stage="Basement pursuit";
                 score.ChangeIntensity(Cue(.67f,.07f,true),true);
+                PlayerFearAudio.TrackPursuit(this,Vector3.Distance(Feet,threat.Floor),true,PlayerFearAudio.Context.Basement);
                 score.Reveal(.97f);
             }
             score.SetProximity(1-Mathf.InverseLerp(1.4f,8,Vector3.Distance(Feet,threat.Floor)));
+            if(chasing)
+            {
+                float distance=Vector3.Distance(Feet,threat.Floor);
+                PlayerFearAudio.TrackPursuit(this,distance,distance>2.15f||threat.CanReachPlayer(player,2.15f),
+                    PlayerFearAudio.Context.Basement);
+            }
             if(t>.08f)
             {
                 var target=Feet;
@@ -490,6 +503,7 @@ internal sealed class NightFiveScene : MonoBehaviour
             yield return null;
         }
         if(threat!=null)Destroy(threat.gameObject);
+        PlayerFearAudio.EndPursuit(this);
         score.Release();
         Mark("basement.ended");
         story.PlayDialogue(Time.time-started<6?"n5.basement.retreat":"n5.basement.escape");
@@ -565,7 +579,11 @@ internal sealed class NightFiveScene : MonoBehaviour
         {
             opened=!opened;
             DoorInteractionAudio.Play(hinge,opened?DoorSound.Open:DoorSound.Closed);
-            if(opened)story.CloseScare(CloseRangeScares.Shot.Door,Doorway-doorwayInto*.09f+Vector3.up*1.38f);
+            if(opened)
+            {
+                PlayerFearAudio.React(PlayerFearAudio.Reaction.Jumpscare,PlayerFearAudio.Context.RoomZero);
+                story.CloseScare(CloseRangeScares.Shot.Door,Doorway-doorwayInto*.09f+Vector3.up*1.38f);
+            }
         };
         var subject=image.AddComponent<PhoneCameraSubject>();
         subject.Photographed+=()=>Mark("doorway.photographed");

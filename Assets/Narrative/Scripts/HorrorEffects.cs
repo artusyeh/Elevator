@@ -38,6 +38,7 @@ internal sealed class HorrorEffects : MonoBehaviour
     AlleyStudy.AkiPlayerVisual gait;
     Vector3 trailDirection;
     float followPhase, followDistance, tail, previousPhase;
+    bool noticedFollowing;
     bool wasWalking;
     internal bool CinematicRunning => deathPlaying;
     internal void RequestSkip()=>skipRequested=true;
@@ -170,6 +171,7 @@ internal sealed class HorrorEffects : MonoBehaviour
         if(trailDirection.sqrMagnitude<.01f)trailDirection=scanner.transform.forward;
         followPhase=0;
         followDistance=5.6f;
+        noticedFollowing=false;
         previousPhase=gait!=null ? gait.GaitPhase*2 : 0;
         wasWalking=false;
         tail=-1;
@@ -189,7 +191,15 @@ internal sealed class HorrorEffects : MonoBehaviour
             previousPhase=beat;
             float correction=Mathf.DeltaAngle(followPhase*360,(beat-.20f)*360)/360;
             float next=followPhase+Mathf.Lerp(dt*1.58f,beatsElapsed+correction*dt*5,lockIn);
-            if(next>=1)PlayFollowingStep(scanner,Mathf.Lerp(.63f,.79f,lockIn));
+            if(next>=1)
+            {
+                PlayFollowingStep(scanner,Mathf.Lerp(.63f,.79f,lockIn));
+                if(!noticedFollowing&&travelled>1.8f)
+                {
+                    noticedFollowing=true;
+                    PlayerFearAudio.React(PlayerFearAudio.Reaction.Startle,PlayerFearAudio.Context.Footsteps);
+                }
+            }
             followPhase=Mathf.Repeat(Mathf.Max(0,next),1);
             tail=-1;
             wasWalking=true;
@@ -222,7 +232,7 @@ internal sealed class HorrorEffects : MonoBehaviour
 
     public void FollowingScare()
     {
-        PlayerFearAudio.Scare();
+        PlayerFearAudio.React(PlayerFearAudio.Reaction.Jumpscare,PlayerFearAudio.Context.Footsteps);
         var player=InteractionScanner.Active;
         if(follower==null||player==null)return;
         follower.Stop();

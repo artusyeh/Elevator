@@ -32,7 +32,23 @@ public sealed class NarrativeBinding : MonoBehaviour
             case NarrativeActionKind.MoveActor:if(actor!=null)actor.Begin();break;
             case NarrativeActionKind.SetActive:if(target!=null)target.SetActive(value);break;
             case NarrativeActionKind.LightIntensity:if(lightSource!=null)lightSource.intensity=Mathf.Max(0,number);break;
-            case NarrativeActionKind.Sound:if(sound!=null&&clip!=null){if(id=="door.slam")PlayerFearAudio.Scare();if(soundBehindPlayer&&Camera.main!=null){var view=Camera.main.transform;var forward=Vector3.ProjectOnPlane(view.forward,Vector3.up).normalized;if(forward.sqrMagnitude<.01f)forward=InteractionScanner.Active!=null?InteractionScanner.Active.transform.forward:Vector3.forward;transform.position=view.position-forward*behindPlayerDistance;}NarrativeSfx.RouteIfSpatial(sound);sound.PlayOneShot(clip,NarrativeSfx.Level(number));StartCoroutine(AudioDone(clip.length,completionId??id+".audio"));}break;
+            case NarrativeActionKind.Sound:
+                if(sound==null||clip==null)break;
+                if(soundBehindPlayer&&Camera.main!=null)
+                {
+                    var view=Camera.main.transform;
+                    var forward=Vector3.ProjectOnPlane(view.forward,Vector3.up).normalized;
+                    if(forward.sqrMagnitude<.01f)
+                        forward=InteractionScanner.Active!=null?InteractionScanner.Active.transform.forward:Vector3.forward;
+                    transform.position=view.position-forward*behindPlayerDistance;
+                }
+                NarrativeSfx.RouteIfSpatial(sound);
+                sound.PlayOneShot(clip,NarrativeSfx.Level(number));
+                if(id=="door.slam")PlayerFearAudio.Scare();
+                if(id=="desk.telephone"&&completionId=="call.breath")
+                    PlayerFearAudio.React(PlayerFearAudio.Reaction.Surprise,PlayerFearAudio.Context.Telephone);
+                StartCoroutine(AudioDone(clip.length,completionId??id+".audio"));
+                break;
             case NarrativeActionKind.Weather:if(weather!=null){if(value)weather.Play();else weather.Stop();}break;
             case NarrativeActionKind.InvokeBinding:onEvent.Invoke();break;
             case NarrativeActionKind.Animation:if(animator!=null){animationState=text;completionSignal=id+".animation";animator.Play(text);}break;

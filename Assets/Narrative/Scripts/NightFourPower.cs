@@ -81,6 +81,7 @@ internal sealed partial class NightFourScene
         undo.Add(()=>{foreach(var renderer in displayBits)if(renderer!=null)renderer.enabled=true;});
         Sound("Mechanical brake",lift.cabin.position+Vector3.up*2.2f,
             Resources.Load<AudioClip>("Audio/Entity/Window Pressure"),.73f,7);
+        PlayerFearAudio.React(PlayerFearAudio.Reaction.Startle,PlayerFearAudio.Context.Elevator);
         StartCoroutine(InterfereFlashlight());
         if(previewStage<4)Say("stop");
         yield return new WaitForSeconds(previewStage>=4?.3f:1.5f);
@@ -111,6 +112,7 @@ internal sealed partial class NightFourScene
         Stage="Power fails on the residential floor";
         CutMainPower();
         Sound("Power drops out",Feet+Vector3.up*2,ElectricalBuzz,.55f,11);
+        PlayerFearAudio.React(PlayerFearAudio.Reaction.Jumpscare,PlayerFearAudio.Context.Outage);
         StartCoroutine(InterfereFlashlight());
         yield return new WaitForSeconds(1.1f);
         AnnouncePowerRestoration();
@@ -205,6 +207,7 @@ internal sealed partial class NightFourScene
                     var stinger=Sound("Elevator apparition stinger",Eyes.position,
                         Resources.Load<AudioClip>("Audio/Metal Stinger"),.60f,1,spatial:0);
                     if(stinger!=null)stinger.reverbZoneMix=0;
+                    PlayerFearAudio.React(PlayerFearAudio.Reaction.Jumpscare,PlayerFearAudio.Context.Mirror);
                     story.CloseScare(CloseRangeScares.Shot.Mirror,mirror.mirrorSurface?.bounds.center,impactAlreadyPlaying:true);
                 }
             }
