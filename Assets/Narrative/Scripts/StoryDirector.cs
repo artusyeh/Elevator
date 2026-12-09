@@ -32,18 +32,31 @@ public sealed partial class StoryDirector : MonoBehaviour
     int previewStage;
     float previewCorruption;
     public string DevelopmentEvent=>nightFourScene?.EventId??nightThreeScene?.EventId??previewEvent;
-    public string DevelopmentStage=>state?.night==1?FirstNightPreviewStage:
-        lateNightScene?.Stage??nightFiveScene?.Stage??nightFourScene?.Stage??nightThreeScene?.Stage??nightTwoScene?.DevelopmentStage??"Waiting for the player";
+    public string DevelopmentStage=>previewEvent==HasshakuDevelopmentPreview.PursuitEventId?HasshakuDevelopmentPreview.Status:
+        DevelopmentCheckStage??(state?.night==1?FirstNightPreviewStage:
+        lateNightScene?.Stage??nightFiveScene?.Stage??nightFourScene?.Stage??nightThreeScene?.Stage??nightTwoScene?.DevelopmentStage??"Waiting for the player");
     public string DevelopmentRule=>horror?.ActiveId;
     public bool DevelopmentViolation=>state!=null&&state.signals.Any(id=>id.EndsWith(".violation",StringComparison.Ordinal)||id=="n2.steps.turned");
     public bool DevelopmentComplete=>state!=null&&(state.completed||
         (Has(previewEvent)||previewEvent=="PHOTO-EVIDENCE"&&PhonePhotos.Count>0||
          state.night==1&&FirstNightPreviewComplete||nightFourScene?.PreviewComplete(previewEvent)==true||
          nightThreeScene?.PreviewComplete(previewEvent)==true||nightTwoScene?.PreviewComplete(previewEvent)==true||
-         nightFiveScene?.PreviewComplete(previewEvent)==true||lateNightScene?.PreviewComplete(previewEvent)==true));
+         nightFiveScene?.PreviewComplete(previewEvent)==true||lateNightScene?.PreviewComplete(previewEvent)==true||
+         lateNightAlley?.PreviewComplete(previewEvent)==true||DevelopmentCheckComplete));
     public string DevelopmentThreatMode=>lateNightScene?.ThreatMode;
     internal int FinalePreviewStage=>IsDevelopmentPreview&&previewEvent=="N7-END"?previewStage:0;
     public void SetDevelopmentThreat(string mode,float range,float speed)=>lateNightScene?.SetPreviewThreat(mode,range,speed);
+    EntityPatrol DevelopmentPatrol=>lateNightScene?.DevelopmentPatrol??
+        FindFirstObjectByType<HasshakuDevelopmentPreview>()?.Pursuit;
+    public float[] GetDevelopmentPursuitTuning()=>IsDevelopmentPreview&&DevelopmentPatrol is { } active?
+        new[]{active.DetectionRange,active.MovementScale,active.Acceleration,active.Anticipation,
+              active.CaptureReach,active.SearchSeconds,active.StairChaseSpeed}:null;
+    public void SetDevelopmentPursuitTuning(float range,float speed,float acceleration,float anticipation,float reach,float search,float stairs)
+    {
+        if(!IsDevelopmentPreview||DevelopmentPatrol is not { } active)return;
+        (active.DetectionRange,active.MovementScale,active.Acceleration,active.Anticipation,active.CaptureReach,
+         active.SearchSeconds,active.StairChaseSpeed)=(range,speed,acceleration,anticipation,reach,search,stairs);
+    }
 #endif
     public static DialogueControls DialogueRestrictions => Active != null && Active.Dialogue != null
         ? Active.Dialogue.Restrictions : DialogueControls.None;
@@ -92,6 +105,11 @@ public sealed partial class StoryDirector : MonoBehaviour
     LateNightCallbacks lateCallbacks;
     EnvironmentalStorytelling environmentalStory;
     MicroHorror microHorror;
+    CloseRangeScares closeScares;
+    readonly CloseRangeScares.History closeScareHistory=new();
+    internal void CloseScare(CloseRangeScares.Shot shot,Vector3? at=null,GameObject model=null,bool impactAlreadyPlaying=false)
+    {if(closeScares!=null)closeScares.Authored(shot,at,model,impactAlreadyPlaying);}
+    internal void CloseScarePhoto(){if(closeScares!=null)closeScares.Photo();}
     internal void MonsterLighting(Vector3 presence)=>microHorror?.MonsterProximity(presence);
     LateNightAlley lateNightAlley;
     NightThreeScene nightThreeScene;
@@ -229,6 +247,7 @@ public sealed partial class StoryDirector : MonoBehaviour
         bool prepareOnly=false,IEnumerable<PhoneStoryMessage> phoneHistory=null)
     {
         horror.Reset();
+        closeScareHistory.Reset();
         StopAllCoroutines();runningSequences.Clear();recentEvents.Clear();savePending=false;waitingForBeatPause=false;skipOpeningRequested=false;Opening=false;closingChapter=false;restoring=true;
         definition=requested;
         DiscardTemporaryCheckpoint();
@@ -268,6 +287,7 @@ public sealed partial class StoryDirector : MonoBehaviour
     }
     void Loaded(Scene scene,LoadSceneMode mode)
     {
+        bool retryArrival=resumeScene=="checkpoint";
         if(state==null)return;Dialogue.DropOptional();PhoneInstaller.Install();Rebind();
         if(mode!=LoadSceneMode.Additive)InstallNightEvents(scene);
         if(mode!=LoadSceneMode.Additive&&resumeScene==null&&horror.Active)horror.LeaveScene();
@@ -295,12 +315,14 @@ public sealed partial class StoryDirector : MonoBehaviour
             if(state.completed){FinishNight();return;}
             if(jumping){EnterBeat();Evaluate();}else{RecallObjective();Run(definition.beats[state.index].enter.Where(a=>a.kind==NarrativeActionKind.Sound||a.kind==NarrativeActionKind.Fade||a.kind==NarrativeActionKind.Dialogue&&definition.dialogue?.Find(a.target)?.mandatory==true).ToArray());Evaluate();}
         }
-        StartCoroutine(AfterArrival(scene.name));
+        StartCoroutine(AfterArrival(scene.name,retryArrival));
     }
-    IEnumerator AfterArrival(string scene)
+    IEnumerator AfterArrival(string scene,bool retryArrival=false)
     {
         yield return null;
 #if UNITY_EDITOR
+        if(retryArrival&&IsDevelopmentPreview&&previewEvent==HasshakuDevelopmentPreview.PursuitEventId)
+            HasshakuDevelopmentPreview.Bind(this,previewStage);
         if(IsDevelopmentPreview&&previewPending)
         {
             previewPending=false;
@@ -314,20 +336,22 @@ public sealed partial class StoryDirector : MonoBehaviour
                 FinishNight();
                 yield break;
             }
-            if(previewEvent=="late.alley.cue")lateNightAlley?.Preview();
             if(state.completedSteps.Contains("begin")&&scene=="Apartment")
             {
                 if(Working&&!state.completedSteps.Contains("returnkey"))BuildingKeys.Collect("Stairwell");
                 var office=Binding("office.door")?.door;
                 if(office!=null)office.SetLocked(false);
             }
-            if(previewEvent=="ENV-POSTER")environmentalStory?.PreviewPoster();
+            if(previewEvent?.StartsWith("late.alley.",StringComparison.Ordinal)==true)lateNightAlley?.Preview(previewEvent);
+            else if(previewEvent=="ENV-POSTER")environmentalStory?.PreviewPoster();
             else if(previewEvent=="ENV-YURI")environmentalStory?.PreviewJournal();
             else if(previewEvent=="ENV-601")environmentalStory?.PreviewRoom601();
             else if(previewEvent is HasshakuDevelopmentPreview.EventId or HasshakuDevelopmentPreview.PursuitEventId)
                 HasshakuDevelopmentPreview.Bind(this,previewStage);
             else if(previewEvent=="PHOTO-EVIDENCE")MaintenancePhotography.Preview(this,previewStage);
-            else if(microHorror?.Preview(previewEvent)!=true)
+            else if(previewEvent?.StartsWith(CloseRangeScares.PreviewPrefix,StringComparison.Ordinal)==true)
+                closeScares?.Preview(previewEvent,previewStage);
+            else if(!string.IsNullOrEmpty(previewEvent)&&!PrepareDevelopmentCheck(previewEvent,previewStage)&&microHorror?.Preview(previewEvent)!=true)
             {
                 if(state.night==1)PrepareFirstNightPreview(previewEvent,previewStage);
                 else nightTwoScene?.PreparePreview(previewEvent,previewStage);
@@ -351,6 +375,8 @@ public sealed partial class StoryDirector : MonoBehaviour
         lateNightAlley=null;
         if(microHorror!=null){microHorror.gameObject.SetActive(false);Destroy(microHorror.gameObject);}
         microHorror=scene.name is "Apartment" or "Alley"?MicroHorror.Install(this,scene):null;
+        if(closeScares!=null){closeScares.gameObject.SetActive(false);Destroy(closeScares.gameObject);}
+        closeScares=scene.name is "Apartment" or "Alley"?CloseRangeScares.Install(this,scene,closeScareHistory):null;
         if(state.night==1&&scene.name=="Apartment"&&Binding("door.slam")?.sound is AudioSource slam)
         {
             slam.volume=1;
@@ -486,6 +512,7 @@ public sealed partial class StoryDirector : MonoBehaviour
 #endif
         horror.Observe(kind,target,value);
         if(FatalSequenceActive)return;
+        if(closeScares!=null)closeScares.Observe(kind,target);
         eventCounter++;recentEvents.Add(new RecentEvent{serial=eventCounter,kind=kind,target=target,value=value});if(recentEvents.Count>128)recentEvents.RemoveAt(0);
         var beat=definition.beats[state.index];for(int i=0;i<beat.conditions.Length;i++)if(beat.conditions[i].Matches(kind,target,value)&&!state.stepSignals.Contains("condition."+i)){state.stepSignals.Add("condition."+i);inactivity=0;}
         if(kind==StoryEventKind.Signal&&beat.waitForSignals.Contains(target)&&!state.stepSignals.Contains(target)){state.stepSignals.Add(target);inactivity=0;}
@@ -751,7 +778,8 @@ public sealed partial class StoryDirector : MonoBehaviour
     internal bool IsInArea(string id)
     {
         var player=InteractionScanner.Active;
-        return player!=null&&Binding(id)?.GetComponent<NarrativeSignalZone>()?.Contains(player.transform)==true;
+        var binding=Binding(id);
+        return player!=null&&binding!=null&&binding.GetComponent<NarrativeSignalZone>()?.Contains(player.transform)==true;
     }
     void SeatChanged(ChairSeat seat,bool occupied){Publish(occupied?StoryEventKind.Sitting:StoryEventKind.Standing,"security.chair");}
     void LiftArrived(int floor){Publish(StoryEventKind.ElevatorArrived,floor.ToString());}
@@ -914,15 +942,19 @@ public sealed partial class StoryDirector : MonoBehaviour
         var power=target as PowerSwitch;if(power!=null&&power.circuit!=null){Publish(StoryEventKind.CircuitChanged,power.circuit.id,BuildingPower.IsPowered(power.circuit)?"on":"off");if(CurrentId?.StartsWith("maintenance.")==true&&power.circuit.id!="Fourth Floor"||CurrentId?.StartsWith("camera.")==true&&power.circuit.id!="CCTV Cameras")Remind();}
         var component=target as Component;if(component!=null){var binding=component.GetComponent<NarrativeBinding>();Publish(StoryEventKind.Interaction,binding!=null?binding.id:component.name);}
     }
+    internal bool FormerGuardBelongingsStored=>state!=null&&state.night>3&&
+        (state.highestCompletedNight>=3||state.previousReportRequests.Contains("n3.storage.602")||
+         state.previousReportRequests.Contains("n3.storage.604"));
+
     void ApplyWorld()
     {
         foreach(var value in state.world){var binding=Binding(value.binding);if(binding!=null)binding.Apply(value.kind,value.value,value.number,value.text);}
         foreach(var value in state.doors){var binding=Binding(value.binding);if(binding!=null&&binding.door!=null){binding.door.locked=value.locked;binding.door.open=value.open;binding.door.Tick(5);}}
         foreach(var value in state.actors){var binding=Binding(value.binding);if(binding!=null&&binding.actor!=null)binding.actor.Restore(value.position,value.waypoint,value.walking);}
-        if(state.night>3&&(state.previousReportRequests.Contains("n3.storage.602")||state.previousReportRequests.Contains("n3.storage.604")))
+        if(FormerGuardBelongingsStored)
         {
             foreach(var item in FindObjectsByType<NarrativeInteractable>(FindObjectsInactive.Include,FindObjectsSortMode.None))
-                if(item.document?.documentId is "guard-jacket" or "coffee-mug" or "guard-logbook")item.gameObject.SetActive(false);
+                if(NightThreeScene.IsFormerGuardBelonging(item))item.gameObject.SetActive(false);
             var storage=GameObject.Find("Room 602");
             if(storage!=null&&storage.transform.Find("Former guard's packed belongings")==null)
                 NightThreeScene.MakeStoredCarton(storage.transform,storage.transform);
@@ -1063,18 +1095,18 @@ public sealed partial class StoryDirector : MonoBehaviour
         DevelopmentContinuesStory=continueStory;
         previewPhotos.Clear();
         previewEvent=eventId;
-        previewPending=!string.IsNullOrEmpty(eventId);
+        previewPending=!string.IsNullOrEmpty(eventId)||beatId!="arrival";
         previewStage=stage;
         previewCorruption=Mathf.Clamp(corruption,0,99);
         if((string.IsNullOrEmpty(eventId)||eventId is "N1-ARRIVAL" or "CONTRACT-OPEN" or "CONTRACT-LANDLORD")&&beatId=="arrival")
         {
             previewPending=false;
-            BeginNight(chapter,true);
+            BeginNight(chapter,true,highestCompletedNight:night-1);
             if(eventId=="CONTRACT-LANDLORD")skipOpeningRequested=true;
             state.corruption=previewCorruption;
             return true;
         }
-        BeginNight(chapter,false,prepareOnly:true);
+        BeginNight(chapter,false,highestCompletedNight:night-1,prepareOnly:true);
         JumpToBeat(index);
         state.corruption=previewCorruption;
         return true;
@@ -1202,7 +1234,9 @@ public sealed partial class StoryDirector : MonoBehaviour
     }
     public void JumpToBeat(int index)
     {
-        if(index<0||index>=definition.beats.Length||FatalSequenceActive)return;DiscardTemporaryCheckpoint();horror.Reset();StopAllCoroutines();runningSequences.Clear();waitingForBeatPause=false;Opening=false;Presentation.ResetView();restoring=true;state=new NightState{seconds=definition.startSeconds,night=definition.nightNumber,battery=definition.startingBattery};work=new NarrativeWork(this);
+        if(index<0||index>=definition.beats.Length||FatalSequenceActive)return;DiscardTemporaryCheckpoint();horror.Reset();StopAllCoroutines();runningSequences.Clear();waitingForBeatPause=false;Opening=false;Presentation.ResetView();restoring=true;
+        int completed=state?.highestCompletedNight??0;
+        state=new NightState{seconds=definition.startSeconds,night=definition.nightNumber,battery=definition.startingBattery,highestCompletedNight=completed};work=new NarrativeWork(this);
         SeedMessages();
         BuildingKeys.Restore(new string[0]);BuildingPower.RestoreState(new NarrativeValue[0],true);CctvSystem.RestoreSelections(new NarrativeValue[0]);
         for(int i=0;i<index;i++){ReplayPersistent(definition.beats[i].enter);ReplayPersistent(definition.beats[i].exit);state.completedSteps.Add(definition.beats[i].id);}

@@ -93,6 +93,12 @@ internal sealed partial class NightFourScene
         AssignPowerRestoration();
         Mark("power.restored");
         Mark("power.return.presentation");
+        if(id=="WORK-PATROL")
+        {
+            Aim(new Vector3(0,2.94f,5.75f),new Vector3(0,4.40f,8.65f));
+            Stage="Patrol the residential floors after power is restored";
+            yield break;
+        }
         if(id=="N4-402")
         {
             BuildingKeys.Collect("Room 402");

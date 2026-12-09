@@ -136,7 +136,7 @@ internal sealed class HallwayEntity : MonoBehaviour
     }
 
     internal bool Step(Vector3 goal,float speed,float dt,float bend=1,bool onStairs=false,
-        HasshakuMove move=HasshakuMove.Automatic,float playbackSpeed=1)
+        HasshakuMove move=HasshakuMove.Automatic,float playbackSpeed=1,float anticipation=-1)
     {
         if(move==HasshakuMove.Automatic)
             move=onStairs?HasshakuMove.StaircaseTraversal:
@@ -144,8 +144,8 @@ internal sealed class HallwayEntity : MonoBehaviour
         var offset=Vector3.ProjectOnPlane(goal-floor,Vector3.up);
         if(offset.sqrMagnitude<.00000001f)return false;
         var direction=offset.normalized;
-        if(onStairs)
-            speed*=Mathf.Lerp(1f,.40f,Mathf.InverseLerp(28f,100f,Vector3.Angle(transform.forward,direction)));
+        if(onStairs||move is HasshakuMove.FrenziedSprint or HasshakuMove.HunchedSprint or HasshakuMove.FastSpiderCrawl)
+            speed*=Mathf.Lerp(1f,onStairs?.40f:.52f,Mathf.InverseLerp(28f,100f,Vector3.Angle(transform.forward,direction)));
         float length=Mathf.Min(offset.magnitude,speed*dt);
         if(length<.0001f)return false;
         transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(direction),dt*215);
@@ -163,7 +163,7 @@ internal sealed class HallwayEntity : MonoBehaviour
                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)||ground.normal.y<.66f)return false;
         next.y=ground.point.y;
         floor=next;
-        AnimateStep(move,length,dt,playbackSpeed,onStairs);
+        AnimateStep(move,length,dt,playbackSpeed,onStairs,anticipation);
         return true;
 
         bool Obstructed(float height)=>Physics.SphereCast(floor+Vector3.up*height,radius,direction,out var contact,length+.055f,
@@ -179,7 +179,7 @@ internal sealed class HallwayEntity : MonoBehaviour
         return ceiling;
     }
 
-    void AnimateStep(HasshakuMove move,float distance,float dt,float playbackSpeed,bool onStairs)
+    void AnimateStep(HasshakuMove move,float distance,float dt,float playbackSpeed,bool onStairs,float anticipation)
     {
         if(move==HasshakuMove.StaircaseEnter)
             stairEntryTime=(Movement==move?stairEntryTime:0)+dt;
@@ -200,7 +200,9 @@ internal sealed class HallwayEntity : MonoBehaviour
         }
         onStairFlight=onStairs;
         placement.PlaceOnSurface(viewFloor,Vector3.up);
-        if(move==HasshakuMove.StaircaseEnter)
+        if(anticipation>=0)
+            motion?.Sample("ChaseAnticipation",dt,position:Mathf.Clamp01(anticipation));
+        else if(move==HasshakuMove.StaircaseEnter)
             motion?.Sample(clip,dt,position:stairEntryTime/.58f);
         else
             motion?.Sample(clip,dt,distance*playbackSpeed,HasshakuMotion.Stride(move)*transform.lossyScale.x,
@@ -260,8 +262,8 @@ internal sealed class HallwayEntity : MonoBehaviour
         return ClearView(player,from,range,cone);
     }
 
-    internal bool CanReachPlayer(InteractionScanner player)
-        =>ClearView(player,floor+Vector3.up*.90f,1.20f,100);
+    internal bool CanReachPlayer(InteractionScanner player,float reach=1.20f)
+        =>ClearView(player,floor+Vector3.up*.90f,reach,100);
 
     bool ClearView(InteractionScanner player,Vector3 from,float range,float cone)
     {

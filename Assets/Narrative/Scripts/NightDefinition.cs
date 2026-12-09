@@ -66,6 +66,13 @@ public sealed class NightDefinition : ScriptableObject
     public WorkEncounter[] workEncounters=Array.Empty<WorkEncounter>();
     public bool unattendedOfficeLift;
     public HorrorProfile horror;
+    [Header("Close-range scares")]
+    [Tooltip("Use -1 to keep this night's campaign default. Zero disables these scares.")]
+    [Min(-1)]public int closeScareBudget=-1;
+    [Tooltip("Use -1 to keep this night's campaign default.")]
+    [Range(-1,1)]public float closeScareChance=-1;
+    [Tooltip("Minimum and maximum seconds between scares. Leave at zero for the campaign defaults.")]
+    public Vector2 closeScareCooldown;
     [Header("Building Services dashboard")]
     public string shiftLabel="Overnight security";
     public string staffPortalName="Aoba Property Management";

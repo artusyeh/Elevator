@@ -6,47 +6,79 @@ using UnityEditor.SceneManagement;
 public sealed partial class NightDevelopmentWindow : EditorWindow
 {
     int night=1,index;
-    bool generalTools, deathTools, monsterTools,environmentTools;
-    bool checkpointTools;
+    enum ToolPage { Chapter, Desk, Pursuit, Checkpoints, Deaths, Animation, Environment, General, Jumpscares }
+    static readonly string[] Nights=Enumerable.Range(1,7).Select(n=>"Night "+n).ToArray();
+    static readonly string[] Pages={"Chapter","Desk","Pursuit","Checkpoints","Deaths","Monster Animation","Environment","General","Jumpscares"};
+    int scareIndex,scareSite,scareSound=1,scareMode;
+    bool defaultScareDuration=true;
+    float scareDuration=.32f,scareIntensity=1;
+    ToolPage page;
     int retrySelection;
     string testMessage="Please check the entrance when you get a moment.";
     float battery=100;
     string horrorStatus;
     Vector2 scroll;
-    const string PendingNight = "Elevator.StoryDevelopment.PendingNight";
+    const string PreviewRequest="Elevator.StoryDevelopment.Preview";
+    static double launchDeadline;
 
     [InitializeOnLoadMethod]
     static void RegisterChapterLaunch()
     {
         EditorApplication.playModeStateChanged+=state=>
         {
-            if(state==PlayModeStateChange.EnteredPlayMode&&SessionState.GetInt(PendingNight,0)>0)
-                EditorApplication.delayCall+=LaunchPendingNight;
+            if(state==PlayModeStateChange.EnteredPlayMode&&SessionState.GetInt(PreviewRequest,0)>0)
+            {
+                launchDeadline=EditorApplication.timeSinceStartup+30;
+                EditorApplication.update+=LaunchPendingNight;
+            }
+            if(state==PlayModeStateChange.ExitingPlayMode)
+            {
+                EditorApplication.update-=LaunchPendingNight;
+                SessionState.EraseInt(PreviewRequest);
+            }
         };
     }
 
     static void LaunchPendingNight()
     {
-        int selected=SessionState.GetInt(PendingNight,0);
-        SessionState.EraseInt(PendingNight);
-        if(selected==0||!Application.isPlaying)return;
-        if(StoryDirector.EnsureRuntime()?.StartDevelopmentPreview(selected,null,0,0,"arrival",continueStory:true)!=true)
+        int selected=SessionState.GetInt(PreviewRequest,0);
+        if(selected==0||!Application.isPlaying){EditorApplication.update-=LaunchPendingNight;return;}
+        if(GameTransitions.Busy&&EditorApplication.timeSinceStartup<launchDeadline)return;
+        EditorApplication.update-=LaunchPendingNight;
+        SessionState.EraseInt(PreviewRequest);
+        string id=SessionState.GetString(PreviewRequest+".event","");
+        if(!LaunchPreview(selected,string.IsNullOrEmpty(id)?null:id,SessionState.GetInt(PreviewRequest+".stage",0),
+              SessionState.GetFloat(PreviewRequest+".corruption",0),SessionState.GetString(PreviewRequest+".beat","arrival"),
+              SessionState.GetBool(PreviewRequest+".continue",true)))
             Debug.LogWarning("Could not start the Night "+selected+" development preview.");
     }
 
-    void StartSelectedNight()
+    void StartPreview(int chapter,string id,int stage,string beat,float corruption=0,bool continueStory=true)
     {
         if(Application.isPlaying)
         {
-            LoadChapterPosition("arrival");
+            browserStatus=LaunchPreview(chapter,id,stage,corruption,beat,continueStory)?"Development preview loaded.":
+                "The scene is still loading or the selected chapter stage is unavailable.";
             return;
         }
         if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
-        SessionState.SetInt(PendingNight,night);
+        SessionState.SetInt(PreviewRequest,chapter);
+        SessionState.SetString(PreviewRequest+".event",id??"");
+        SessionState.SetInt(PreviewRequest+".stage",stage);
+        SessionState.SetFloat(PreviewRequest+".corruption",corruption);
+        SessionState.SetString(PreviewRequest+".beat",beat);
+        SessionState.SetBool(PreviewRequest+".continue",continueStory);
         EditorApplication.EnterPlaymode();
     }
+
+    static bool LaunchPreview(int chapter,string id,int stage,float corruption,string beat,bool continueStory)
+    {
+        if(StoryDirector.EnsureRuntime()?.StartDevelopmentPreview(chapter,id,stage,corruption,beat,continueStory)!=true)return false;
+        EditorApplication.ExecuteMenuItem("Window/General/Game");
+        return true;
+    }
     [MenuItem("Horror Game/Narrative/Story Development")]
-    static void ShowWindow(){GetWindow<NightDevelopmentWindow>("Story Development");}
+    static void ShowWindow(){GetWindow<NightDevelopmentWindow>("Story Development").minSize=new Vector2(410,300);}
     void OnGUI()
     {
         using(var view=new EditorGUILayout.ScrollViewScope(scroll))
@@ -57,41 +89,81 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
     }
     void DrawControls()
     {
-        EditorGUILayout.LabelField("Night authoring / development only",EditorStyles.boldLabel);
-        int tab=GUILayout.Toolbar(environmentTools?10:monsterTools?9:deathTools?8:generalTools?7:night-1,
-            new[]{"Night 1","Night 2","Night 3","Night 4","Night 5","Night 6","Night 7","General Tools","Death Sequences","Monster Animation","Environment"});
-        generalTools=tab==7;
-        deathTools=tab==8;
-        monsterTools=tab==9;
-        environmentTools=tab==10;
-        if(!generalTools&&!deathTools&&!monsterTools&&!environmentTools&&tab+1!=night){night=tab+1;eventIndex=eventStage=index=0;}
+        int selected=GUILayout.Toolbar(night-1,Nights)+1;
+        if(selected!=night){night=selected;eventIndex=eventStage=index=chapterBeatIndex=0;eventSearch="";}
+        page=(ToolPage)EditorGUILayout.Popup("Tools",(int)page,Pages);
+        using(new EditorGUILayout.HorizontalScope())
+        using(new EditorGUI.DisabledScope(Application.isPlaying&&GameTransitions.Busy))
+        {
+            if(GUILayout.Button("Start Night "+night))StartPreview(night,null,0,"arrival");
+            if(GUILayout.Button("Open work phase"))LoadChapterPosition("work");
+        }
         var director=StoryDirector.Active;
-        if(environmentTools){DrawEnvironmentTools();return;}
-        if(monsterTools)
+        switch(page)
         {
-            DrawMonsterAnimation();
-            return;
+            case ToolPage.Chapter: DrawEventBrowser(director);return;
+            case ToolPage.Desk: DrawDeskTools(director);return;
+            case ToolPage.Pursuit: DrawPursuitTools();return;
+            case ToolPage.Checkpoints: DrawCheckpointTools(director);return;
+            case ToolPage.Deaths: DrawDeathTools(director);return;
+            case ToolPage.Animation: DrawMonsterAnimation();return;
+            case ToolPage.Environment: DrawEnvironmentTools();return;
+            case ToolPage.General: DrawGeneralTools(director);return;
+            case ToolPage.Jumpscares: DrawJumpscareTools();return;
         }
-        if(deathTools)
+    }
+
+    void DrawJumpscareTools()
+    {
+        var all=CloseRangeScares.Entries;
+        var pool=CloseRangeScares.Pool(night);
+        scareIndex=EditorGUILayout.Popup("Scare",scareIndex,all.Select(cue=>cue.id+" · "+cue.title).ToArray());
+        var shot=all[scareIndex];
+        bool authoredOnly=shot.cues.Length==1&&shot.cues[0]==CloseRangeScares.Cue.Authored||
+            shot.shot==CloseRangeScares.Shot.Glass&&night is 2 or 3;
+        EditorGUILayout.LabelField(pool.Contains(shot)?(authoredOnly?"Authored production cue":"Reactive pool"):"Preview only for this night");
+        var sites=new[]{"Default"}.Concat(System.Enum.GetNames(typeof(CloseRangeScares.Site))).ToArray();
+        scareSite=EditorGUILayout.Popup("Location",scareSite,sites);
+        scareMode=EditorGUILayout.Popup("Presentation",scareMode,new[]{"First-person","Full-screen","Phone camera"});
+        scareSound=EditorGUILayout.Popup("Audio",scareSound,new[]{"Muted","Encounter sound","Loud horror impact"});
+        defaultScareDuration=EditorGUILayout.Toggle("Use authored duration",defaultScareDuration);
+        if(!defaultScareDuration)scareDuration=EditorGUILayout.Slider("Duration (seconds)",scareDuration,.10f,.80f);
+        scareIntensity=EditorGUILayout.Slider("Intensity",scareIntensity,.35f,1.4f);
+        using(new EditorGUI.DisabledScope(Application.isPlaying&&GameTransitions.Busy))
+        using(new EditorGUILayout.HorizontalScope())
         {
-            DrawDeathTools(director);
-            return;
+            if(GUILayout.Button("Preview / Replay"))StartScare(shot);
+            if(GUILayout.Button("Random in this night"))
+            {
+                var random=pool[Random.Range(0,pool.Length)];
+                scareIndex=System.Array.IndexOf(all,random);
+                StartScare(random);
+            }
+            if(GUILayout.Button("Reset preview"))StartPreview(night,null,0,"work",continueStory:false);
         }
-        if(!generalTools)
-        {
-            using(new EditorGUI.DisabledScope(Application.isPlaying&&GameTransitions.Busy))
-                if(GUILayout.Button("Start Night "+night))StartSelectedNight();
-        }
+    }
+
+    void StartScare(CloseRangeScares.Entry shot)
+    {
+        string prefix=CloseRangeScares.PreviewPrefix;
+        SessionState.SetFloat(prefix+"duration",defaultScareDuration?0:scareDuration);
+        SessionState.SetFloat(prefix+"intensity",scareIntensity);
+        SessionState.SetInt(prefix+"sound",scareSound);
+        bool alley=scareSite==1||scareSite==0&&shot.site==CloseRangeScares.Site.Alley;
+        StartPreview(night,prefix+shot.id,scareSite|(scareMode==1?16:scareMode==2?32:0),alley?"arrival":"work",continueStory:false);
+    }
+
+    void DrawGeneralTools(StoryDirector director)
+    {
         if(!Application.isPlaying)
         {
             EditorGUILayout.HelpBox("Enter Play Mode to select and replay a chapter encounter.",MessageType.Info);
             if(GUILayout.Button("Enter Play Mode"))EditorApplication.isPlaying=true;
             return;
         }
-        if(!generalTools){DrawEventBrowser(director);return;}
         if(director==null){EditorGUILayout.HelpBox("Story runtime is not loaded.",MessageType.Warning);return;}
+        if(!director.IsDevelopmentPreview){EditorGUILayout.HelpBox("Start a development night to change runtime state.",MessageType.Info);return;}
         EditorGUILayout.LabelField("Current",director.state==null?"Starting…":"Night "+director.state.night+" · "+director.CurrentId+" · "+director.ClockText);
-        if(GUILayout.Button("Start / reset selected night"))director.StartDevelopmentPreview(night,null,0,0,"arrival",continueStory:true);
         if(director.Opening&&GUILayout.Button("Skip opening (development)"))director.SkipOpening();
         if(director.definition==null||director.state==null)return;
         index=EditorGUILayout.Popup("Step",Mathf.Clamp(index,0,director.definition.beats.Length-1),director.definition.beats.Select(b=>b.id+" — "+b.objective).ToArray());
@@ -102,8 +174,6 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
         testMessage=EditorGUILayout.TextField("Supervisor text",testMessage);if(GUILayout.Button("Send test message"))director.Send("Supervisor",testMessage);
         battery=EditorGUILayout.Slider("Battery %",battery,0,100);if(GUILayout.Button("Apply battery")){var phone=Object.FindFirstObjectByType<PhoneBattery>();if(phone!=null)phone.SetCharge(battery);}
         if(GUILayout.Button("Save checkpoint"))director.SaveCheckpoint();if(GUILayout.Button("Load checkpoint"))director.LoadCheckpoint();
-        checkpointTools=EditorGUILayout.Foldout(checkpointTools,"Retry checkpoints",true);
-        if(checkpointTools)DrawCheckpointTools(director);
         if(GUILayout.Button("Test NPC waypoint movement"))SpawnTestActor();
         DrawHorrorTools(director);
         var reception=Object.FindFirstObjectByType<OfficeDeskDuty>();
@@ -134,11 +204,25 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
 
     void DrawCheckpointTools(StoryDirector director)
     {
+        EditorGUILayout.LabelField("Retry checkpoints",EditorStyles.boldLabel);
+        if(director?.state==null)
+        {
+            EditorGUILayout.HelpBox("Start a night or encounter preview to inspect its retry history.",MessageType.Info);
+            return;
+        }
+        EditorGUILayout.LabelField("Running night",director.state.night.ToString());
         string[] history=director.DevelopmentRetryHistory;
         if(history.Length==0)EditorGUILayout.HelpBox("No safe checkpoint has been recorded.",MessageType.Info);
         using(new EditorGUI.DisabledScope(!director.IsDevelopmentPreview||GameTransitions.Busy))
         {
             if(GUILayout.Button("Preview death and retry"))director.PreviewDeathSequence(null,null);
+            using(new EditorGUILayout.HorizontalScope())
+            {
+                using(new EditorGUI.DisabledScope(!director.DeathSequencePlaying))
+                    if(GUILayout.Button("Skip death cinematic"))director.SkipDeathSequence();
+                using(new EditorGUI.DisabledScope(!director.FatalSequenceActive||director.DeathSequencePlaying))
+                    if(GUILayout.Button("Try Again"))director.RetryDeathSequence();
+            }
             if(history.Length!=0)
             {
                 retrySelection=EditorGUILayout.Popup("Checkpoint",Mathf.Clamp(retrySelection,0,history.Length-1),
@@ -153,32 +237,99 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
             EditorGUILayout.LabelField(director.DevelopmentRetryResult,EditorStyles.wordWrappedLabel);
     }
 
-    int environmentNight=1;
+    void DrawDeskTools(StoryDirector director)
+    {
+        EditorGUILayout.LabelField("Security office · animation and interaction checks",EditorStyles.boldLabel);
+        using(new EditorGUI.DisabledScope(Application.isPlaying&&GameTransitions.Busy))
+        {
+            if(GUILayout.Button("Chair · start standing"))StartPreview(night,"DESK-CHECK",0,"work");
+            if(GUILayout.Button("Chair · start seated"))StartPreview(night,"DESK-CHECK",1,"work");
+            if(GUILayout.Button("Visitor register and reception controls"))StartPreview(night,"DESK-CHECK",2,"work");
+            if(GUILayout.Button("Radio and CCTV from the desk"))StartPreview(night,"DESK-CHECK",3,"work");
+            if(night<=6&&GUILayout.Button(night==6?"Nakamura · Room 601 departure and farewell":"Nakamura · arrival and conversation"))
+                StartPreview(night,night==6?"N6-NAKAMURA":"DESK-NAKAMURA",0,"work");
+            if((night is 1 or 2 or 4 or 5)&&GUILayout.Button("Ito · entrance, sign-in, delivery and departure"))
+                StartPreview(night,night==5?"N5-ITO":"DESK-ITO",0,"work");
+            if(night==5&&GUILayout.Button("Ito · reception farewell and sign-out"))StartPreview(5,"N5-ITO",1,"work");
+        }
+        EditorGUILayout.HelpBox("Use the actual chair, visitor register, reception receiver, radio and monitors in the Game view. Space stands up from the chair.",MessageType.Info);
+        if(director?.state?.night!=night||!director.IsDevelopmentPreview)return;
+        var chair=director.Binding("security.chair")?.chair;
+        var events=Object.FindFirstObjectByType<DeskNpcEncounter>();
+        var duty=events?.desk;
+        if(chair!=null)EditorGUILayout.LabelField("Aki",chair.IsOccupied?"Seated":"Standing");
+        if(events?.Current!=null)EditorGUILayout.LabelField("Visitor",events.Current.id+" · "+events.Current.phase);
+        if(!string.IsNullOrEmpty(events?.QueuedId))EditorGUILayout.LabelField("Queued visitor",events.QueuedId);
+        if(duty!=null)
+        {
+            EditorGUILayout.LabelField("Reception",duty.CanAnswer?"Ready to answer":duty.CanSignIn?"Ready to sign in":duty.CanSignOut?"Ready to sign out":"Waiting");
+            EditorGUILayout.LabelField("Register rows",director.state.officeDesk.signedIn.Count.ToString());
+        }
+    }
+
+    void DrawPursuitTools()
+    {
+        EditorGUILayout.LabelField("Chases and monster behavior",EditorStyles.boldLabel);
+        using(new EditorGUI.DisabledScope(Application.isPlaying&&GameTransitions.Busy))
+        {
+            if(GUILayout.Button("Night 5 · basement approach"))StartPreview(5,"N5-BASEMENT",0,"work");
+            if(GUILayout.Button("Night 5 · active basement chase"))StartPreview(5,"N5-BASEMENT",1,"work");
+            if(GUILayout.Button("Night 6 · corridor patrol"))StartPreview(6,"N6-ROAM",0,"work");
+            if(GUILayout.Button("Night 6 · active corridor pursuit"))StartPreview(6,"N6-ROAM",2,"work");
+            if(GUILayout.Button("Night 6 · investigate a hiding place"))StartPreview(6,"N6-HIDE",0,"work");
+            if(GUILayout.Button("Night 6 · search after losing Aki"))StartPreview(6,"N6-SEARCH",0,"work");
+            if(GUILayout.Button("Night 6 · Room 404 pursuit"))StartPreview(6,"N6-404",0,"work");
+            if(GUILayout.Button("Multi-floor pursuit · ascending"))StartPursuit(0);
+            if(GUILayout.Button("Multi-floor pursuit · descending"))StartPursuit(1);
+            if(GUILayout.Button("Night 7 · office protection failure"))StartPreview(7,"N7-FAILURE",0,"emergency");
+            if(GUILayout.Button("Night 7 · active escape"))StartPreview(7,"N7-ESCAPE",1,"emergency");
+            if(GUILayout.Button("Night 7 · lobby escape stage"))StartPreview(7,"N7-ESCAPE",2,"emergency");
+        }
+        if(StoryDirector.Active?.IsDevelopmentPreview==true&&FindFirstObjectByType<AlleyStudy.AlleyWalker>() is { } walker)
+        {
+            EditorGUILayout.LabelField("Aki",$"{walker.DevelopmentSpeed:0.00} m/s · {walker.DevelopmentStamina:P0} stamina");
+            walker.DevelopmentStamina=EditorGUILayout.Slider("Current stamina",walker.DevelopmentStamina,0,1);
+            walker.developmentWalk=EditorGUILayout.Slider("Walk speed",walker.developmentWalk>0?walker.developmentWalk:walker.speed,1.5f,3);
+            walker.developmentSprint=EditorGUILayout.Slider("Sprint speed",walker.developmentSprint,3.1f,6f);
+            walker.developmentDuration=EditorGUILayout.Slider("Full stamina (seconds)",walker.developmentDuration,2,16);
+            walker.developmentRecovery=EditorGUILayout.Slider("Recovery (seconds)",walker.developmentRecovery,3,20);
+            var options=StoryDirector.Active.GetDevelopmentPursuitTuning();
+            if(options!=null)
+            {
+                float range=EditorGUILayout.Slider("Detection range",options[0],3,14);
+                float speed=EditorGUILayout.Slider("Pursuit speed multiplier",options[1],.65f,1.5f);
+                float acceleration=EditorGUILayout.Slider("Acceleration",options[2],3,20);
+                float anticipation=EditorGUILayout.Slider("Anticipation (seconds)",options[3],.1f,.8f);
+                float reach=EditorGUILayout.Slider("Capture reach",options[4],.7f,1.5f);
+                float search=EditorGUILayout.Slider("Search time (seconds)",options[5],3,16);
+                float stairs=EditorGUILayout.Slider("Stair chase speed",options[6],2,5);
+                StoryDirector.Active.SetDevelopmentPursuitTuning(range,speed,acceleration,anticipation,reach,search,stairs);
+            }
+        }
+        DrawRuntimeStatus(StoryDirector.Active);
+    }
+
+    void StartPursuit(int stage)=>StartPreview(6,HasshakuDevelopmentPreview.PursuitEventId,stage,"work",continueStory:false);
+
     void DrawEnvironmentTools()
     {
         EditorGUILayout.LabelField("Environmental storytelling",EditorStyles.boldLabel);
-        environmentNight=EditorGUILayout.IntSlider("Night",environmentNight,1,7);
-        if(!Application.isPlaying)
-        {
-            if(GUILayout.Button("Enter Play Mode"))EditorApplication.EnterPlaymode();
-            return;
-        }
         using(new EditorGUI.DisabledScope(GameTransitions.Busy))
         {
             if(GUILayout.Button("Missing person poster"))Open("ENV-POSTER","arrival");
             if(GUILayout.Button("Phone history"))Open("CONTRACT-LANDLORD","arrival");
-            if(environmentNight>=2&&GUILayout.Button("Yuri's notebook"))Open("ENV-YURI","work");
+            if(night>=2&&GUILayout.Button("Yuri's notebook"))Open("ENV-YURI","work");
             if(GUILayout.Button("Room 601 doorway"))Open("ENV-601","work");
-            if(environmentNight>=3&&GUILayout.Button("Former guard's belongings"))Open(environmentNight>=6?"N6-BOX":"N3-15","work");
-            if(environmentNight is >=4 and <=6&&GUILayout.Button("Room 404"))Open("N"+environmentNight+"-404","work");
-            if(environmentNight==5&&GUILayout.Button("Vacant Room 502"))Open("N5-502","work");
-            if(environmentNight==4&&GUILayout.Button("Storm damage"))Open("N4-05","arrival",1);
+            if(night==3&&GUILayout.Button("Former guard's belongings"))Open("N3-15","work");
+            if(night==6&&GUILayout.Button("Former guard's belongings in storage"))Open("N6-BOX","work");
+            if(night is >=4 and <=6&&GUILayout.Button("Room 404"))Open("N"+night+"-404","work");
+            if(night==5&&GUILayout.Button("Vacant Room 502"))Open("N5-502","work");
+            if(night==4&&GUILayout.Button("Storm damage"))Open("N4-05","arrival",1);
         }
 
         void Open(string eventId,string beat,int stage=0)
         {
-            int chapter=eventId=="N6-BOX"?6:eventId=="N3-15"?3:environmentNight;
-            StoryDirector.EnsureRuntime()?.StartDevelopmentPreview(chapter,eventId,stage,0,beat);
+            StartPreview(night,eventId,stage,beat);
         }
     }
     void DrawHorrorTools(StoryDirector director)

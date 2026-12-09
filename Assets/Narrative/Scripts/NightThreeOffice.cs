@@ -341,12 +341,12 @@ internal sealed partial class NightThreeScene
 
     void BindStorage()
     {
-        var furnishings=SceneObjects<NarrativeInteractable>();
-        guardItems=new[]{"guard-jacket","coffee-mug","employee-id","guard-logbook"}.Select(id=>
-            furnishings.FirstOrDefault(item=>item.document?.documentId==id)?.transform).Where(t=>t!=null).ToArray();
+        var belongings=SceneObjects<NarrativeInteractable>().Where(IsFormerGuardBelonging).ToArray();
+        guardItems=belongings.Select(item=>item.transform).Distinct().ToArray();
         if(guardItems.Length>0)
         {
-            Bounds book=BoundsOf(guardItems.Last().gameObject);
+            var notebook=belongings.FirstOrDefault(item=>item.document.documentId=="guard-logbook")?.gameObject;
+            Bounds book=BoundsOf(notebook??guardItems[0].gameObject);
             packedDeskContact=new Vector3(book.center.x,book.min.y,book.center.z);
             AddTarget("Sort and pack the former guard's belongings",book.center+new Vector3(-.04f,.12f,.015f),
                 new Vector3(.48f,.16f,.36f),()=>AtWork&&!Has("n3.storage.packed"),PackBelongings);
@@ -366,6 +366,9 @@ internal sealed partial class NightThreeScene
         AddTarget("Store the former guard's belongings",StorageContact+Vector3.up*.24f,new Vector3(.85f,.48f,.78f),
             CanStoreBelongings,StoreBelongings);
     }
+
+    internal static bool IsFormerGuardBelonging(NarrativeInteractable item)=>
+        item.document?.documentId is "guard-jacket" or "coffee-mug" or "employee-id" or "guard-logbook" or "unfinished-note";
 
     internal static Transform MakeStoredCarton(Transform room,Transform parent,float width=.39f)
     {

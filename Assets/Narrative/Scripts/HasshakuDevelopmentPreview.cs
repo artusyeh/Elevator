@@ -18,6 +18,7 @@ public sealed class HasshakuDevelopmentPreview : MonoBehaviour
     HallwayEntity figure;
     HasshakuSurfaceRoute traversal;
     EntityPatrol pursuit;
+    internal EntityPatrol Pursuit=>pursuit;
     StoryDirector pursuitStory;
     string pursuitCheckpoint;
     bool pursuitStarted;
@@ -85,7 +86,7 @@ public sealed class HasshakuDevelopmentPreview : MonoBehaviour
         pursuit=new EntityPatrol(figure,new[]{start,new Vector3(0,level,8.5f)},6,allowSurface:false);
         pursuit.PreviewState(EntityPatrol.Mode.Chasing,end);
         pursuitStory=story;
-        pursuitCheckpoint=story.CaptureHorrorCheckpoint(null,System.Array.Empty<string>());
+        pursuitCheckpoint=story.CaptureHorrorCheckpoint(null,System.Array.Empty<string>(),"Before the multi-floor pursuit preview");
         Status=level>10?"5F corridor · descending route":"4F corridor · ascending route";
     }
 

@@ -31,8 +31,8 @@ public sealed partial class NightDevelopmentWindow
             EditorGUILayout.LabelField(HasshakuDevelopmentPreview.Status,EditorStyles.wordWrappedLabel);
         using(new EditorGUI.DisabledScope(GameTransitions.Busy))
         {
-            if(GUILayout.Button("Play continuous multi-floor pursuit"))HasshakuDevelopmentPreview.LaunchPursuit();
-            if(GUILayout.Button("Play descending pursuit"))HasshakuDevelopmentPreview.LaunchPursuit(descending:true);
+            if(GUILayout.Button("Play continuous multi-floor pursuit"))StartPursuit(0);
+            if(GUILayout.Button("Play descending pursuit"))StartPursuit(1);
             if(GUILayout.Button("Play animation / route"))Launch(false);
             if(GUILayout.Button("Preview first-person capture"))Launch(true);
         }

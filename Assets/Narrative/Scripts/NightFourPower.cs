@@ -205,6 +205,7 @@ internal sealed partial class NightFourScene
                     var stinger=Sound("Elevator apparition stinger",Eyes.position,
                         Resources.Load<AudioClip>("Audio/Metal Stinger"),.60f,1,spatial:0);
                     if(stinger!=null)stinger.reverbZoneMix=0;
+                    story.CloseScare(CloseRangeScares.Shot.Mirror,mirror.mirrorSurface?.bounds.center,impactAlreadyPlaying:true);
                 }
             }
             yield return null;

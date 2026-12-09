@@ -225,8 +225,21 @@ internal sealed class LateNightAlley : MonoBehaviour
     }
 
 #if UNITY_EDITOR
-    internal void Preview()
+    internal bool PreviewComplete(string id)=>id switch{"late.alley.cat"=>catAppeared,"late.alley.vending"=>vendingEcho,_=>false};
+
+    internal void Preview(string id)
     {
+        if(id=="late.alley.cat")
+        {
+            NightTwoScene.PreviewAim(new Vector3(0,.05f,24.95f),new Vector3(-.8f,.5f,29.5f));
+            return;
+        }
+        if(id=="late.alley.vending"&&vending!=null)
+        {
+            Vector3 approach=new(0,.05f,vending.position.z-2.35f);
+            NightTwoScene.PreviewAim(approach,vending.position+Vector3.up*.4f);
+            return;
+        }
         var feet=new Vector3(0,.05f,story.state.night==7?7.4f:story.state.night==6?15.7f:20f);
         NightTwoScene.PreviewAim(feet,feet+Vector3.forward*4f+Vector3.up*1.2f);
         BeginCue(feet);

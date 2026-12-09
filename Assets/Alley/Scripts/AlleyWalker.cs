@@ -21,6 +21,16 @@ namespace AlleyStudy
         public bool IsCrouching=>controller!=null&&controller.height<standingHeight-.025f;
         internal float CrouchAmount => Mathf.InverseLerp(standingHeight, crouchHeight, controller.height);
         internal Vector3 GroundVelocity { get; private set; }
+        internal const float FullSprintSpeed = 4.55f, TiredSprintSpeed = 3.05f;
+        internal const float SprintSeconds = 7f, RecoverySeconds = 10f;
+        float stamina = 1f, recoveryDelay, sprintBlend;
+        internal float Exertion => Mathf.Clamp01((.72f - stamina) / .72f);
+        internal bool Sprinting { get; private set; }
+#if UNITY_EDITOR
+        public float DevelopmentStamina { get => stamina; set => stamina = Mathf.Clamp01(value); }
+        public float DevelopmentSpeed => GroundVelocity.magnitude;
+        public float developmentWalk, developmentSprint = FullSprintSpeed, developmentDuration = SprintSeconds, developmentRecovery = RecoverySeconds;
+#endif
         float standingHeight,standingEyeHeight,bodyBottom;
         readonly Collider[] crouchHits=new Collider[16];
         [Header("Procedural Camera Movement (toggle with `)")]
@@ -161,12 +171,39 @@ namespace AlleyStudy
         public void Step(Vector2 input, float dt, bool sprint)
         {
             GroundVelocity = Vector3.zero;
+            Sprinting=false;
             if(seated || dt <= 0)return;
             if (controller == null) controller = GetComponent<CharacterController>();
             if (!controller.enabled) return;
             input = Vector2.ClampMagnitude(input, 1);
             vertical = controller.isGrounded && vertical < 0 ? -2 : vertical - 20 * dt;
-            Vector3 velocity = (transform.right * input.x + transform.forward * input.y) * speed * (phoneInterfaceOpen?phoneWalkMultiplier:1) * (IsCrouching?crouchSpeedMultiplier:!phoneInterfaceOpen&&sprint?1.55f:1);
+            float walkSpeed=speed, topSpeed = FullSprintSpeed, duration = SprintSeconds, recovery = RecoverySeconds;
+#if UNITY_EDITOR
+            if (StoryDirector.Active?.IsDevelopmentPreview == true)
+            {
+                walkSpeed = developmentWalk>0?developmentWalk:speed;
+                topSpeed = Mathf.Max(walkSpeed,developmentSprint);
+                duration = developmentDuration;
+                recovery = developmentRecovery;
+            }
+#endif
+            Sprinting = sprint && !phoneInterfaceOpen && !IsCrouching && input.sqrMagnitude > .04f;
+            if (Sprinting)
+            {
+                stamina = Mathf.Max(0, stamina - dt / duration);
+                recoveryDelay = .9f;
+            }
+            else
+            {
+                recoveryDelay = Mathf.Max(0, recoveryDelay - dt);
+                if (recoveryDelay == 0) stamina = Mathf.Min(1, stamina + dt / recovery);
+            }
+            sprintBlend = Mathf.MoveTowards(sprintBlend, Sprinting ? 1 : 0, dt * (Sprinting ? 4.6f : 7f));
+            float tired = Mathf.Max(walkSpeed, Mathf.Min(TiredSprintSpeed, topSpeed));
+            float runSpeed = Mathf.Lerp(tired, topSpeed, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.02f, .38f, stamina)));
+            float pace = phoneInterfaceOpen || IsCrouching ? walkSpeed : Mathf.Lerp(walkSpeed, runSpeed, sprintBlend);
+            pace *= (phoneInterfaceOpen ? phoneWalkMultiplier : 1) * (IsCrouching ? crouchSpeedMultiplier : 1);
+            Vector3 velocity = (transform.right * input.x + transform.forward * input.y) * pace;
             velocity.y = vertical;
             Vector3 previous = transform.position;
             controller.Move(velocity * dt);

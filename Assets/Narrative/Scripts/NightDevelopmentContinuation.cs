@@ -1,12 +1,67 @@
 #if UNITY_EDITOR
 using System;
 using System.Linq;
+using UnityEngine;
 
 public sealed partial class StoryDirector
 {
+    string DevelopmentCheckStage=>previewEvent switch
+    {
+        "DESK-CHECK"=>Binding("security.chair")?.chair?.IsOccupied==true?"Seated at the desk":"Standing at the desk",
+        "DESK-NAKAMURA" or "DESK-ITO"=>FindFirstObjectByType<DeskNpcEncounter>()?.Current?.phase.ToString()??"Waiting at reception",
+        "WORK-PATROL"=>"Patrol the residential floors",
+        "SHIFT-REPORT"=>"File the shift report from the office",
+        "N5-RESIDENTS"=>"Open the Residents app",
+        _=>null
+    };
+
+    bool DevelopmentCheckComplete=>previewEvent switch
+    {
+        "DESK-NAKAMURA"=>state.officeDesk.handled.Contains("nakamura"),
+        "DESK-ITO"=>state.officeDesk.signedIn.Any(visit=>visit.id=="ito"&&visit.left),
+        "WORK-PATROL"=>NarrativeWork.Finished(state,$"n{state.night}.patrol"),
+        "SHIFT-REPORT"=>state.completedSteps.Contains("report"),
+        "N5-RESIDENTS"=>InteractionScanner.Active?.GetComponentInChildren<PhoneControls>(true)?.applications?.CurrentPage==PhoneApplications.Page.Residents,
+        _=>false
+    };
+
+    bool PrepareDevelopmentCheck(string id,int stage)
+    {
+        var player=InteractionScanner.Active;
+        if(player==null||player.gameObject.scene.name!="Apartment")return false;
+        switch(id)
+        {
+            case "DESK-CHECK":
+            case "DESK-NAKAMURA":
+            case "DESK-ITO":
+            case "SHIFT-REPORT":
+                var chair=Binding("security.chair")?.chair;
+                var desk=FindFirstObjectByType<DeskNpcEncounter>();
+                Vector3 feet=id is "DESK-NAKAMURA" or "DESK-ITO"?new(-4.05f,.05f,3.1f):new(-4.8f,.05f,4.3f);
+                Vector3 target=(stage==2?desk?.desk?.register?.transform.position:null)??
+                    (stage==3?FindFirstObjectByType<CctvMonitor>()?.transform.position:null)??
+                    chair?.transform.position??feet+Vector3.forward;
+                NightTwoScene.PreviewAim(feet,target);
+                if(id=="DESK-CHECK"&&stage is 1 or 3)chair?.Interact(player);
+                if(id=="DESK-NAKAMURA")desk?.Queue("nakamura");
+                if(id=="DESK-ITO")desk?.Queue("ito");
+                return true;
+            case "WORK-PATROL":
+                BuildingKeys.Collect("Stairwell");
+                if(state.night==4)nightFourScene?.PreparePreview(id,stage);
+                else NightTwoScene.PreviewAim(new Vector3(0,2.94f,5.75f),new Vector3(0,4.40f,8.65f));
+                return true;
+            case "N5-RESIDENTS":
+                DevelopmentFlag("n5.welfare.done");
+                NightTwoScene.PreviewAim(new Vector3(0,11.64f,4.7f),new Vector3(-1.77f,12.7f,5.48f));
+                player.GetComponentInChildren<PhoneControls>(true)?.SetOpen(true);
+                return true;
+            default: return false;
+        }
+    }
+
     void PrepareDevelopmentContinuation(string id,int stage)
     {
-        if(string.IsNullOrEmpty(id))return;
         if(!Working)
         {
             int workIndex=Array.FindIndex(definition.beats,beat=>beat.id==definition.workBeatId);
@@ -19,6 +74,7 @@ public sealed partial class StoryDirector
             Changed?.Invoke();
             return;
         }
+        if(string.IsNullOrEmpty(id))return;
         string[] earlier=Array.Empty<string>();
         if(state.night==1)
         {

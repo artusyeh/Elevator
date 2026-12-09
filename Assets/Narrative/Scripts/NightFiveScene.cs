@@ -187,7 +187,7 @@ internal sealed class NightFiveScene : MonoBehaviour
         if(Time.time<quietUntil)return;
         if(player.documentOpen||player.cutscenePlaying||player.phoneOpen||story.Dialogue.HasMandatory)return;
 
-        if(Feet.y< -2.45f&&Mathf.Abs(Feet.x)<1.1f&&Feet.z is >4f and <9.8f&&
+        if(Feet.y< -2.45f&&Mathf.Abs(Feet.x)<1.1f&&Feet.z is >5.10f and <7.95f&&
            !Has("basement.ended")&&(lift==null||!lift.IsInside(player.transform)))
             BeginEncounter("basement",BasementChase());
         else if(Has("welfare.done")&&!Has("doorway.done")&&Mathf.Abs(Feet.y-Doorway.y)<.48f&&
@@ -265,6 +265,7 @@ internal sealed class NightFiveScene : MonoBehaviour
             foreach(var renderer in visible)renderer.forceRenderingOff=false;
             return ()=>{foreach(var renderer in visible)renderer.forceRenderingOff=true;restore?.Invoke();};
         };
+        story.CloseScare(CloseRangeScares.Shot.Mirror,anomalousMirror.mirrorSurface?.bounds.center);
         yield return new WaitForSeconds(4.3f);
         ClearReflection();
         Mark("mirror.done");
@@ -331,6 +332,8 @@ internal sealed class NightFiveScene : MonoBehaviour
                 if(basementPassenger!=null)Destroy(basementPassenger);
                 Emit("Audio/Entity/Window Pressure",lowerLanding.transform.position+Vector3.up*1.45f,.70f,9);
             }
+            if(time>=3.37f&&time-Time.deltaTime<3.37f)
+                story.CloseScare(CloseRangeScares.Shot.Elevator,lift.cabin.TransformPoint(new Vector3(0,1.52f,-.08f)));
             yield return null;
         }
         lift.SetAuthoredHeight(original);
@@ -427,7 +430,7 @@ internal sealed class NightFiveScene : MonoBehaviour
         if(Physics.Raycast(source,sight.normalized,Mathf.Max(0,sight.magnitude-.45f),
                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
         {
-            Mark("basement.ended");
+            quietUntil=Time.time+.85f;
             yield break;
         }
         Vector3 entrance=start.z>6.2f?BasementStair+Vector3.left*.55f:
@@ -435,18 +438,19 @@ internal sealed class NightFiveScene : MonoBehaviour
         string checkpoint=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before entering the basement chase",entrance,start);
         var direction=Vector3.ProjectOnPlane(start-at,Vector3.up).normalized;
         Stage="Something in the basement";
-        score.Prepare(1);
-        yield return new WaitForSeconds(insidePursuit?.13f:1.12f);
+        score.Prepare(.18f);
+        yield return new WaitForSeconds(insidePursuit?.08f:.19f);
         threat=HallwayEntity.Spawn(transform,at,direction);
         if(threat==null){score.Release();Mark("basement.ended");yield break;}
         score.Begin(Cue(.64f,.11f,false));
+        story.CloseScare(CloseRangeScares.Shot.Crawl,threat.Floor+Vector3.up*1.31f,impactAlreadyPlaying:true);
         var spill=new GameObject("Basement maintenance spill").AddComponent<Light>();
         spill.transform.SetParent(threat.transform);
         spill.color=new Color(.60f,.70f,.60f);
         spill.range=3.3f;
         if(basementDoor!=null){basementDoor.SetLocked(false);basementDoor.open=true;}
         float started=Time.time;
-        float chargeAt=insidePursuit?.62f:3.65f;
+        float chargeAt=.38f, captureTime=0;
         bool chasing=false;
         for(float t=0;t<18.5f&&Feet.y< -1.72f&&!story.FatalSequenceActive;t+=Time.deltaTime)
         {
@@ -463,17 +467,19 @@ internal sealed class NightFiveScene : MonoBehaviour
                 score.Reveal(.97f);
             }
             score.SetProximity(1-Mathf.InverseLerp(1.4f,8,Vector3.Distance(Feet,threat.Floor)));
-            if(chasing)
+            if(t>.08f)
             {
                 var target=Feet;
                 if(!threat.CanSee(player,8,100)&&Mathf.Abs(Feet.x)>.70f)
                     target=new Vector3(.02f,threat.Floor.y,Feet.z);
-                float speed=Mathf.Lerp(1.35f,2.73f,Mathf.Clamp01((t-chargeAt)/.68f));
+                float speed=Mathf.Lerp(1.65f,4.90f,Mathf.Clamp01((t-.08f)/.58f));
                 var sprint=threat.CeilingClearance()<2.13f?HasshakuMove.HunchedSprint:HasshakuMove.FrenziedSprint;
-                threat.Step(target,speed,Time.deltaTime,move:sprint);
+                threat.Step(target,speed,Time.deltaTime,move:sprint,anticipation:chasing?-1:t/chargeAt);
             }
             else threat.PlayPose(t>=chargeAt-.49f?"ChaseAnticipation":"ThreatenedPosture",Time.deltaTime);
-            if(chasing&&Vector3.Distance(threat.Floor,Feet)<.72f&&threat.CanSee(player,1.45f,84))
+            bool reaching=chasing&&Vector3.Distance(threat.Floor,Feet)<1.13f&&threat.CanReachPlayer(player,1.18f);
+            captureTime=reaching?captureTime+Time.deltaTime:0;
+            if(captureTime>=.15f)
             {
                 var attacker=threat.Floor;
                 Destroy(threat.gameObject);
@@ -555,7 +561,12 @@ internal sealed class NightFiveScene : MonoBehaviour
         var control=leaf.AddComponent<NightTwoInteraction>();
         bool opened=false;
         control.ContextPrompt=()=>opened?"Close Room 000":"Open Room 000";
-        control.Action=()=>{opened=!opened;DoorInteractionAudio.Play(hinge,opened?DoorSound.Open:DoorSound.Closed);};
+        control.Action=()=>
+        {
+            opened=!opened;
+            DoorInteractionAudio.Play(hinge,opened?DoorSound.Open:DoorSound.Closed);
+            if(opened)story.CloseScare(CloseRangeScares.Shot.Door,Doorway-doorwayInto*.09f+Vector3.up*1.38f);
+        };
         var subject=image.AddComponent<PhoneCameraSubject>();
         subject.Photographed+=()=>Mark("doorway.photographed");
         string retry=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before finding Room 000",

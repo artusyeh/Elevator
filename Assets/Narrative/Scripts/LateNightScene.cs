@@ -319,7 +319,7 @@ internal sealed class LateNightScene : MonoBehaviour
     void BindNightSixObjects()
     {
         storageDoor=FindObjectsByType<RoomAccessLock>(FindObjectsSortMode.None).FirstOrDefault(room=>room.roomNumber=="602");
-        BindStoredBox(story.state.previousReportRequests.Contains("n3.storage.602"));
+        BindStoredBox(story.FormerGuardBelongingsStored);
 
         var original=FindObjectsByType<KeyPickup>(FindObjectsSortMode.None).FirstOrDefault(key=>key.allowReturn&&key.visualRoot!=null);
         if(original==null)return;
@@ -372,6 +372,7 @@ internal sealed class LateNightScene : MonoBehaviour
         {
             Sound("Audio/Entity/Figure Footstep 02",ground.point,.45f,9);
             yield return GuardDouble.Approach(guard,1.7f);
+            story.CloseScare(CloseRangeScares.Shot.Double,guard.transform.position+Vector3.up*1.42f);
             Destroy(guard);
         }
         Mark("double.seen");
@@ -567,6 +568,7 @@ internal sealed class LateNightScene : MonoBehaviour
         duplicateMonitor=monitor;
         ShowDuplicate(camera);
         Sound("Audio/Entity/CRT Presence",monitor.transform.position,.40f,5);
+        story.CloseScare(CloseRangeScares.Shot.Monitor,monitor.screen?.bounds.center);
         for(float t=0;t<7.3f&&!Has("cctv.cut");t+=Time.deltaTime)yield return null;
         if(duplicate!=null)Destroy(duplicate);
         yield return new WaitForSeconds(.5f);
@@ -817,7 +819,7 @@ internal sealed class LateNightScene : MonoBehaviour
         patrol=new EntityPatrol(figure,route,night,lift)
         {
             DetectionRange=aggressive?11:8,
-            MovementScale=aggressive?1.14f:1
+            MovementScale=aggressive?1.04f:1
         };
         patrolFloor=floor;
         if(saved!=null)patrol.RestoreRetry(saved);
@@ -1106,6 +1108,7 @@ internal sealed class LateNightScene : MonoBehaviour
         if(paper!=null)paper.SetActive(false);
         Mark("protection.failed");
         SetDamagedFeed();
+        if(!alreadyWashed)story.CloseScare(CloseRangeScares.Shot.Dark);
         if(!alreadyWashed)story.PlayDialogue("n7.leak");
         story.SetManagementNotice("Emergency exit","Leave through the lobby now. Leave keys where they are and do not wait for handover.");
         story.Presentation.Objective("Get out of the building","The lobby doors are unlocked.");
@@ -1337,12 +1340,13 @@ internal sealed class LateNightScene : MonoBehaviour
 #if UNITY_EDITOR
     internal bool PreviewComplete(string id)=>id switch{
         "N6-ENTRY"=>Has("entry.done"),"N6-MIRROR"=>Has("mirror.done"),
-        "N6-FACE"=>Has("window.seen"),"N6-PHONE"=>Has("phone.done"),"N6-RADIO"=>Has("radio.done"),"N6-WAITING"=>Has("waiting.done"),
+        "N6-PATROL"=>Has("patrol.checked"),"N6-FACE"=>Has("window.seen"),"N6-PHONE"=>Has("phone.done"),"N6-RADIO"=>Has("radio.done"),"N6-WAITING"=>Has("waiting.done"),
         "N6-PO"=>Has("po.done"),"N6-INFANT"=>Has("infant.done"),"N6-CCTV"=>Has("cctv.done"),"N6-CCTV-WALK"=>Has("cctv.approach"),
         "N6-CAMERA"=>Has("camera.done"),"N6-BOX"=>Has("box.checked"),"N6-KEY"=>Has("key.touched"),"N6-KNOCKS"=>Has("knocks.done"),"N6-STAIRS"=>Has("stairs.done"),
+        "N6-CEILING"=>Has("ceiling.seen"),"N6-WALL"=>Has("wall.seen"),"N6-CAMERA-CRAWL"=>Has("camera.crawl"),
         "N6-HIDE-602"=>Has("storage.voice"),"N6-DOUBLE"=>Has("double.seen"),"N6-STEPS"=>Has("steps.done"),"N6-BANGING"=>Has("banging.done"),
         "N6-ROAM" or "N6-SEARCH" or "N6-HIDE"=>Has("roam.ended"),
-        "N7-CCTV"=>Has("cctv.checked"),"N7-FAILURE"=>Has("protection.failed"),
+        "N7-LANDING"=>Has("landing.checked"),"N7-CCTV"=>Has("cctv.checked"),"N7-FAILURE"=>Has("protection.failed"),
         "N7-ESCAPE"=>Has("escape.ready"),"N7-SATO"=>Has("sato.done"),"N7-END"=>Has("ending.done"),_=>false};
 
     internal void PreparePreview(string id,int stage)
@@ -1359,6 +1363,9 @@ internal sealed class LateNightScene : MonoBehaviour
                 lift.RestoreAtFloor(1);
                 var point=lift.cabin.TransformPoint(new Vector3(0,.05f,.73f));
                 NightTwoScene.PreviewAim(point,lift.cabin.TransformPoint(new Vector3(.58f,1.25f,.40f)));
+                break;
+            case "N6-PATROL":
+                NightTwoScene.PreviewAim(new Vector3(0,11.64f,4.9f),new Vector3(0,13.15f,7.9f));
                 break;
             case "N6-FACE":
                 NightTwoScene.PreviewAim(office,new Vector3(-1.47f,1.63f,3.3f));
@@ -1391,6 +1398,11 @@ internal sealed class LateNightScene : MonoBehaviour
             case "N6-CAMERA":
                 NightTwoScene.PreviewAim(corridor,corridor+Vector3.forward*3+Vector3.up*1.3f);
                 Mark("patrol.checked");Mark("window.seen");Mark("phone.done");
+                break;
+            case "N6-CEILING":
+            case "N6-CAMERA-CRAWL":
+            case "N6-WALL":
+                PreviewSurface(id);
                 break;
             case "N6-KNOCKS":
                 NightTwoScene.PreviewAim(office,new Vector3(-1.47f,1.63f,3.3f));
@@ -1465,6 +1477,10 @@ internal sealed class LateNightScene : MonoBehaviour
                 if(id=="N6-SEARCH")patrol?.PreviewState(EntityPatrol.Mode.Searching,Feet+Vector3.forward);
                 if(id=="N6-HIDE")patrol?.PreviewState(EntityPatrol.Mode.Investigating,Feet+Vector3.forward);
                 if(id=="N6-ROAM"&&stage==1)patrol?.PreviewState(EntityPatrol.Mode.Suspicious,Feet);
+                if(id=="N6-ROAM"&&stage==2)patrol?.PreviewState(EntityPatrol.Mode.Chasing,Feet);
+                break;
+            case "N7-LANDING":
+                NightTwoScene.PreviewAim(new Vector3(0,5.84f,7.22f),new Vector3(0,7.35f,9.43f));
                 break;
             case "N7-CCTV":
                 NightTwoScene.PreviewAim(office,new Vector3(-2.18f,1.21f,3.2f));
@@ -1479,12 +1495,43 @@ internal sealed class LateNightScene : MonoBehaviour
                     var saltLine=salt.transform.position;
                     NightTwoScene.PreviewAim(office,saltLine+Vector3.up*.82f);
                 }
+                else if(id=="N7-ESCAPE"&&stage==2)
+                    NightTwoScene.PreviewAim(new Vector3(0,.05f,1.76f),new Vector3(0,1.56f,0));
                 else NightTwoScene.PreviewAim(office,new Vector3(-1.47f,1.25f,3.3f));
-                if(id=="N7-ESCAPE"&&stage==1)BeginEncounter("protection",ProtectionFailure(alreadyWashed:true));
+                if(id=="N7-ESCAPE"&&stage>0)BeginEncounter("protection",ProtectionFailure(alreadyWashed:true));
                 break;
         }
     }
 
+    void PreviewSurface(string id)
+    {
+        bool wall=id=="N6-WALL",cameraOnly=id=="N6-CAMERA-CRAWL";
+        var form=wall?HasshakuSurfaceRoute.Form.WallStraddle:HasshakuSurfaceRoute.Form.Ceiling;
+        Mark("patrol.checked");Mark("window.seen");Mark("phone.done");
+        if(cameraOnly)Mark("camera.done");
+        foreach(int lane in wall?new[]{4,1}:new[]{2,1,3})
+        {
+            if(!HasshakuSurfaceRoute.TryBuild(HasshakuSurfaceRoute.Lanes[lane],form,1.16f,out var route,preview:true))continue;
+            Vector3 forward=(route.End-route.Start).normalized;
+            NightTwoScene.PreviewAim(route.Start-forward*1.18f,route.Start+Vector3.up*1.75f);
+            BeginEncounter(id,cameraOnly?WaitForSurfaceCamera(route):SurfaceGlimpse(route));
+            return;
+        }
+        Stage="No clear surface traversal route is available";
+    }
+
+    IEnumerator WaitForSurfaceCamera(HasshakuSurfaceRoute route)
+    {
+        var camera=scan.GetComponentInChildren<PhoneCameraApp>(true);
+        Vector3 start=Feet;
+        Stage="Open the phone Camera";
+        bool PreviewAvailable()=>story.Running&&(story.Working||story.CurrentId=="report");
+        while(camera!=null&&!camera.IsLive&&PreviewAvailable()&&(Feet-start).sqrMagnitude<16f)yield return null;
+        if(camera!=null&&camera.IsLive&&PreviewAvailable())yield return CameraCrawl(camera,route);
+        else Stage="Left the camera preview";
+    }
+
+    internal EntityPatrol DevelopmentPatrol=>patrol;
     internal void SetPreviewThreat(string mode,float range,float speed)
     {
         if(patrol==null||!story.IsDevelopmentPreview)return;

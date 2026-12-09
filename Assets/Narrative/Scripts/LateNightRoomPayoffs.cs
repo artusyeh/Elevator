@@ -420,6 +420,7 @@ internal sealed partial class LateNightCallbacks
             {pivot.localRotation=Quaternion.Euler(0,Mathf.SmoothStep(0,-66,t/1.65f),0);yield return null;}
         }
         Sound("Audio/Entity/Window Pressure",at,.50f,7);
+        story.CloseScare(CloseRangeScares.Shot.Washer,at,impactAlreadyPlaying:true);
         var trace=new GameObject("Movement inside the washer");
         trace.transform.SetParent(transform,true);
         trace.transform.SetPositionAndRotation(at- washer.forward*.15f,washer.rotation);

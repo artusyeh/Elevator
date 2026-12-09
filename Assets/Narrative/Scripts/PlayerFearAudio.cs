@@ -12,7 +12,7 @@ public sealed class PlayerFearAudio : MonoBehaviour
     [Min(.1f)] public float heartbeatFadeIn=1.2f;
     [Min(0)] public float heartbeatLinger=6;
     [Min(.1f)] public float heartbeatFadeOut=8;
-    AudioSource voice,heart;
+    AudioSource voice,heart,exertion;
     AudioClip whimper;
     NightState state;
     float elapsed,holdUntil,nextWhimper,scareUntil,voiceCooldown;
@@ -25,6 +25,8 @@ public sealed class PlayerFearAudio : MonoBehaviour
         heart=MakeSource("Aki heartbeat",0);
         heart.clip=Resources.Load<AudioClip>("Audio/Heartbeat");
         heart.loop=true;
+        exertion=MakeSource("Aki sprint breathing",0);
+        exertion.clip=whimper;
         ResetAudio();
     }
 
@@ -46,7 +48,8 @@ public sealed class PlayerFearAudio : MonoBehaviour
     {
         if(voice!=null){voice.volume=0;voice.Stop();}
         if(heart!=null){heart.volume=0;heart.Stop();}
-        elapsed=holdUntil=0;
+        if(exertion!=null){exertion.volume=0;exertion.Stop();}
+        elapsed=holdUntil=nextExertion=0;
         nextWhimper=float.PositiveInfinity;scareUntil=voiceCooldown=0;
         hadPresence=hadBlackout=false;
     }
@@ -96,14 +99,27 @@ public sealed class PlayerFearAudio : MonoBehaviour
             voice.volume=Mathf.MoveTowards(voice.volume,0,Time.unscaledDeltaTime*3);
             if(heart.volume==0&&heart.isPlaying)heart.Stop();
             if(voice.volume==0&&voice.isPlaying)voice.Stop();
+            if(exertion.isPlaying)exertion.Stop();
             return;
         }
         bool quiet=story.Dialogue?.CurrentId==null&&story.Presentation?.Busy!=true&&
             !story.FatalSequenceActive&&InteractionScanner.Active?.menuOpen!=true;
         bool blackout=story.ActiveRuleId=="n4.dark"||
             (!BuildingPower.MainSupply&&story.Has("n4.outage"));
+        var walker=InteractionScanner.Active.GetComponent<AlleyStudy.AlleyWalker>();
+        float fatigue=quiet&&walker!=null?walker.Exertion:0;
+        if(!quiet&&exertion.isPlaying)exertion.Stop();
+        if(exertion.clip!=null&&fatigue>.42f&&walker!=null&&walker.Sprinting&&!exertion.isPlaying&&elapsed>nextExertion)
+        {
+            exertion.pitch=.86f+fatigue*.12f;
+            exertion.volume=.09f+fatigue*.14f;
+            exertion.Play();
+            nextExertion=elapsed+Mathf.Max(exertion.clip.length+1,Mathf.Lerp(5,2.2f,fatigue));
+        }
         Advance(Time.deltaTime,HasshakuPlacement.AnyPresent,quiet,blackout);
     }
+
+    float nextExertion;
 
     internal void Advance(float dt,bool presence,bool allowWhimper,bool blackout=false)
     {

@@ -136,8 +136,9 @@ namespace AlleyStudy
                     name.Equals("B1 Services", StringComparison.OrdinalIgnoreCase) || Has(name, "Basement")))
                     return Surface.Basement;
                 if (!alley) continue;
-                var material = part.GetComponent<Renderer>()?.sharedMaterial;
-                if (material != null && material.HasProperty("_Wetness") || name.Equals("Road", StringComparison.OrdinalIgnoreCase) ||
+                var renderer = part.GetComponent<Renderer>();
+                var material = renderer != null ? renderer.sharedMaterial : null;
+                if ((material != null && material.HasProperty("_Wetness")) || name.Equals("Road", StringComparison.OrdinalIgnoreCase) ||
                     Has(name, "Asphalt") || Has(name, "Passage Threshold"))
                     return wet ? Surface.Wet : Surface.Asphalt;
                 if (Has(name, "Walkway") || Has(name, "Sidewalk") || Has(name, "Pavement") || Has(name, "Concrete") || Has(name, "Gutter"))

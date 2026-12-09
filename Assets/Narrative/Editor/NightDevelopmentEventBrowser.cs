@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
@@ -51,6 +52,7 @@ public sealed partial class NightDevelopmentWindow
         new("N2-05","Falling fire extinguisher","Walk along the 3F corridor past the cabinet."),
         new("N2-06","Yuri, the elevator and Room 502","Share the elevator with Yuri, or meet her at 503.","Keep the phone down if she asks for the time.",25,"work",
             "Before Yuri boards","Inside the lift for the conversation","The time question"),
+        new("N2-YURI","Yuri at Room 503","Knock on her door and let her return inside after the conversation."),
         new("N2-07","Initial washing machine impact","Inspect the washer through the open Room 306 doorway."),
         new("N2-08","Unplugged washer restart","Leave the doorway after unplugging the washer.","Leave the washer door closed",60,"work",
             "Normal maintenance","After unplugging","Before the restart"),
@@ -94,9 +96,10 @@ public sealed partial class NightDevelopmentWindow
         new("N3-END","Complete Night 3 ending","Experience the office-window sequence, submit the report and walk home.","",0,"closeout")
     };
 
-    int eventIndex,eventStage;
+    int eventIndex,eventStage,chapterBeatIndex;
     float startingCorruption;
-    string browserStatus;
+    string browserStatus,eventSearch="";
+    bool chapterStages,showAssignments,continueAfterEncounter=true;
 
     static readonly EventEntry[] FifthNight={
         new("N5-BASEMENT","Optional basement pursuit","The basement inspection on the board is false. Retreat to the stairs or elevator.","Avoid the figure",-1,"work","Before the first footsteps","As the pursuit begins"),
@@ -108,6 +111,7 @@ public sealed partial class NightDevelopmentWindow
         new("N5-STAIRS","The repeating landing","Turn back to the last recognizable landing."),
         new("N5-NUMBER","Two doors numbered 503","Compare the physical plates in the fifth-floor corridor."),
         new("N5-000","Room 000 and phone camera","Inspect the wall near Room 503 or start with the physical door.","Opening the door is safe. Entering the doorway is fatal.",-1,"work","Camera-only doorway","Physical doorway"),
+        new("N5-RESIDENTS","Residents app and Room 000 listing","Check the impossible occupant names in the phone's Residents app."),
         new("N5-ITO","Ito's final delivery","Use reception and the visitor register. Ito returns to the desk after his delivery.",
             "",0,"work","Delivery arrives","Farewell after delivery"),
         new("N5-404","Room 404 damage photograph","Photograph the ceiling in Room 404."),
@@ -118,15 +122,19 @@ public sealed partial class NightDevelopmentWindow
         new("N5-PROTECTION","Protect the security office","Place the salt by the security office entrance.")
     };
     static readonly EventEntry[] SixthNight={
+        new("N6-PATROL","Inspect the upper corridor","Walk the 5F corridor and return to the office to continue."),
         new("N6-ENTRY","Six-turn elevator entry","Step into the cabin or start inside it. Turn before selecting a destination."),
         new("N6-MIRROR","Mirror rule during a stoppage","Start the elevator trip and face the mirror when it stops.",
             "Face the mirror during the stoppage.",-1),
-        new("N6-ROAM","Limited corridor patrol","Watch the figure roam. Move into or out of its sightline.","",0,"work","Roaming","The figure notices movement"),
+        new("N6-ROAM","Corridor patrol and pursuit","Watch the figure roam. Move into or out of its sightline.","",0,"work","Roaming","The figure notices movement","The figure is chasing Aki"),
         new("N6-ITO-FALSE","False Ito","Inspect the delivery worker at the lift. The neck and head move on his existing rig.","",0,"work",
             "Full encounter","Lit neck review","Head snap and side tilt","Backward-facing walk","Optional capture"),
         new("N6-NAKAMURA","Nakamura leaves Room 601","Follow his exit from Room 601 to the reception farewell and the lobby doors.",
             "",0,"work","Leaves Room 601","Farewell at reception"),
         new("N6-404","Room 404 ceiling encounter","Find the figure above the room using Camera."),
+        new("N6-CEILING","Ceiling crossing preview","Look up from the validated corridor as the figure crosses and drops."),
+        new("N6-WALL","Wall straddle preview","Watch the figure cross the existing wall traversal route."),
+        new("N6-CAMERA-CRAWL","Camera-only ceiling crawl","Raise the phone and open Camera to see the movement above the corridor."),
         new("N6-SEARCH","Search after losing sight","Break sight and wait while the figure searches."),
         new("N6-HIDE","Wait behind a doorway","Use the landing or move around the corridor corner while the figure investigates."),
         new("N6-STAIRS","Heavy steps on the 4F–5F stair flights","Watch the figure traverse the original stairwell."),
@@ -148,13 +156,14 @@ public sealed partial class NightDevelopmentWindow
         new("N6-WAITING","The figure outside the lift","Look out from the cabin as the doors open on 4F.")
     };
     static readonly EventEntry[] SeventhNight={
+        new("N7-LANDING","Check the 3F stair landing","Walk onto the landing, then listen for the roaming figure."),
         new("N7-CCTV","Phone surveillance and the second Aki","Open Security on the phone and switch between the existing feeds."),
         new("N7-SATO","Final welfare check at Room 201","Knock and wait for Mrs. Sato to open the door."),
         new("N7-601","Voice behind vacant Room 601","Listen by the closed door and inspect it with Camera."),
         new("N7-YURI","Yuri's final messages","Wait for both messages, then open WhatsApp."),
         new("N7-SATO-VOICE","A voice calling from upstairs","Listen for Mrs. Sato's voice during escape."),
         new("N7-FAILURE","Office protection failure","Watch the threshold while the water breaks the line.","",0,"emergency"),
-        new("N7-ESCAPE","Final pursuit and lobby escape","Take whichever clear route reaches the lobby doors.","Reach the exit.",-1,"emergency","Before the protection breaks","After the protection breaks"),
+        new("N7-ESCAPE","Final pursuit and lobby escape","Take whichever clear route reaches the lobby doors.","Reach the exit.",-1,"emergency","Before the protection breaks","After the protection breaks","Lobby escape and retry"),
         new("N7-END","Payment, replacement, and final call","Watch the handover from the alley side.","",0,"home",
             "Bank payment arrives","Replacement approaches","Call from Aki's number")
     };
@@ -203,7 +212,7 @@ public sealed partial class NightDevelopmentWindow
         new("N4-END","Complete Night 4 ending","Finish the follow-up, submit the report and walk home in the rain.")
     };
 
-    void DrawEventBrowser(StoryDirector director)
+    static EventEntry[] GetChapterEvents(int night)
     {
         var chapterEvents=night switch{1=>FirstNight,2=>SecondNight,3=>ThirdNight,4=>FourthNight,5=>FifthNight,6=>SixthNight,_=>SeventhNight};
         var opening=new EventEntry("CONTRACT-OPEN",night switch{
@@ -218,51 +227,84 @@ public sealed partial class NightDevelopmentWindow
             "Open the real phone conversation with the landlord.",beat:"arrival")).ToArray();
         var lateAlley=night<5?System.Array.Empty<EventEntry>():new[]{new EventEntry("late.alley.cue",night switch{
             5=>"Footsteps in the side passage",6=>"Aki's voice in the Alley",_=>"Sequential streetlight failure"},
-            "Approach the existing street fixtures.",beat:"arrival")};
+            "Approach the existing street fixtures.",beat:"arrival"),
+            new EventEntry("late.alley.cat","Cat near the apartment entrance","Walk toward the entrance and watch the cat's behavior for this night.",beat:"arrival")};
+        if(night==5)lateAlley=lateAlley.Append(new EventEntry("late.alley.vending","Collapsed vending machine echo",
+            "Walk toward the damaged machine and listen as you pass.",beat:"arrival")).ToArray();
         var photography=new EventEntry("PHOTO-EVIDENCE","Maintenance photography",
             "Take a photo with the existing Camera app. Open Photos to check the evidence label.",
             "",0,"work","Frame the first assignment","Aim away from the evidence","Frame the second assignment");
-        var events=transitions.Concat(lateAlley).Concat(chapterEvents).Append(photography).Concat(MicroHorror.Cues.Where(cue=>cue.night==night)
+        var daily=new[]{new EventEntry("DESK-CHECK","Security desk and chair", "Use Aki's chair, the register, reception receiver, radio or CCTV.",
+            "",0,"work","Start standing","Start seated","Visitor register","Radio and CCTV"),
+            new EventEntry("SHIFT-REPORT","Submit the shift report", "Use the existing shift report and continue out of the building.",beat:"report")};
+        if(night is >=1 and <=4)daily=daily.Append(new EventEntry("WORK-PATROL","Patrol the residential floors",
+            "Walk between the marked corridor areas. Use the stairs or the lift where available.")).ToArray();
+        if(night is 2 or 3 or 4 or 5)daily=daily.Append(new EventEntry("DESK-NAKAMURA","Nakamura returns home","Meet the resident at reception and follow his route.")).ToArray();
+        if(night is 2 or 4)daily=daily.Append(new EventEntry("DESK-ITO","Ito's delivery and visitor register","Answer reception. Sign Ito in, then use the register for departure.")).ToArray();
+        return transitions.Concat(lateAlley).Concat(chapterEvents).Concat(daily).Append(photography).Concat(MicroHorror.Cues.Where(cue=>cue.night==night)
             .Select(cue=>new EventEntry(cue.id,cue.title,"Preview the short environmental scare in its authored area.",
                 beat:cue.site==MicroHorror.Site.Alley?"arrival":"work"))).ToArray();
+    }
+
+    void DrawEventBrowser(StoryDirector director)
+    {
+        chapterStages=EditorGUILayout.Foldout(chapterStages,"Jump to an authored chapter stage",true);
+        if(chapterStages&&Resources.Load<NightDefinition>("Narrative/Night "+night) is { } chapter)
+        {
+            var beats=chapter.beats;
+            chapterBeatIndex=EditorGUILayout.Popup("Chapter stage",Mathf.Clamp(chapterBeatIndex,0,beats.Length-1),
+                beats.Select(beat=>string.IsNullOrEmpty(beat.title)?beat.id:beat.id+" · "+beat.title).ToArray());
+            using(new EditorGUI.DisabledScope(Application.isPlaying&&GameTransitions.Busy))
+                if(GUILayout.Button("Play from chapter stage"))LoadChapterPosition(beats[chapterBeatIndex].id);
+        }
+        string search=EditorGUILayout.TextField("Search encounters",eventSearch);
+        if(search!=eventSearch){eventSearch=search;eventIndex=eventStage=0;}
+        var events=GetChapterEvents(night).Where(entry=>entry.label.Contains(search,StringComparison.OrdinalIgnoreCase)||
+            entry.id.Contains(search,StringComparison.OrdinalIgnoreCase)).ToArray();
+        if(events.Length==0)
+        {
+            EditorGUILayout.HelpBox("No encounters match the search.",MessageType.Info);
+            DrawRuntimeStatus(director);
+            return;
+        }
         eventIndex=Mathf.Clamp(eventIndex,0,events.Length-1);
         int selected=EditorGUILayout.Popup("Encounter",eventIndex,events.Select(e=>e.id+" · "+e.label).ToArray());
         if(selected!=eventIndex){eventIndex=selected;eventStage=0;}
         var entry=events[eventIndex];
-        eventStage=EditorGUILayout.Popup("Starting stage",Mathf.Clamp(eventStage,0,entry.stages.Length-1),entry.stages);
+        if(entry.stages.Length>1)eventStage=EditorGUILayout.Popup("Starting stage",Mathf.Clamp(eventStage,0,entry.stages.Length-1),entry.stages);
+        else eventStage=0;
         startingCorruption=EditorGUILayout.Slider("Starting Corruption",startingCorruption,0,99);
+        continueAfterEncounter=EditorGUILayout.Toggle("Continue chapter after encounter",continueAfterEncounter);
         EditorGUILayout.LabelField("Scene",entry.location);
         EditorGUILayout.LabelField("Prerequisites",entry.requirements,EditorStyles.wordWrappedLabel);
         if(!string.IsNullOrEmpty(entry.rule))EditorGUILayout.LabelField("Rule",entry.rule,EditorStyles.wordWrappedLabel);
-        EditorGUILayout.LabelField("Violation penalty",entry.penalty<0?"Fatal":entry.penalty+" Corruption");
-        using(new EditorGUI.DisabledScope(GameTransitions.Busy))
+        if(entry.penalty!=0)EditorGUILayout.LabelField("Violation penalty",entry.penalty<0?"Fatal":entry.penalty+" Corruption");
+        using(new EditorGUI.DisabledScope(Application.isPlaying&&GameTransitions.Busy))
         {
-            if(GUILayout.Button("Play from Selected Encounter"))LoadEvent(entry);
-            using(new EditorGUILayout.HorizontalScope())
-            {
-                if(GUILayout.Button("Restart Encounter"))LoadEvent(entry);
-                if(GUILayout.Button("Restore Encounter Setup"))LoadEvent(entry);
-            }
-            using(new EditorGUILayout.HorizontalScope())
-            {
-                if(GUILayout.Button("Stop Encounter"))LoadChapterPosition("work");
-                if(GUILayout.Button("Return to Open Work Phase"))LoadChapterPosition("work");
-            }
+            if(GUILayout.Button("Play / restart encounter"))
+                StartPreview(night,entry.id,eventStage,entry.beat,startingCorruption,continueAfterEncounter);
         }
+        DrawRuntimeStatus(director);
+        if(!string.IsNullOrEmpty(browserStatus))EditorGUILayout.HelpBox(browserStatus,MessageType.Info);
+    }
 
+    void DrawRuntimeStatus(StoryDirector director)
+    {
         if(director?.state!=null)
         {
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Playing",director.IsDevelopmentPreview?
                 "Night "+director.state.night+" · "+(director.DevelopmentEvent??"Chapter start or open work"):
                 "Ordinary game · Night "+director.state.night);
+            EditorGUILayout.LabelField("Story beat",director.CurrentId);
+            EditorGUILayout.LabelField("Completed assignments",director.FinishedWorkCount.ToString());
             EditorGUILayout.LabelField("Stage",director.DevelopmentStage);
             EditorGUILayout.LabelField("Current rule",director.DevelopmentRule??"None active");
             float amount=EditorGUILayout.Slider("Corruption (development)",director.state.corruption,0,100);
             if(director.IsDevelopmentPreview&&!Mathf.Approximately(amount,director.state.corruption))director.SetDevelopmentCorruption(amount);
             EditorGUILayout.LabelField("Violation detected",director.DevelopmentViolation?"Yes":"No");
             EditorGUILayout.LabelField("Completed",director.DevelopmentComplete?"Yes":"No");
-            if(director.IsDevelopmentPreview&&night>=6&&director.DevelopmentThreatMode is { } mode&&mode!="None")
+            if(director.IsDevelopmentPreview&&director.DevelopmentThreatMode is { } mode&&mode!="None")
             {
                 EditorGUILayout.LabelField("Threat state",mode);
                 threatMode=EditorGUILayout.Popup("Override state",threatMode,ThreatModes);
@@ -270,26 +312,17 @@ public sealed partial class NightDevelopmentWindow
                 threatSpeed=EditorGUILayout.Slider("Movement multiplier",threatSpeed,.5f,1.5f);
                 if(GUILayout.Button("Apply threat settings"))director.SetDevelopmentThreat(ThreatModes[threatMode],threatRange,threatSpeed);
             }
+            showAssignments=EditorGUILayout.Foldout(showAssignments,"Live assignments",true);
+            if(showAssignments&&director.definition?.management?.assignments is { } assignments)
+                foreach(var task in assignments)
+                {
+                    var status=director.state.tasks.FirstOrDefault(item=>item.id==task.id);
+                    string value=string.IsNullOrEmpty(task.revealSignal)||director.Has(task.revealSignal)?
+                        status?.value??task.status.ToString():"Not revealed";
+                    EditorGUILayout.LabelField(task.title,value);
+                }
         }
-        if(!string.IsNullOrEmpty(browserStatus))EditorGUILayout.HelpBox(browserStatus,MessageType.Info);
-        EditorGUILayout.Space();
     }
 
-    void LoadEvent(EventEntry entry)
-    {
-        var director=StoryDirector.EnsureRuntime();
-        if(director!=null&&director.StartDevelopmentPreview(night,entry.id,eventStage,startingCorruption,entry.beat,continueStory:true))
-        {
-            browserStatus="Earlier work is prepared. Play the encounter, then continue the story normally. Your permanent save is unchanged.";
-            EditorApplication.ExecuteMenuItem("Window/General/Game");
-        }
-        else browserStatus="The scene is still loading or the selected night content is unavailable.";
-    }
-
-    void LoadChapterPosition(string at)
-    {
-        var director=StoryDirector.EnsureRuntime();
-        if(director!=null&&director.StartDevelopmentPreview(night,null,0,startingCorruption,at,continueStory:true))
-            browserStatus=at=="arrival"?"Temporary chapter start loaded.":"Encounter cleared. Open work phase loaded.";
-    }
+    void LoadChapterPosition(string at)=>StartPreview(night,null,0,at,startingCorruption);
 }

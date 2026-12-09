@@ -82,9 +82,9 @@ public sealed partial class NightDevelopmentWindow
                 if(reset)deathStatus="Preview reset.";
             }
         }
-        using(new EditorGUI.DisabledScope(!director.DeathSequencePlaying))
+        using(new EditorGUI.DisabledScope(!director.IsDevelopmentPreview||!director.DeathSequencePlaying))
             if(GUILayout.Button("Skip cinematic"))director.SkipDeathSequence();
-        using(new EditorGUI.DisabledScope(!director.FatalSequenceActive||director.DeathSequencePlaying||GameTransitions.Busy))
+        using(new EditorGUI.DisabledScope(!director.IsDevelopmentPreview||!director.FatalSequenceActive||director.DeathSequencePlaying||GameTransitions.Busy))
             if(GUILayout.Button("Retry from encounter checkpoint"))director.RetryDeathSequence();
         if(!string.IsNullOrEmpty(director.CurrentDeathSequence))
             EditorGUILayout.LabelField("Active sequence",director.CurrentDeathSequence);

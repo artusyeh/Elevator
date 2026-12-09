@@ -152,6 +152,7 @@ internal sealed partial class NightTwoScene
         yield return new WaitForSeconds(.40f);
         if(hair==null)MakeDrumHair();
         hair.gameObject.SetActive(true);
+        story.CloseScare(CloseRangeScares.Shot.Washer,washerFront);
         for(float t=0;t<.72f;t+=Time.deltaTime)
         {
             hair.localScale=new Vector3(Mathf.SmoothStep(.10f,.9f,t/.72f),1,1);
@@ -500,6 +501,7 @@ internal sealed partial class NightTwoScene
         DisableTube();
         PlayerFearAudio.Scare();
         Cue(Resources.Load<AudioClip>("Audio/Light Breaking"),tubeSite,.80f,15,2.4f);
+        story.CloseScare(CloseRangeScares.Shot.Dark,tubeSite-Vector3.up*.30f,impactAlreadyPlaying:true);
         story.PlayDialogue("n2.tube");
         story.SetMaintenance("N2-TUBE","Open");
         story.AddRecord("Broken 5F tube","One ceiling tube shattered on 5F. The other corridor lights still work.");
@@ -529,6 +531,7 @@ internal sealed partial class NightTwoScene
         Mark("n2.window.done");
         PlayerFearAudio.Scare();
         Cue(Resources.Load<AudioClip>("Audio/Entity/Window Pressure"),reception+Vector3.right*.12f,.92f,14);
+        story.CloseScare(CloseRangeScares.Shot.Glass,officeGlass!=null?officeGlass.position:reception,impactAlreadyPlaying:true);
         story.PlayDialogue("n2.window");
         if(officeGlass==null)yield break;
         var initial=officeGlass.localPosition;

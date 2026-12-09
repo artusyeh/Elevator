@@ -368,6 +368,7 @@ internal sealed partial class NightThreeScene
             Prop("Dark interior of open mailbox",p+Vector3.right*.028f,new Vector3(.012f,.15f,.24f),empty);
             var letter=Prop("Dropped letter",p-Vector3.right*.08f,new Vector3(.16f,.006f,.105f),paper);
             Sound("Mailbox latch",p,media?.knock,.76f,10);
+            story.CloseScare(CloseRangeScares.Shot.Hand,p-Vector3.right*.12f,impactAlreadyPlaying:true);
             for(float t=0;t<.36f;t+=Time.deltaTime)
             {
                 flap.RotateAround(zEdge,Vector3.up,Time.deltaTime*210);

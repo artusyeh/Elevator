@@ -10,7 +10,8 @@ internal sealed partial class NightTwoScene
 
     internal string DevelopmentStage => developmentEvent switch
     {
-        "N2-06" or "N2-YURI" => story.Dialogue.CurrentId??(yuriTravelling?"Yuri boarding or riding":"Waiting for the shared elevator"),
+        "N2-06" => story.Dialogue.CurrentId??(yuriTravelling?"Yuri boarding or riding":"Waiting for the shared elevator"),
+        "N2-YURI" => story.Dialogue.CurrentId??"Knock on Room 503",
         "N2-07" or "N2-08" => Has("n2.laundry.finished")?"Washer stopped":Has("n2.washer.restarted")?"Disconnected washer running":
             Has("n2.washer.unplugged")?"Washer disconnected":Has("n2.washer.checked")?"Ready to unplug":"Initial inspection",
         "N2-09" => Has("n2.steps.turned")?"Player turned":stepsRunning?"Following footsteps":"Waiting for a patrol approach",
@@ -56,7 +57,7 @@ internal sealed partial class NightTwoScene
             return;
         }
         lastBeatTime=Time.time-8;
-        if(eventId!="N2-06"&&eventId!="N2-YURI")yuriRetry=Time.time+3600;
+        if(eventId!="N2-06")yuriRetry=Time.time+3600;
         if(eventId!="N2-05")Mark("n2.cabinet.done");
         if(eventId!="N2-09")Mark("horror.complete.n2.steps");
         switch(eventId)
@@ -81,11 +82,13 @@ internal sealed partial class NightTwoScene
                 PreviewAim(new Vector3(.59f,5.84f,7.52f),new Vector3(1.36f,6.66f,9.03f));
                 break;
             case "N2-06":
-            case "N2-YURI":
                 developmentYuriStage=stage;
                 lift.RestoreAtFloor(1);
                 var here=stage==0?passengers.HallPoint(1,0,1.95f):lift.cabin.TransformPoint(new Vector3(.20f,.04f,1.29f));
                 PreviewAim(here,lift.cabin.TransformPoint(new Vector3(-.2f,1.05f,.25f)));
+                break;
+            case "N2-YURI":
+                PreviewAim(new Vector3(-.54f,11.64f,5.48f),new Vector3(-1.77f,12.67f,5.48f));
                 break;
             case "N2-07":
             case "N2-08":

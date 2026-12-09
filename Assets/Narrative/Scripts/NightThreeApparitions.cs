@@ -349,6 +349,7 @@ internal sealed partial class NightThreeScene
                 Vector3.Angle(Eye.forward,chest-Eye.position)<33)
             {
                 reacted=true;
+                story.CloseScare(CloseRangeScares.Shot.Glass,chest);
                 story.PlayDialogue(Has("n3.alley.witnessed")?"n3.window.recognized":"n3.window.unknown");
             }
             if(at.z<path[path.Length-2].z-.22f&&!SawFigure(24,48))break;

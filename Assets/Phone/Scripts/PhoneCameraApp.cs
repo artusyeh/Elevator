@@ -175,6 +175,7 @@ public sealed class PhoneCameraApp : MonoBehaviour
             MaintenancePhotography.Pending(story).Any())
             story.Presentation.Notify("Photo saved. Frame the assigned item for evidence.");
         PhoneCameraSubject.NotifyPhotographed(rearCamera);
+        story?.CloseScarePhoto();
         if(anomalousView!=null)anomalousCapture?.Invoke();
         if(evidence?.Task=="n6.patrol")CaptureUnknownPhoto();
         if(shutterFlash!=null)flashUntil=Time.unscaledTime+.14f;

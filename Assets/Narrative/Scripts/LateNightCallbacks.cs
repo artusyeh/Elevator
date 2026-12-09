@@ -146,6 +146,7 @@ internal sealed partial class LateNightCallbacks : MonoBehaviour
             }
         }
         neck.SideTilt=68;
+        story.CloseScare(CloseRangeScares.Shot.Ito,at+Vector3.up*1.48f,source.gameObject);
         story.PlayOfficeDialogue(LateNpcDialogue.Scene("n6.ito.ask",("Ito","Could you show me the way?")),null,actor.transform);
         if(stage>=3)actor.Follow(new[]{at+Vector3.forward*.87f});
         float hold=stage==4?12f:3.8f;
