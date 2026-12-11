@@ -34,3 +34,48 @@ internal sealed class ElevatorRuleTurns
         else {referenceYaw=yaw;stillTime=0;}
     }
 }
+
+internal sealed class EarlyElevatorRules
+{
+    ElevatorController lift;
+    ElevatorRuleTurns turns;
+    string retry;
+    bool selected;
+    float elapsed;
+
+    internal void Tick(StoryDirector story,float dt)
+    {
+        var player=InteractionScanner.Active;
+        if(player==null||player.gameObject.scene.name!="Apartment"||story.Opening||GameTransitions.Busy||
+            !story.Running||dt<=0)return;
+        string completed=$"n{story.state.night}.rotation.ended";
+        if(lift==null)
+        {
+            if(!story.Working||story.Has(completed)||story.RuleEncounterActive||story.Dialogue.HasMandatory||
+                player.phoneOpen||player.documentOpen||player.cutscenePlaying)return;
+            var car=story.Binding("lift")?.elevator;
+            if(car==null||!car.CanInterruptOccupiedTrip||!car.IsInside(player.transform))return;
+            retry=story.CaptureHorrorCheckpoint(null,System.Array.Empty<string>(),"Before the elevator stopped");
+            elapsed=0;
+            selected=false;
+            turns=new ElevatorRuleTurns(3,GameOptions.Current.avoidRequiredSpins);
+            lift=car;
+            car.HoldForPowerFailure();
+            car.EmergencyFloorPressed=_=>selected=true;
+            PlayerFearAudio.React(PlayerFearAudio.Reaction.Startle,PlayerFearAudio.Context.Elevator);
+            return;
+        }
+        bool active=!player.phoneOpen&&!player.documentOpen&&!player.menuOpen;
+        if(active)elapsed+=dt;
+        turns.Observe(player.eyes.transform.forward,dt,active&&selected);
+        if(!lift.IsInside(player.transform)||elapsed>=22f)
+        {
+            story.LethalViolation("E03",retry);
+            return;
+        }
+        if(!turns.Complete)return;
+        lift.ResumeAtNearestLanding();
+        lift=null;
+        story.Emit(completed);
+    }
+}

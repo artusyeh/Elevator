@@ -218,6 +218,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
     bool Eligible(Scenario scenario,bool scheduled=true)
     {
         if(Night==7&&scenario.visit.id=="nakamura"||Night is 5 or 6&&Story.LateEncounterBusy||
+            Night==6&&scenario.visit.id=="nakamura"&&!Story.NakamuraWindowClear||
             Night!=scenario.night||(!string.IsNullOrEmpty(scenario.workStep)&&Story.CurrentId!=scenario.workStep&&
                 !(Night>=5&&scenario.workStep=="work"&&Story.WorkInteractionsAvailable))||
             scheduled&&Story.FinishedWorkCount<scenario.minimumCompletedJobs||
@@ -324,6 +325,8 @@ public sealed class DeskNpcEncounter : MonoBehaviour
                 break;
             case OfficeNpcPhase.ReturningToDesk:
                 ChangePhase(OfficeNpcPhase.AtDesk);
+                if(NakamuraFarewell)
+                    Story.Presentation.NotifyTransientPhone("Nakamura at reception","He’s waiting at the office window.",PhoneIcon.Symbol.Building);
                 if(ItoFarewell||NakamuraFarewell)break;
                 if(!desk.OfferSignOut(Current.id))Leave();
                 break;

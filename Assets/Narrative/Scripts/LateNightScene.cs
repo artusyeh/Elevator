@@ -14,7 +14,7 @@ internal sealed partial class LateNightScene : MonoBehaviour
     HallwayEntity figure;
     EntityPatrol patrol;
     OfficeRadio radio;
-    StairAccessDoor maintenanceDoor;
+    DeskNpcEncounter reception;
     CctvChannel failedFeed,interruptedApproachFeed;
     Light officeFailureLamp;
     float officeLampIntensity;
@@ -23,6 +23,7 @@ internal sealed partial class LateNightScene : MonoBehaviour
     GameObject salt,paper,duplicate;
     RoomAccessLock finalSatoDoor;
     RoomAccessLock storageDoor;
+    RoomAccessLock yuriDoor;
     Transform finalSato;
     GameObject falseKey;
     HallwayEntity cabinPresence;
@@ -34,7 +35,9 @@ internal sealed partial class LateNightScene : MonoBehaviour
     int night;
     bool alley,wasRadioOn;
     bool residentialStairsReady;
-    float patrolUntil,nextStart,quietAfter;
+    float patrolUntil,quietAfter,retryEscapeGrace;
+    Vector3 retryEscapePosition;
+    bool retryEscape;
     ApartmentMirror mirror;
     Camera approachCamera;
     Quaternion approachRest;
@@ -48,6 +51,9 @@ internal sealed partial class LateNightScene : MonoBehaviour
     bool InStorageRoom=>storageDoor!=null&&Feet.x>storageDoor.transform.position.x+.48f&&
         Mathf.Abs(Feet.y-storageDoor.transform.position.y)<.5f&&Mathf.Abs(Feet.z-storageDoor.transform.position.z)<2.1f;
     bool Sheltered=>InStorageRoom&&storageDoor.entrance!=null&&!storageDoor.entrance.open;
+    internal bool PatrolAwayFrom(int floor)=>patrol==null||Mathf.Abs(patrol.Position.y-(floor-1)*2.9f)>1.65f;
+    internal bool NakamuraWindowClear=>Has("window.seen")&&active!="face"&&Time.time>=quietAfter;
+    bool PatrolAtReception=>patrol!=null&&Mathf.Abs(patrol.Position.y)<.65f&&patrol.Position.z is >2.15f and <7.25f;
     bool Has(string signal)=>story.Has($"n{night}.{signal}");
     void Mark(string signal)=>story.Emit($"n{night}.{signal}");
     bool Busy=>sequence!=null||story.RuleEncounterActive||story.FatalSequenceActive;
@@ -95,9 +101,14 @@ internal sealed partial class LateNightScene : MonoBehaviour
             }
         }
         radio=FindFirstObjectByType<OfficeRadio>();
+        reception=FindFirstObjectByType<DeskNpcEncounter>();
         if(night==6)
-            maintenanceDoor=FindObjectsByType<StairAccessDoor>(FindObjectsSortMode.None).FirstOrDefault(door=>
-                door.name=="Stairwell Door"&&door.basementAccess==null&&Mathf.Abs(door.transform.position.y-11.60f)<.30f);
+        {
+            yuriDoor=FindObjectsByType<RoomAccessLock>(FindObjectsSortMode.None).FirstOrDefault(room=>room.roomNumber=="503");
+        }
+        foreach(var stair in FindObjectsByType<StairAccessDoor>(FindObjectsSortMode.None))
+            if(stair.name=="Stairwell Door"&&stair.basementAccess==null&&stair.transform.position.y>=-.30f)
+                stair.SetLocked(false);
         wasRadioOn=radio?.IsOn==true;
         var door=story.Binding("office.door")?.transform;
         if(door!=null)
@@ -107,12 +118,22 @@ internal sealed partial class LateNightScene : MonoBehaviour
             salt=ProtectiveSalt.Place(transform,first,.52f,saltMaterial,505);
             salt.name=ProtectiveSalt.OfficeLineName;
             paper=ProtectivePaper.OfficeEntrance(transform,door).gameObject;
+            if(night==6)
+            {
+                BindRemoval(salt,"Brush away the office salt",first+Vector3.up*.08f);
+                BindRemoval(paper,"Remove the office charm",paper.transform.position+Vector3.right*.055f);
+            }
             if(Has("protection.failed")){salt.SetActive(false);paper.SetActive(false);}
         }
         InteractionScanner.Interacted+=OnInteract;
         BindWorkInspections();
         if(night==7){BindFinalSato();BindFinalEscape();}
-        else BindNightSixObjects();
+        else
+        {
+            BindNightSixObjects();
+            BindLandingInspection(5,"Inspect the stairwell light","stairlight.checked",
+                "The light above the 5F stair entrance is intermittent. The stairs are still usable.");
+        }
         if(Has("protection.failed"))
         {
             SetDamagedFeed();
@@ -139,7 +160,7 @@ internal sealed partial class LateNightScene : MonoBehaviour
                 AddTarget("Inspect the corridor outside 503",room.transform.position+
                     Vector3.right*-Mathf.Sign(room.transform.position.x)*.28f+Vector3.up*1.05f,
                     ()=>story.WorkInteractionsAvailable&&!Has("patrol.checked")&&scan!=null&&CanStart,
-                    ()=>{Mark("patrol.checked");story.PlayDialogue("n6.patrol");});
+                    BeginNightSixPatrol);
             if(salt!=null)
                 AddTarget("Inspect the office salt and paper charms",salt.transform.position+Vector3.up*.18f,
                     ()=>story.WorkInteractionsAvailable&&!Has("office.checked")&&scan!=null&&CanStart,
@@ -168,6 +189,15 @@ internal sealed partial class LateNightScene : MonoBehaviour
         return route.ToArray();
     }
 
+    void BindRemoval(GameObject prop,string prompt,Vector3 point)
+    {
+        AddTarget(prompt,point,()=>story.Working&&Has("photo.evidence.n6.office")&&!Busy,()=>{
+            var retry=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before disturbing the office protection");
+            prop.SetActive(false);
+            story.LethalViolation("G05",retry);
+        });
+    }
+
     void Update()
     {
 #if UNITY_EDITOR
@@ -190,7 +220,8 @@ internal sealed partial class LateNightScene : MonoBehaviour
                 {door.SetLocked(false);door.MaintenanceClosure=false;}
             residentialStairsReady=true;
         }
-        if(patrol==null&&(story.WorkInteractionsAvailable||story.CurrentId=="report")&&!Busy)
+        if(night==7&&patrol==null&&!Has("protection.failed")&&
+            (story.WorkInteractionsAvailable||story.CurrentId=="report")&&!Busy)
             BeginPatrol(6,0);
         TickPatrol();
         if(story.FatalSequenceActive)return;
@@ -207,8 +238,12 @@ internal sealed partial class LateNightScene : MonoBehaviour
             BeginEncounter("mirror",MirrorRule());
 
         if(!CanStart)return;
-        if(Protected&&Has("patrol.checked")&&!Has("window.seen")&&CanStagePhysicalApparition)
-            BeginEncounter("face",FaceAtWindow());
+        if(Protected&&Has("patrol.checked")&&!Has("window.seen")&&reception?.Current?.id!="nakamura")
+        {
+            if(PatrolAtReception)patrol.ClearReceptionApproach(Feet);
+            else if(patrol==null||!DeskNpcEncounter.CanSee(scan.eyes,patrol.Position+Vector3.up*.8f,figure?.transform))
+                BeginEncounter("face",FaceAtWindow());
+        }
         else if(Has("window.seen")&&!Has("camera.done")&&Feet.y>2f&&
                 scan.GetComponentInChildren<PhoneCameraApp>(true) is { IsLive:true } camera)
             BeginEncounter("camera",ImpossibleCamera(camera));
@@ -297,6 +332,7 @@ internal sealed partial class LateNightScene : MonoBehaviour
 
     void UpdateFinalNight()
     {
+        retryEscapeGrace=Mathf.Max(0,retryEscapeGrace-Time.deltaTime);
         UpdateFinalEscape();
         if(story.WorkInteractionsAvailable&&CanStart)
         {
@@ -309,7 +345,74 @@ internal sealed partial class LateNightScene : MonoBehaviour
         if((story.CurrentId=="emergency"||story.CurrentId=="leave"&&Has("escape.ready"))&&CanStart)
         {
             if(!Has("protection.failed"))BeginEncounter("protection",ProtectionFailure());
-            else if(patrol==null&&Time.time>=nextStart)BeginPatrol(1,0,aggressive:true);
+            else if(patrol==null&&retryEscapeGrace<=0&&
+                (!retryEscape||Vector3.Distance(Feet,retryEscapePosition)>1.5f)&&
+                BeginPatrol(retryEscape?2:1,0,aggressive:true))
+                patrol.InvestigateDisturbance(new Vector3(-.80f,.04f,5.72f));
+        }
+    }
+
+    void BeginNightSixPatrol()
+    {
+        Mark("patrol.checked");
+        story.PlayDialogue("n6.patrol");
+        BeginEncounter("patrol.door",NightSixDoorway());
+    }
+
+    IEnumerator NightSixDoorway()
+    {
+        if(yuriDoor?.entrance==null||yuriDoor.gate==null)yield break;
+        var door=yuriDoor.entrance;
+        var gate=yuriDoor.gate;
+        var sill=yuriDoor.transform.position;
+        var inside=new Vector3(sill.x-1.1f,11.64f,sill.z);
+        if(!TryGround(ref inside))yield break;
+        var entity=HallwayEntity.Spawn(transform,inside,Vector3.right);
+        if(entity==null)yield break;
+        bool doorLocked=door.locked,doorOpen=door.open,gateLocked=gate.locked,gateOpen=gate.open;
+        bool enteredHall=false;
+        try
+        {
+            Stage="Inside Room 503";
+            Sound("Audio/Entity/Figure Footstep 01",inside,.55f,9);
+            entity.SetPosture(Vector3.right,.84f);
+            yield return new WaitForSeconds(.28f);
+            door.locked=false;
+            door.open=true;
+            yield return new WaitForSeconds(.46f);
+            gate.locked=false;
+            gate.open=true;
+            var peek=new Vector3(sill.x-.48f,inside.y,sill.z);
+            var hall=new Vector3(sill.x+.86f,inside.y,sill.z);
+            for(float t=0;t<1.4f&&Vector3.Distance(entity.Floor,peek)>.035f;t+=Time.deltaTime)
+            {
+                entity.Step(peek,.91f,Time.deltaTime,move:HasshakuMove.Hunched);
+                yield return null;
+            }
+            Stage="At the doorway of 503";
+            for(float t=0;t<.62f;t+=Time.deltaTime)
+            {
+                entity.PlayPose("ConfinedElevator",Time.deltaTime,position:.58f);
+                entity.TurnFaceToward(Eyes.position);
+                yield return null;
+            }
+            for(float t=0;t<2.1f&&Vector3.Distance(entity.Floor,hall)>.10f;t+=Time.deltaTime)
+            {
+                entity.Step(hall,1.65f,Time.deltaTime,move:HasshakuMove.Hunched);
+                yield return null;
+            }
+            enteredHall=entity.Floor.x>sill.x+.55f;
+            if(enteredHall)
+            {
+                enteredHall=BeginPatrol(5,0,arriving:entity);
+                if(enteredHall)patrol.FaceDoorwayWitness(scan);
+            }
+        }
+        finally
+        {
+            door.open=doorOpen;door.locked=doorLocked;
+            gate.open=gateOpen;gate.locked=gateLocked;
+            if(!enteredHall&&entity!=null)Destroy(entity.gameObject);
         }
     }
 
@@ -320,7 +423,11 @@ internal sealed partial class LateNightScene : MonoBehaviour
             if(target is CctvMonitor monitor&&scan!=null&&CanStart&&Has("window.seen"))
             {
                 if(!Has("cctv.done"))BeginEncounter("cctv",DoubleFeed(monitor));
-                else if(!Has("cctv.approach"))BeginEncounter("cctv.approach",WatchTheApproach());
+                else if(!Has("cctv.approach")&&patrol!=null&&
+                    monitor.system?.channels is {Length:>0} channels&&
+                    DeskNpcEncounter.CanSee(channels[Mathf.Clamp(monitor.ChannelIndex,0,channels.Length-1)]?.cameraSource,
+                        patrol.Position+Vector3.up*.82f,figure?.transform))
+                    Mark("cctv.approach");
             }
             return;
         }
@@ -337,13 +444,7 @@ internal sealed partial class LateNightScene : MonoBehaviour
         if(finalSatoDoor==null||model==null)return;
         finalSato=Instantiate(model,transform).transform;
         finalSato.name="Mrs. Sato · Night VII";
-        var renderers=finalSato.GetComponentsInChildren<Renderer>();
-        if(renderers.Length>0)
-        {
-            var bounds=renderers[0].bounds;
-            foreach(var renderer in renderers)bounds.Encapsulate(renderer.bounds);
-            finalSato.localScale*=1.55f/Mathf.Max(.15f,bounds.size.y);
-        }
+        SatoAppearance.Fit(finalSato.gameObject,finalSato);
         foreach(var collider in finalSato.GetComponentsInChildren<Collider>())collider.enabled=false;
         finalSato.gameObject.SetActive(false);
         var door=finalSatoDoor.transform.position;
@@ -356,6 +457,12 @@ internal sealed partial class LateNightScene : MonoBehaviour
     void BindNightSixObjects()
     {
         storageDoor=FindObjectsByType<RoomAccessLock>(FindObjectsSortMode.None).FirstOrDefault(room=>room.roomNumber=="602");
+        if(storageDoor!=null)
+        {
+            storageDoor.locked=false;
+            storageDoor.entrance?.SetLocked(false);
+            if(storageDoor.gate!=null)storageDoor.gate.locked=false;
+        }
         BindStoredBox(story.FormerGuardBelongingsStored);
 
         var original=FindObjectsByType<KeyPickup>(FindObjectsSortMode.None).FirstOrDefault(key=>key.allowReturn&&key.visualRoot!=null);
@@ -384,6 +491,19 @@ internal sealed partial class LateNightScene : MonoBehaviour
         falseKey.SetActive(Has("window.seen"));
     }
 
+    void BindLandingInspection(int floor,string prompt,string signal,string record)
+    {
+        var door=FindObjectsByType<StairAccessDoor>(FindObjectsSortMode.None).FirstOrDefault(item=>
+            item.name=="Stairwell Door"&&Mathf.Abs(item.transform.position.y-(floor-1)*2.9f)<.35f);
+        if(door==null)return;
+        var point=door.transform.position+new Vector3(.32f,1.25f,-.51f);
+        AddTarget(prompt,point,()=>story.Working&&!Has(signal),()=>{
+            story.AddRecord(prompt,record);
+            Mark(signal);
+            story.PlayLegacyDialogue("Aki",floor==3?"The landing's still wet. I'll make a note.":"It's flickering again. I'll note the fixture.",2.8f);
+        }).GetComponent<BoxCollider>().size=new Vector3(.36f,.72f,.49f);
+    }
+
     IEnumerator StorageMimic()
     {
         Stage="Yuri's voice at the storage-room door";
@@ -407,7 +527,7 @@ internal sealed partial class LateNightScene : MonoBehaviour
                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)||
            !Physics.Raycast(ahead+Vector3.up*.36f,Vector3.down,out var ground,.73f,
                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)||ground.normal.y<.7f)
-        {Mark("double.seen");yield break;}
+        yield break;
         var guard=GuardDouble.Place(transform,"Aki at the far end",ground.point,direction);
         if(guard!=null)
         {
@@ -466,43 +586,16 @@ internal sealed partial class LateNightScene : MonoBehaviour
         if(Feet.x< -3.8f)Array.Reverse(flight);
         var start=flight[0];
         var direction=Vector3.ProjectOnPlane(flight[1]-start,Vector3.up).normalized;
-        var retry=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before the figure on the stairs");
         var stairFigure=HallwayEntity.Spawn(transform,start,direction,Has("window.seen"));
         if(stairFigure==null){Mark("stairs.done");yield break;}
-        var previous=Feet;
-        float grace=3.5f,wrongDistance=0,backwardRise=0;
         story.PlayDialogue("n6.stairs");
         score.Begin(Presence(false));
         for(int i=1;i<flight.Length;i++)
         {
             for(float t=0;t<6.5f&&Vector3.Distance(stairFigure.Floor,flight[i])>.23f;t+=Time.deltaTime)
             {
-                var displacement=Feet-previous;
-                previous=Feet;
-                bool onFlight=Feet.x< -2.38f&&Feet.z>9.75f&&Feet.y is >8.98f and <11.38f;
-                if(onFlight&&!scan.phoneOpen&&backwardRise<.62f)
-                {
-                    grace-=Time.deltaTime;
-                    var travel=Vector3.ProjectOnPlane(displacement,Vector3.up);
-                    if(grace<=0&&displacement.sqrMagnitude<.3f&&Mathf.Abs(displacement.y)>Time.deltaTime*.13f&&travel.magnitude>Time.deltaTime*.15f)
-                    {
-                        var facing=Vector3.ProjectOnPlane(Eyes.forward,Vector3.up).normalized;
-                        float forward=Vector3.Dot(travel.normalized,facing);
-                        if(forward<-.38f)
-                        {
-                            backwardRise+=Mathf.Abs(displacement.y);
-                            wrongDistance=Mathf.Max(0,wrongDistance-travel.magnitude);
-                        }
-                        else if(forward>.58f)wrongDistance+=travel.magnitude;
-                        if(wrongDistance>=2.65f)
-                        {
-                            Destroy(stairFigure.gameObject);
-                            score.Release();
-                            story.LethalViolation("G01",retry);
-                            yield break;
-                        }
-                    }
-                }
+                if(story.FatalSequenceActive)
+                {Destroy(stairFigure.gameObject);score.Release();yield break;}
                 if(!stairFigure.Step(flight[i],1.13f,Time.deltaTime,onStairs:true))
                 {
                     if(t<.25f)yield return null;
@@ -838,40 +931,60 @@ internal sealed partial class LateNightScene : MonoBehaviour
         if(alley)return;
         if(night==7&&Has("protection.failed"))
         {
-            if(saved!=null)BeginPatrol(1,0,aggressive:true,saved:saved);
-            else nextStart=Time.time+.70f;
+            retryEscape=true;
+            retryEscapeGrace=6f;
+            retryEscapePosition=InteractionScanner.Active!=null?InteractionScanner.Active.transform.position:Vector3.zero;
             return;
         }
-        if(saved==null)return;
-        if(Vector3.Distance(saved.position,InteractionScanner.Active.transform.position)<=6)return;
-        if(Physics.Raycast(saved.position+Vector3.up*.25f,Vector3.down,out var ground,.80f,
-            Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&ground.normal.y>.45f)
-            BeginPatrol(saved.floor,saved.remaining,saved:saved);
+        if(saved==null||InteractionScanner.Active==null)return;
+        scan=InteractionScanner.Active;
+        if(Feet.y<.65f&&saved.floor==1||Vector3.Distance(saved.position,Feet)<=6)return;
+        BeginPatrol(saved.floor,saved.remaining,saved:saved);
     }
 
-    void BeginPatrol(int floor,float seconds,bool aggressive=false,RetryPatrolState saved=null)
+    bool BeginPatrol(int floor,float seconds,bool aggressive=false,RetryPatrolState saved=null,
+        HallwayEntity arriving=null,bool preview=false)
     {
         float y=(floor-1)*2.9f+.04f;
-        Vector3[] route=BuildingPatrolRoute(night);
+        Vector3[] route=seconds<=0&&!preview?ConnectedPatrolRoute(floor):aggressive?
+            new[]{new Vector3(0,y,8.45f),new Vector3(0,y,6.2f),new Vector3(-1.05f,y,5.73f),
+                new Vector3(-3.02f,y,5.73f),new Vector3(-.83f,y,5.73f),new Vector3(0,y,7.1f)}:
+            new[]{new Vector3(0,y,8.85f),new Vector3(.32f,y,5.35f),new Vector3(0,y,2.8f),new Vector3(-.25f,y,5.55f)};
         if(patrol!=null)
         {
             if(aggressive)
             {
-                patrol.ChangeRoute(route);
+                patrol.ChangeRoute(BuildingPatrolRoute(night));
                 patrol.DetectionRange=11;
                 patrol.FinalHunt=true;
             }
-            return;
+            return false;
         }
-        // Only scene entry/retry creates the physical monster. Work and scares never relocate it.
-        Vector3 spawn=saved?.position??new Vector3(0,y,aggressive?8.85f:2.8f);
-        if(saved==null&&Vector3.Distance(spawn,Feet)<6)
-            spawn=new Vector3(0,floor==6?.04f:14.54f,2.8f);
-        if(Physics.Raycast(spawn+Vector3.up*.30f,Vector3.down,out var ground,.58f,
-            Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))spawn.y=ground.point.y;
-        figure=HallwayEntity.Spawn(transform,spawn,saved?.forward??Vector3.ProjectOnPlane(route[1]-spawn,Vector3.up).normalized,
-            night==7||Has("window.seen"));
-        if(figure==null)return;
+        var entity=arriving;
+        if(entity==null)
+        {
+            var spawn=saved?.position??route[0];
+            if(preview&&Vector3.Distance(spawn,Feet)<=3.3f)spawn=route[2];
+            if(!preview&&saved==null)
+            {
+                // Prefer the bend beyond the stairs. Other positions remain useful when Aki is on a different approach.
+                var approaches=new[]{new Vector3(-.74f,y,9.56f),route[0],route[2]};
+                bool found=false;
+                foreach(var approach in approaches)
+                {
+                    if(Vector3.Distance(approach,Feet)<(aggressive?4.8f:3.7f)||!PatrolEntryConcealed(approach))continue;
+                    spawn=approach;
+                    found=true;
+                    break;
+                }
+                if(!found)return false;
+            }
+            if(!TryGround(ref spawn)||!preview&&!PatrolEntryConcealed(spawn))return false;
+            entity=HallwayEntity.Spawn(transform,spawn,saved?.forward??Vector3.ProjectOnPlane(route[1]-spawn,Vector3.up).normalized,
+                night==7||Has("window.seen"));
+            if(entity==null)return false;
+        }
+        figure=entity;
         patrol=new EntityPatrol(figure,route,night,lift)
         {
             DetectionRange=aggressive?11:8,
@@ -883,15 +996,63 @@ internal sealed partial class LateNightScene : MonoBehaviour
         previousMode=EntityPatrol.Mode.Roaming;
         Stage=aggressive?"Escape the building":"Something is moving on this floor";
         score.Begin(Presence(false));
+        return true;
+    }
+
+    static Vector3[] ConnectedPatrolRoute(int firstFloor)
+    {
+        var route=new List<Vector3>();
+        int[] floors={5,4,3,2,1,0,1,2,3,4,5,6};
+        int first=Mathf.Max(0,Array.IndexOf(floors,firstFloor));
+        for(int i=0;i<floors.Length;i++)
+        {
+            int floor=floors[(i+first)%floors.Length];
+            float y=(floor-1)*2.9f+.04f;
+            route.Add(new Vector3(-.73f,y,9.56f));
+            route.Add(new Vector3(.2f,y,7.75f));
+            route.Add(new Vector3(.2f,y,floor==1?4.68f:floor==0?6.75f:3.25f));
+            route.Add(new Vector3(-.34f,y,8.72f));
+        }
+        return route.ToArray();
+    }
+
+    static bool TryGround(ref Vector3 point)
+    {
+        if(!Physics.Raycast(point+Vector3.up*.34f,Vector3.down,out var ground,.76f,
+            Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)||ground.normal.y<.66f)return false;
+        point.y=ground.point.y;
+        return true;
+    }
+
+    bool PatrolEntryConcealed(Vector3 point)
+    {
+        for(float height=.35f;height<=2.15f;height+=.9f)
+        {
+            var offset=point+Vector3.up*height-Eyes.position;
+            if(Vector3.Angle(Eyes.forward,offset)>70)continue;
+            if(!Physics.Raycast(Eyes.position,offset.normalized,out var hit,offset.magnitude,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))return false;
+            if(hit.transform.IsChildOf(scan.transform)||hit.collider.GetComponentInParent<CctvMonitor>()!=null||
+                hit.collider.name.Contains("glass",StringComparison.OrdinalIgnoreCase))return false;
+        }
+        return true;
     }
 
     void TickPatrol()
     {
         if(patrol==null)return;
-        // Scripted rules and mandatory conversations own the player's attention. The real
-        // monster keeps patrolling, but cannot demand a conflicting response or capture.
-        bool reserved=sequence!=null||story.RuleEncounterActive||story.LateCallbackActive||story.Dialogue.HasAny;
-        patrol.Tick(scan,Protected||reserved,Time.deltaTime,night==7&&Has("protection.failed"));
+        if(Time.time>=patrolUntil&&patrol.State!=EntityPatrol.Mode.Chasing)
+        {
+            ClearPatrol();
+            Mark("roam.ended");
+            return;
+        }
+        if(active=="face"&&PatrolAtReception)patrol.ClearReceptionApproach(Feet);
+        bool escape=night==7&&Has("protection.failed");
+        if(escape){patrol.DetectionRange=11;patrol.MovementScale=1.04f;}
+        // Suspend pursuit while a mandatory scene owns the player's attention.
+        bool reserved=sequence!=null||story.RuleEncounterActive||story.LateCallbackActive||story.Dialogue.HasMandatory;
+        patrol.Tick(scan,Protected||Sheltered||reserved,Time.deltaTime,escape);
         if(patrol.State==EntityPatrol.Mode.Chasing&&!patrol.Captured)
             PlayerFearAudio.TrackPursuit(this,Vector3.Distance(patrol.Position,Feet),patrol.SeesPlayer,
                 night==7?PlayerFearAudio.Context.Escape:PlayerFearAudio.Context.None);
@@ -939,10 +1100,19 @@ internal sealed partial class LateNightScene : MonoBehaviour
     {
         story.Presentation.ClearCinematicNotices();
         Stage="Footsteps outside the office";
-        var at=new Vector3(-1.47f,.043f,3.3f);
+        var glass=GameObject.Find("Reception Glass")?.GetComponent<Renderer>();
+        var pane=glass!=null?glass.bounds:new Bounds(new Vector3(-2.075f,1.6f,3.25f),new Vector3(.02f,1.3f,3.35f));
+        var sill=GameObject.Find("Reception Sill")?.GetComponent<Collider>();
+        var sillHand=new Vector3(sill!=null?sill.bounds.max.x-.065f:pane.max.x+.14f,
+            sill!=null?sill.bounds.max.y:pane.min.y,pane.center.z-.42f);
+        var at=new Vector3(pane.max.x+.88f,.043f,pane.center.z);
+        var ceilingProbe=at+new Vector3(-.20f,1.38f,.45f);
+        Vector3? ceilingHand=Physics.Raycast(ceilingProbe,Vector3.up,out var ceiling,2.3f,
+            Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&ceiling.normal.y<-.65f?ceiling.point:null;
         var walkStart=at+Vector3.forward*1.85f;
         var apparition=HallwayEntity.Spawn(transform,walkStart,Vector3.back,true,openFace:true);
-        if(apparition==null)yield break;
+        if(apparition==null){Mark("window.seen");yield break;}
+        apparition.name="Hasshaku-sama · office window";
         var lamp=new GameObject("Glass-side reflection",typeof(Light));
         lamp.transform.SetParent(apparition.transform);
         var local=lamp.GetComponent<Light>();
@@ -958,34 +1128,40 @@ internal sealed partial class LateNightScene : MonoBehaviour
             apparition.Step(at,.78f,Time.deltaTime,.63f);
             yield return null;
         }
-        yield return new WaitForSeconds(.65f);
-        Stage="She turns toward the glass";
-        var heading=Vector3.ProjectOnPlane(Eyes.position-apparition.Floor,Vector3.up).normalized;
-        if(heading.sqrMagnitude<.01f)heading=Vector3.left;
-        for(float time=0;time<2.2f;time+=Time.deltaTime)
-        {
-            float turn=Mathf.SmoothStep(0,1,time/2.2f);
-            apparition.SetPosture(Vector3.Slerp(Vector3.back,heading,turn),.63f);
-            score.SetProximity(turn*.68f);
-            yield return null;
-        }
-        Stage="The face lowers into the window";
-        Sound("Audio/Entity/Window Pressure",apparition.Floor+Vector3.up*1.5f,.50f,8);
+        yield return new WaitForSeconds(.22f);
+        Stage="She steps toward the glass";
+        var heading=Vector3.left;
+        apparition.BeginWindowTurn(heading);
+        const float firstPlant=.52f,secondPlant=1.12f;
+        float previous=-1;
         bool witnessed=false;
-        for(float time=0;time<8.05f;time+=Time.deltaTime)
+        for(float time=0;time<6.80f;time+=Time.deltaTime)
         {
-            float bend=Mathf.SmoothStep(0,1,time/3.1f);
-            float retreat=Mathf.SmoothStep(0,1,Mathf.InverseLerp(5.95f,8.05f,time));
-            apparition.SetPosture(heading,Mathf.Lerp(.63f,.99f,bend*(1-retreat)));
-            var head=apparition.TurnFaceToward(Eyes.position);
+            float leftStep=Mathf.InverseLerp(.08f,firstPlant,time);
+            float rightStep=Mathf.InverseLerp(.66f,secondPlant,time);
+            float retreat=Mathf.SmoothStep(0,1,Mathf.InverseLerp(5.60f,6.80f,time));
+            float bend=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.18f,1.54f,time))*(1-retreat);
+            float gaze=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.98f,1.69f,time))*(1-retreat);
+            var head=apparition.PoseAtWindow(Eyes.position,pane,ceilingHand,sillHand,leftStep,rightStep,bend,gaze,Time.deltaTime);
+            if(previous<firstPlant&&time>=firstPlant)
+                Sound("Audio/Entity/Figure Footstep 02",apparition.Floor+Vector3.back*.22f,.66f,8);
+            if(previous<secondPlant&&time>=secondPlant)
+            {
+                Sound("Audio/Entity/Figure Footstep 04",apparition.Floor+Vector3.forward*.23f,.70f,8);
+                Sound("Audio/Entity/Window Pressure",apparition.Floor+Vector3.up*1.5f,.50f,8);
+                Stage="She braces against the window and tilts her head";
+            }
+            previous=time;
             var face=head!=null?head.position:apparition.Floor+Vector3.up*1.78f;
             var side=Vector3.Cross(Vector3.up,heading);
             var chin=face-Vector3.up*.10f;
-            lamp.transform.position=chin+heading*.72f+side*.14f-Vector3.up*.26f;
+            var lampPosition=chin+heading*.36f+side*.14f-Vector3.up*.26f;
+            lampPosition.x=Mathf.Max(pane.max.x+.12f,lampPosition.x);
+            lamp.transform.position=lampPosition;
             lamp.transform.rotation=Quaternion.LookRotation(chin-lamp.transform.position);
-            local.intensity=.69f*bend*(1-retreat);
-            score.SetProximity(bend*(1-retreat));
-            if(!witnessed&&bend>.93f&&Protected&&!scan.phoneOpen&&Vector3.Angle(Eyes.forward,face-Eyes.position)<35)
+            local.intensity=.69f*bend;
+            score.SetProximity(bend);
+            if(!witnessed&&gaze>.87f&&Protected&&!scan.phoneOpen&&Vector3.Angle(Eyes.forward,face-Eyes.position)<35)
             {
                 witnessed=true;
                 PlayerFearAudio.React(PlayerFearAudio.Reaction.Terror,PlayerFearAudio.Context.Window);
@@ -1175,10 +1351,15 @@ internal sealed partial class LateNightScene : MonoBehaviour
         story.SetManagementNotice("Entrance release failure","The release has lost power. The mechanical override key is in the former guard's box in Room 602.");
         story.Presentation.Objective("Retrieve the entrance override key","6F · Room 602 · Former guard's box. The lift and stairs are available.");
         OpenOfficeEscape();
+        patrol?.InvestigateDisturbance(new Vector3(-.80f,.04f,5.72f));
         story.MarkEscapeRetry("Office protection has failed · start of escape");
         if(!alreadyWashed)yield return new WaitForSeconds(.70f);
-        BeginPatrol(1,0,aggressive:true);
-        patrol?.ChangeRoute(new[]{new Vector3(-3.02f,.04f,5.73f)}.Concat(BuildingPatrolRoute(7)).ToArray());
+        if(patrol!=null)
+        {
+            BeginPatrol(1,0,aggressive:true);
+            patrol.ChangeRoute(new[]{new Vector3(-3.02f,.04f,5.73f)}.Concat(BuildingPatrolRoute(7)).ToArray());
+        }
+        else BeginPatrol(2,0,aggressive:true);
     }
 
     void RestoreOfficeFailureFixtures()
@@ -1267,12 +1448,10 @@ internal sealed partial class LateNightScene : MonoBehaviour
                 Mark("replacement.arrived");
                 LightReplacement(replacement.transform);
                 var body=replacement.transform;
-                var original=body.rotation;
                 var path=Vector3.ProjectOnPlane(Feet-body.position,Vector3.up).normalized;
                 var side=Vector3.Cross(Vector3.up,path);
                 body.rotation=Quaternion.LookRotation((path+side*.44f).normalized);
-                Sound("Audio/Footsteps/Concrete/Concrete 02",body.position,.46f,8);
-                yield return GuardDouble.Approach(replacement,1.75f);
+                yield return GuardDouble.Approach(replacement,1.32f,bootSounds:true);
                 for(float time=0;time<.72f;time+=Time.deltaTime)
                 {
                     var forward=Vector3.ProjectOnPlane(Eyes.position-body.position,Vector3.up);
@@ -1281,12 +1460,7 @@ internal sealed partial class LateNightScene : MonoBehaviour
                 }
                 yield return new WaitForSeconds(1.3f);
                 yield return EndingDialogue("final.replacement");
-                for(float time=0;time<.85f;time+=Time.deltaTime)
-                {
-                    body.rotation=Quaternion.RotateTowards(body.rotation,original*Quaternion.Euler(0,47,0),105*Time.deltaTime);
-                    yield return null;
-                }
-                yield return GuardDouble.Approach(replacement,2.45f);
+                yield return WalkReplacementToEntrance(replacement);
             }
         }
         story.Send("Apartment Management","Contract Completed\nAssigned guard: Aki\nCompleted shifts: 7/7\nReplacement: Aki\nYour replacement has arrived.",
@@ -1312,6 +1486,43 @@ internal sealed partial class LateNightScene : MonoBehaviour
         bool finished=false;
         if(story.PlayDialogue(id,()=>finished=true))
             while(!finished)yield return null;
+    }
+
+    IEnumerator WalkReplacementToEntrance(GameObject replacement)
+    {
+        var door=FindObjectsByType<SceneEntrance>(FindObjectsSortMode.None)
+            .FirstOrDefault(item=>item.destination=="Apartment"&&item.gameObject.scene==gameObject.scene);
+        if(door==null)yield break;
+        var leaf=door.transform;
+        var doorway=leaf.position;
+        Vector3 front=leaf.forward;
+        if(Vector3.Dot(replacement.transform.position-doorway,front)<0)front=-front;
+        var outside=doorway+front*.85f;
+        outside.y=replacement.transform.position.y;
+        for(int leg=0;leg<2&&Vector3.ProjectOnPlane(replacement.transform.position-outside,Vector3.up).magnitude>.20f;leg++)
+        {
+            var start=replacement.transform.position;
+            var target=GuardDouble.ClearApproach(start,outside,3.25f);
+            float travel=Vector3.Distance(target,start);
+            if(travel<.18f)break;
+            yield return GuardDouble.Approach(replacement,travel/1.06f+.45f,target,bootSounds:true);
+        }
+        if(Vector3.ProjectOnPlane(replacement.transform.position-outside,Vector3.up).magnitude>.42f)yield break;
+
+        DoorInteractionAudio.Play(leaf,DoorSound.Open);
+        var rest=leaf.rotation;
+        Vector3 hinge=doorway-leaf.right*(leaf.lossyScale.x*.50f);
+        float swing=Vector3.Dot(front,leaf.forward)>0?87f:-87f;
+        for(float t=0;t<.75f;t+=Time.deltaTime)
+        {
+            var rotation=Quaternion.AngleAxis(Mathf.SmoothStep(0,swing,t/.75f),Vector3.up);
+            leaf.SetPositionAndRotation(hinge+rotation*(doorway-hinge),rotation*rest);
+            yield return null;
+        }
+        var open=Quaternion.AngleAxis(swing,Vector3.up);
+        leaf.SetPositionAndRotation(hinge+open*(doorway-hinge),open*rest);
+        Physics.SyncTransforms();
+        yield return GuardDouble.Approach(replacement,2.1f,doorway-front*.67f,bootSounds:true);
     }
 
     GameObject PlaceReplacement()
@@ -1391,7 +1602,6 @@ internal sealed partial class LateNightScene : MonoBehaviour
         if(cabinPresence!=null)Destroy(cabinPresence.gameObject);
         RestoreApproachCamera();
         InteractionScanner.Interacted-=OnInteract;
-        if(maintenanceDoor!=null)maintenanceDoor.MaintenanceClosure=false;
         if(failedFeed!=null)failedFeed.locationAvailable=true;
         if(duplicateMonitor!=null)duplicateMonitor.SetTemporaryPowerOff(false);
         if(lift!=null)
@@ -1431,7 +1641,8 @@ internal sealed partial class LateNightScene : MonoBehaviour
                 NightTwoScene.PreviewAim(point,lift.cabin.TransformPoint(new Vector3(.58f,1.25f,.40f)));
                 break;
             case "N6-PATROL":
-                NightTwoScene.PreviewAim(new Vector3(0,11.64f,4.9f),new Vector3(0,13.15f,7.9f));
+                NightTwoScene.PreviewAim(new Vector3(0,11.64f,6.65f),new Vector3(-1.94f,13.12f,5.05f));
+                BeginNightSixPatrol();
                 break;
             case "N6-FACE":
                 NightTwoScene.PreviewAim(office,new Vector3(-1.47f,1.63f,3.3f));
@@ -1537,9 +1748,15 @@ internal sealed partial class LateNightScene : MonoBehaviour
                 BeginEncounter("infant",FalseCryingRule());
                 break;
             case "N6-ROAM":case "N6-HIDE":case "N6-SEARCH":
+                if(id=="N6-ROAM"&&stage==0)
+                {
+                    NightTwoScene.PreviewAim(new Vector3(0,11.64f,6.65f),new Vector3(-1.94f,13.12f,5.05f));
+                    BeginNightSixPatrol();
+                    break;
+                }
                 NightTwoScene.PreviewAim(corridor,corridor+Vector3.forward+Vector3.up);
                 Mark("patrol.checked");
-                BeginPatrol(5,36);
+                BeginPatrol(5,36,preview:true);
                 if(id=="N6-SEARCH")patrol?.PreviewState(EntityPatrol.Mode.Searching,Feet+Vector3.forward);
                 if(id=="N6-HIDE")patrol?.PreviewState(EntityPatrol.Mode.Investigating,Feet+Vector3.forward);
                 if(id=="N6-ROAM"&&stage==1)patrol?.PreviewState(EntityPatrol.Mode.Suspicious,Feet);

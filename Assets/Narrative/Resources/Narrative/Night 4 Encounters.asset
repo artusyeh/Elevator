@@ -299,8 +299,9 @@ MonoBehaviour:
       target: n4.candle.breach
       response: 
       threshold: 110
-      penalty: 1
+      penalty: 2
       corruption: -1
+      deathVariant: C03
       repeatAfter: 0
       effect: 3
       intensity: 0.5

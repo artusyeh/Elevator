@@ -11,6 +11,7 @@ internal sealed class HallwayEntity : MonoBehaviour
     Transform head;
     Renderer hat;
     Vector3 faceInHead;
+    Quaternion windowTurnStart,windowTurnEnd;
     Quaternion[] walkingLegs,standingTorso;
     AudioSource[] steps;
     AudioClip[] boots, surfaceSounds;
@@ -108,6 +109,42 @@ internal sealed class HallwayEntity : MonoBehaviour
         placement.PlaceOnSurface(floor,Vector3.up);
         motion?.Sample(clip,dt,loop:loop,position:position);
         if(clip=="ConfinedElevator")FitHeadroom();
+    }
+
+    internal void BeginWindowTurn(Vector3 facing)
+    {
+        windowTurnStart=transform.rotation;
+        windowTurnEnd=Quaternion.LookRotation(facing);
+        motion?.BeginWindowTurn(floor,windowTurnStart,windowTurnEnd);
+    }
+
+    internal Transform PoseAtWindow(Vector3 observer,Bounds pane,Vector3? ceilingHand,Vector3 sillHand,
+        float leftStep,float rightStep,float bend,float gaze,float dt)
+    {
+        if(head==null){SetPosture(Vector3.left,Mathf.Lerp(.65f,1,bend));return null;}
+        float turn=.49f*Mathf.SmoothStep(0,1,leftStep)+.51f*Mathf.SmoothStep(0,1,rightStep);
+        transform.rotation=Quaternion.Slerp(windowTurnStart,windowTurnEnd,turn);
+        PlayPose("WindowBend",dt,position:Mathf.Lerp(.10f,.78f,bend));
+        motion?.LeanWindowTorso(transform.forward,13f*bend);
+        float lower=Mathf.Max(head.position.y-(pane.center.y+.21f),
+            hat!=null&&ceilingHand.HasValue?hat.bounds.max.y-(ceilingHand.Value.y-.08f):0);
+        motion?.LowerWithPlantedFeet(Mathf.Clamp(lower,0,.69f)*bend);
+        var faceDirection=head.TransformDirection(faceInHead);
+        var desired=observer-head.position;
+        if(desired.sqrMagnitude>.01f&&gaze>0)
+        {
+            var look=Quaternion.FromToRotation(faceDirection,desired);
+            head.rotation=Quaternion.RotateTowards(Quaternion.identity,look,42f*gaze)*head.rotation;
+            head.rotation=Quaternion.AngleAxis(-27f*gaze,head.TransformDirection(faceInHead))*head.rotation;
+        }
+        float leadingEdge=head.position.x-.31f;
+        if(hat!=null)leadingEdge=Mathf.Min(leadingEdge,hat.bounds.min.x);
+        foreach(var part in headAndSpine)leadingEdge=Mathf.Min(leadingEdge,part.position.x-.22f);
+        transform.position+=Vector3.right*Mathf.Max(0,pane.max.x+.10f-leadingEdge);
+        motion?.PlaceWindowFeet(leftStep,rightStep,transform.forward);
+        motion?.BraceAtWindow(ceilingHand,sillHand,bend*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.1f,.74f,leftStep)),
+            bend*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.94f,rightStep)));
+        return head;
     }
 
     internal void SurfacePose(string clip,Vector3 support,Vector3 normal,Vector3 forward,float travel,float dt,

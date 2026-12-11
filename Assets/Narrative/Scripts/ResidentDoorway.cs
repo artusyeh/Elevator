@@ -16,6 +16,7 @@ internal static class ResidentDoorway
         if(inner==null||resident==null)yield break;
         var gate=access.gate;
         var actor=resident.GetComponent<NarrativeActor>();
+        var sato=resident.GetComponentInChildren<SatoAppearance>(true);
         bool doorClosed=!inner.open,doorLocked=inner.locked;
         bool gateClosed=gate!=null&&!gate.open,gateLocked=gate!=null&&gate.locked;
         Vector3 sill=access.transform.position;
@@ -39,6 +40,17 @@ internal static class ResidentDoorway
                 yield return Walk(resident,actor,hallway);
                 if(Vector3.Dot(resident.position-hallway,outward)<-.13f&&Vector3.Distance(resident.position,sill)>.42f)
                     StoryDirector.Active?.Presentation.Notify("Give them room to open the door, then knock again.");
+                else if(sato!=null)
+                {
+                    for(float t=0;t<.90f;t+=Time.deltaTime)
+                    {
+                        if(sato.TurnToPlayer(Time.deltaTime))break;
+                        yield return null;
+                    }
+                    sato.LookingAtPlayer=true;
+                    yield return speak();
+                    sato.LookingAtPlayer=false;
+                }
                 else yield return speak();
             }
             else
@@ -65,6 +77,7 @@ internal static class ResidentDoorway
         }
         finally
         {
+            if(sato!=null)sato.LookingAtPlayer=false;
             if(resident!=null)
             {
                 if(actor!=null)actor.StopWalking();

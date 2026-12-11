@@ -282,13 +282,13 @@ internal sealed class HorrorRuntime
         item.next = elapsed + rule.repeatAfter;
         float points = rule.corruption < 0 ? DefaultPenalty(rule.penalty) : rule.corruption;
         bool lethal=rule.penalty is HorrorPenalty.Major or HorrorPenalty.Fatal;
-        story.state.corruption=lethal?100:Mathf.Clamp(story.state.corruption+points,0,100);
+        if(!lethal)story.state.corruption=Mathf.Clamp(story.state.corruption+points,0,100);
 #if UNITY_EDITOR
         if(story.IsDevelopmentPreview&&!story.Has("development.rule.violation"))
             story.state.signals.Add("development.rule.violation");
 #endif
         story.Run(rule.onViolation);
-        if (story.state.corruption >= 100) { Die(rule.deathVariant); return; }
+        if (lethal||story.state.corruption >= 100) { Die(rule.deathVariant); return; }
         if (rule.test==HorrorRuleTest.UsePhone && !string.IsNullOrEmpty(rule.phoneTime))
         {
             affectedPhone=InteractionScanner.Active.GetComponentInChildren<PhoneApplications>(true);
@@ -357,11 +357,13 @@ internal sealed class HorrorRuntime
         Die(variantId,attackMotion:attackMotion,attacker:attacker);
     }
 
-    internal void MinorViolation()
+    internal void MinorViolation()=>AddCorruption(HorrorPenalty.Minor);
+
+    internal void AddCorruption(HorrorPenalty penalty,string variantId=null,string returnPoint=null)
     {
         if(Dying||Profile==null||!story.Running)return;
-        story.state.corruption=Mathf.Clamp(story.state.corruption+DefaultPenalty(HorrorPenalty.Minor),0,100);
-        if(story.state.corruption>=100){LethalViolation(null);return;}
+        story.state.corruption=Mathf.Clamp(story.state.corruption+DefaultPenalty(penalty),0,100);
+        if(story.state.corruption>=100){LethalViolation(variantId,returnPoint);return;}
         effects.Pulse(HorrorSensoryStyle.Distortion,.35f,1.35f,Profile.breathing);
     }
 

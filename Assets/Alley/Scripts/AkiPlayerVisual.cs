@@ -71,6 +71,7 @@ namespace AlleyStudy
         float deathClipTime;
         internal bool CinematicCamera => cinematicCamera || death > 0;
         internal float GaitPhase => phase;
+        internal float AvatarWorldScale => rig!=null?rig.lossyScale.y:1f;
         internal float DeathLeanSide { get; private set; } = 1;
         float deathSideTravel;
         Vector3 deathEyeOffset;
@@ -94,6 +95,26 @@ namespace AlleyStudy
             Destroy(instance);
         }
 
+        internal static void MatchPlayerScale(Transform avatar)
+        {
+            var source=InteractionScanner.Active?.GetComponent<AkiPlayerVisual>();
+            if(source==null)return;
+            var parentScale=avatar.parent!=null?avatar.parent.lossyScale:Vector3.one;
+            float scale=source.AvatarWorldScale;
+            avatar.localScale=new Vector3(scale/parentScale.x,scale/parentScale.y,scale/parentScale.z);
+        }
+
+        internal static AkiPlayerVisual BindDouble(GameObject instance)
+        {
+            var animator=instance.GetComponentInChildren<Animator>();
+            if(animator==null||!animator.isHuman)return null;
+            var visual=instance.AddComponent<AkiPlayerVisual>();
+            visual.rig=instance.transform;
+            visual.BindGait(animator);
+            visual.PoseDouble(0,0);
+            return visual;
+        }
+
         bool Bind(AlleyWalker player, GameObject instance)
         {
             walker = player;
@@ -114,11 +135,28 @@ namespace AlleyStudy
             float rigEyeHeight = rig.InverseTransformPoint((leftEye.position + rightEye.position) * .5f).y;
             float cameraHeight = cameraRest.y - capsuleBottom + controller.skinWidth;
             rig.localScale = Vector3.one * (cameraHeight / rigEyeHeight);
-            leftArm = ReadLimb(animator, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
-            rightArm = ReadLimb(animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
+            BindGait(animator);
             upperArmInElbowPlane = Quaternion.Inverse(Quaternion.LookRotation(
                 rightArm.lower.position - rightArm.upper.position, rightArm.tip.position - rightArm.lower.position)) *
                 rightArm.upper.rotation;
+            rightFingers = new Transform[AkiPhoneGripPose.JointCount];
+            for (int joint = 0; joint < rightFingers.Length; joint++)
+                rightFingers[joint] = animator.GetBoneTransform(HumanBodyBones.RightThumbProximal + joint);
+            rightClavicle = animator.GetBoneTransform(HumanBodyBones.RightShoulder);
+            if (rightClavicle != null) clavicleRestPosition = rightClavicle.localPosition;
+            PoseRestingArm(rightArm, rightLeg, rightPalmInWrist, 0);
+            relaxedRightWrist = rightArm.tip.localRotation;
+            for (int i = 0; i < bones.Length; i++) bones[i].localRotation = restRotations[i];
+            return BindPlayerRenderers(instance);
+        }
+
+        void BindGait(Animator animator)
+        {
+            hips=animator.GetBoneTransform(HumanBodyBones.Hips);
+            spine=animator.GetBoneTransform(HumanBodyBones.Spine);
+            chest=animator.GetBoneTransform(HumanBodyBones.Chest);
+            leftArm = ReadLimb(animator, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
+            rightArm = ReadLimb(animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
             leftPalmInWrist = PalmBasis(leftArm.tip, animator.GetBoneTransform(HumanBodyBones.LeftMiddleProximal),
                 animator.GetBoneTransform(HumanBodyBones.LeftIndexProximal), animator.GetBoneTransform(HumanBodyBones.LeftLittleProximal));
             rightPalmInWrist = PalmBasis(rightArm.tip, animator.GetBoneTransform(HumanBodyBones.RightMiddleProximal),
@@ -127,19 +165,15 @@ namespace AlleyStudy
             rightLeg = ReadLeg(animator, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot);
             leftFootFacing = StraightenFoot(leftLeg, animator.GetBoneTransform(HumanBodyBones.LeftToes));
             rightFootFacing = StraightenFoot(rightLeg, animator.GetBoneTransform(HumanBodyBones.RightToes));
-            rightFingers = new Transform[AkiPhoneGripPose.JointCount];
-            for (int joint = 0; joint < rightFingers.Length; joint++)
-                rightFingers[joint] = animator.GetBoneTransform(HumanBodyBones.RightThumbProximal + joint);
             hipsRest = hips.localPosition;
             chestRestPosition = chest.localPosition;
             bones = hips.GetComponentsInChildren<Transform>();
             restRotations = new Quaternion[bones.Length];
             for (int i = 0; i < bones.Length; i++) restRotations[i] = bones[i].localRotation;
-            rightClavicle = animator.GetBoneTransform(HumanBodyBones.RightShoulder);
-            if (rightClavicle != null) clavicleRestPosition = rightClavicle.localPosition;
-            PoseRestingArm(rightArm, rightLeg, rightPalmInWrist, 0);
-            relaxedRightWrist = rightArm.tip.localRotation;
-            for (int i = 0; i < bones.Length; i++) bones[i].localRotation = restRotations[i];
+        }
+
+        bool BindPlayerRenderers(GameObject instance)
+        {
             var renderers = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             foreach (var renderer in renderers)
             {
@@ -264,7 +298,7 @@ namespace AlleyStudy
 
         void LateUpdate()
         {
-            if (restRotations == null) return;
+            if (walker==null||restRotations == null) return;
             float dt = Time.deltaTime;
             float settle = 1 - Mathf.Exp(-12 * dt);
             rig.localRotation = Quaternion.identity;
@@ -342,7 +376,44 @@ namespace AlleyStudy
                 walker.ApplyCameraBob(phase, dt);
             }
 
-            Vector3 direction = movement.normalized;
+            PoseGaitLegs(speed,cadence,gait,running,uprightWalk,movement.normalized,settle);
+            int landing = Mathf.FloorToInt(advancedPhase * 2);
+            if (footsteps != null && landing != Mathf.FloorToInt(previousPhase * 2) &&
+                controller.enabled && controller.isGrounded && !walker.seated &&
+                walker.GroundVelocity.sqrMagnitude > .04f && !GameShell.Paused && !GameTransitions.Busy)
+                footsteps.Plant((landing & 1) == 0 ? leftLeg.tip.position : rightLeg.tip.position, walker.IsCrouching, running > .55f);
+
+            PoseGaitArms(counterSwing,gait,running,brace,steadyClavicle);
+            if (phoneGrip != null && phone != null && phone.HandsetVisible)
+                PosePhoneArm(brace);
+            else
+            {
+                elbowClearanceAngle = 0;
+                ApplyGripContours(0);
+            }
+        }
+
+        internal void PoseDouble(float speed,float dt)
+        {
+            hips.localPosition=hipsRest;
+            chest.localPosition=chestRestPosition;
+            for(int i=0;i<bones.Length;i++)bones[i].localRotation=restRotations[i];
+            float gait=Mathf.Clamp01(speed/1.45f);
+            float walkSpeed=InteractionScanner.Active?.GetComponent<AlleyWalker>()?.speed??1.55f;
+            float cadence=GaitCadence(speed,walkSpeed);
+            if(speed>.05f)phase=Mathf.Repeat(phase+dt*cadence,1);
+            float wave=Mathf.Sin(phase*Mathf.PI*2);
+            float swing=Mathf.Cos(phase*Mathf.PI*2);
+            hips.position+=rig.up*((-.010f-.007f*Mathf.Cos(phase*Mathf.PI*4))*gait)-rig.right*(wave*.007f*gait);
+            Tilt(hips,rig.up,swing*2.1f*gait);
+            Tilt(spine,rig.right,2*gait);
+            Tilt(chest,rig.up,-swing*3.4f*gait);
+            PoseGaitLegs(speed,cadence,gait,0,1,Vector3.forward,1-Mathf.Exp(-12*dt));
+            PoseGaitArms(swing,gait,0,0,default);
+        }
+
+        void PoseGaitLegs(float speed,float cadence,float gait,float running,float uprightWalk,Vector3 direction,float settle)
+        {
             float legLength = Mathf.Min(LimbLength(leftLeg), LimbLength(rightLeg));
             float travel = Mathf.Min(speed / cadence * FootSupport * .5f, legLength * .53f) / rig.lossyScale.y;
             Pose leftStep = FootPlacement(leftLeg, leftFootFacing, phase, gait, travel, running, direction);
@@ -354,25 +425,16 @@ namespace AlleyStudy
             float kneeTracking = gait * (1 - crouch);
             PoseLeg(leftLeg, SoftenAnkleReach(leftLeg, leftStep, gait, uprightWalk), kneeTracking, uprightWalk);
             PoseLeg(rightLeg, SoftenAnkleReach(rightLeg, rightStep, gait, uprightWalk), kneeTracking, uprightWalk);
-            int landing = Mathf.FloorToInt(advancedPhase * 2);
-            if (footsteps != null && landing != Mathf.FloorToInt(previousPhase * 2) &&
-                controller.enabled && controller.isGrounded && !walker.seated &&
-                walker.GroundVelocity.sqrMagnitude > .04f && !GameShell.Paused && !GameTransitions.Busy)
-                footsteps.Plant((landing & 1) == 0 ? leftLeg.tip.position : rightLeg.tip.position, walker.IsCrouching, running > .55f);
+        }
 
+        void PoseGaitArms(float counterSwing,float gait,float running,float brace,Pose steadyClavicle)
+        {
             float armSwing = counterSwing * gait * Mathf.Lerp(.078f, .152f, running);
             PoseRestingArm(leftArm, leftLeg, leftPalmInWrist, -armSwing);
             if (brace > 0 && rightClavicle != null)
                 rightClavicle.SetPositionAndRotation(Vector3.Lerp(rightClavicle.position, steadyClavicle.position, brace),
                     Quaternion.Slerp(rightClavicle.rotation, steadyClavicle.rotation, brace));
             PoseRestingArm(rightArm, rightLeg, rightPalmInWrist, armSwing * (1 - brace));
-            if (phoneGrip != null && phone != null && phone.HandsetVisible)
-                PosePhoneArm(brace);
-            else
-            {
-                elbowClearanceAngle = 0;
-                ApplyGripContours(0);
-            }
         }
 
         Pose FootPlacement(Limb leg, Quaternion facing, float cycle, float gait, float travel, float running, Vector3 direction)

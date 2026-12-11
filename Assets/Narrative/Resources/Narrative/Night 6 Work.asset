@@ -71,5 +71,181 @@ MonoBehaviour:
       actions: []
     completionStatus: 2
     onCompletion: []
+  - id: n6.404
+    time:
+    title: "Follow up on Room 404"
+    location: "4F / Room 404"
+    description: "Check the room from inside and photograph the damaged ceiling."
+    status: 3
+    reportReference:
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 1
+    revealSignal: n6.window.seen
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: photo.evidence.n6.404
+      interaction:
+        kind: 0
+        target: photo.evidence.n6.404
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n6.stairlight
+    time:
+    title: "Inspect the stairwell light"
+    location: "5F / Stair landing"
+    description: "Check the light at the 5F stairwell landing and record its condition."
+    status: 3
+    reportReference:
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 1
+    revealSignal:
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n6.stairlight.checked
+      interaction:
+        kind: 0
+        target: n6.stairlight.checked
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n6.box
+    time:
+    title: "Check the former guard's belongings"
+    location: "6F / Room 602"
+    description: "Open the storage room and read the documents in the packed box."
+    status: 3
+    reportReference:
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 1
+    revealSignal:
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n6.box.checked
+      interaction:
+        kind: 0
+        target: n6.box.checked
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n6.nakamura
+    time:
+    title: "Assist Nakamura with his departure"
+    location: "6F / Room 601 and Reception"
+    description: "Nakamura is moving out. Speak with him when he comes through reception."
+    status: 3
+    reportReference:
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 1
+    revealSignal:
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n6.nakamura.departed
+      interaction:
+        kind: 0
+        target: n6.nakamura.departed
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n6.visitor
+    time:
+    title: "Investigate the unregistered visitor"
+    location: "4F / Elevator landing"
+    description: "Check the corridor outside the elevator. Reception has no entry for the visitor."
+    status: 3
+    reportReference:
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 1
+    revealSignal: n6.window.seen
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n6.ito.false
+      interaction:
+        kind: 0
+        target: n6.ito.false
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n6.cctv
+    time:
+    title: "Review the abnormal surveillance feed"
+    location: "1F / Security office"
+    description: "Check the CRT monitors in the office after checking the entrance."
+    status: 3
+    reportReference:
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 1
+    revealSignal: n6.window.seen
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n6.cctv.done
+      interaction:
+        kind: 0
+        target: n6.cctv.done
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n6.rounds
+    time:
+    title: "Finish the residential patrol"
+    location: "2F and 6F"
+    description: "Walk both corridors from the room doors to the stair landing."
+    status: 3
+    reportReference:
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 1
+    revealSignal:
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n6.patrol.2
+      interaction:
+        kind: 0
+        target: n6.patrol.2
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n6.patrol.6
+      interaction:
+        kind: 0
+        target: n6.patrol.6
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
   requests: []
   records: []

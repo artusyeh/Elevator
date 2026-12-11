@@ -88,6 +88,8 @@ public sealed partial class StoryDirector : MonoBehaviour
     internal bool LateEncounterBusy=>nightFiveScene?.SequenceActive==true||lateNightScene?.SequenceActive==true;
     internal bool LateCallbackActive=>lateCallbacks?.BlocksOtherEncounters==true;
     internal bool CanStagePhysicalApparition=>lateNightScene?.CanStagePhysicalApparition!=false;
+    internal bool MonsterAwayFrom(int floor)=>lateNightScene?.PatrolAwayFrom(floor)!=false;
+    internal bool NakamuraWindowClear=>lateNightScene?.NakamuraWindowClear==true;
     public int FinishedWorkCount => definition?.management?.assignments?.Count(task=>
         task.requirements.Length>0&&state!=null&&NarrativeWork.Finished(state,task.id))??0;
     public bool WorkTaskAvailable(string id)=>Working&&work.TaskAvailable(id);
@@ -115,6 +117,8 @@ public sealed partial class StoryDirector : MonoBehaviour
     bool closingChapter;
     readonly HashSet<string> runningSequences=new HashSet<string>();
     NarrativeWork work;
+    readonly PursuitStairs.BackwardRule backwardStairs=new();
+    readonly EarlyElevatorRules earlyElevatorRules=new();
     OfficeLiftEncounter officeLift;
     HorrorRuntime horror;
     NightTwoScene nightTwoScene;
@@ -158,6 +162,8 @@ public sealed partial class StoryDirector : MonoBehaviour
     }
     internal void LethalViolation(string variantId,string returnPoint=null,string attackMotion=null,Vector3? attacker=null)
         =>horror.LethalViolation(variantId,returnPoint,attackMotion,attacker);
+    internal void ModerateViolation(string variantId=null,string returnPoint=null)
+        =>horror.AddCorruption(HorrorPenalty.Moderate,variantId,returnPoint);
     internal void MinorViolation()=>horror.MinorViolation();
     internal bool HorrorEffectsSuspended=>Dialogue.HasMandatory||Presentation.Busy||
         runningSequences.Count>0||officeLift.InProgress||DialogueSuspended||
@@ -459,6 +465,32 @@ public sealed partial class StoryDirector : MonoBehaviour
             lateNightScene=LateNightScene.Install(this,scene);
         if(lateCallbacks!=null){lateCallbacks.gameObject.SetActive(false);Destroy(lateCallbacks.gameObject);}
         lateCallbacks=scene.name=="Apartment"&&state.night>=3?LateNightCallbacks.Install(this,scene):null;
+        if(scene.name=="Apartment"&&state.night==1)BindForbiddenBelongings();
+    }
+
+    void BindForbiddenBelongings()
+    {
+        var mug=FindObjectsByType<NarrativeInteractable>(FindObjectsSortMode.None)
+            .FirstOrDefault(item=>item.document?.documentId=="coffee-mug");
+        if(mug==null||mug.transform.Find("Take the previous guard's mug")!=null)return;
+        var target=new GameObject("Take the previous guard's mug");
+        target.transform.SetParent(mug.transform,true);
+        var renderer=mug.GetComponentInChildren<Renderer>();
+        target.transform.position=renderer!=null?renderer.bounds.center+Vector3.up*(renderer.bounds.extents.y+.052f):
+            mug.transform.position+Vector3.up*.14f;
+        var box=target.AddComponent<BoxCollider>();
+        box.isTrigger=true;
+        box.size=new Vector3(.13f,.073f,.13f);
+        var pickup=target.AddComponent<NightTwoInteraction>();
+        pickup.Prompt=target.name;
+        pickup.Available=()=>state?.night==1&&Working&&!Has("n1.belonging.taken")&&!FatalSequenceActive;
+        pickup.Action=()=>{
+            var retry=CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before taking the previous guard's mug");
+            Emit("n1.belonging.taken");
+            ModerateViolation("G05",retry);
+            mug.gameObject.SetActive(false);
+        };
+        if(Has("n1.belonging.taken"))mug.gameObject.SetActive(false);
     }
     public NarrativeBinding Binding(string id){NarrativeBinding item;return !string.IsNullOrEmpty(id)&&bindings.TryGetValue(id,out item)?item:null;}
     bool DialogueSuspended => Time.timeScale<=0 || Presentation.Reading ||
@@ -470,6 +502,13 @@ public sealed partial class StoryDirector : MonoBehaviour
         {
             if(!horror.Active)officeLift.Tick(Time.deltaTime,runningSequences.Count>0||Dialogue.HasMandatory);
             horror.Tick(Time.deltaTime);
+            if(state?.night is 1 or 2)
+            {
+#if UNITY_EDITOR
+                if(!IsDevelopmentPreview||DevelopmentContinuesStory)
+#endif
+                    earlyElevatorRules.Tick(this,Time.deltaTime);
+            }
         }
         Tick(Time.unscaledDeltaTime);
         TickSafeRetry();
@@ -508,6 +547,18 @@ public sealed partial class StoryDirector : MonoBehaviour
         work.TrackPatrol(scan);
         if(Working&&!horror.Active&&runningSequences.Count==0&&!Dialogue.HasMandatory&&!Presentation.Busy)
             work.Tick(Mathf.Max(0,seconds),allowEncounters:scan==null||!scan.phoneOpen);
+    }
+
+    internal static void ObservePlayerStairs(AlleyStudy.AlleyWalker walker,Vector3 from,Vector3 to)
+    {
+        var story=Active;
+        if(story==null||story.state?.night is not (2 or 6)||!story.Running||story.Opening||story.restoring||
+            story.FatalSequenceActive||GameShell.Paused||InteractionScanner.Active is not { } player||
+            player.transform!=walker.transform)return;
+#if UNITY_EDITOR
+        if(story.IsDevelopmentPreview&&!story.DevelopmentContinuesStory&&story.previewEvent is not ("N2-BACKWARD" or "N6-STAIRS"))return;
+#endif
+        story.backwardStairs.Observe(story,player,from,to);
     }
     public bool Has(string signal)=>state!=null&&state.signals.Contains(signal);
     public static void Signal(string id){if(Active!=null)Active.Emit(id);}

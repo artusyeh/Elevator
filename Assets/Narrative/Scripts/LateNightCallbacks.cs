@@ -33,6 +33,8 @@ internal sealed partial class LateNightCallbacks : MonoBehaviour
             door.BindKnock(
                 ()=>callback.Available&&callback.Done("n7.601.request")&&!callback.Done("n7.room601.voice"),
                 ()=>callback.Begin("n7.room601.voice",callback.Room601Voice()));
+        if(callback.night==6)callback.BindVisitorInvestigation();
+        if(callback.night==7)callback.BindVacancyChecks();
         return callback;
     }
 
@@ -53,8 +55,8 @@ internal sealed partial class LateNightCallbacks : MonoBehaviour
         if(!Available)return;
         UpdateRoomPayoffs();
         if(Active)return;
-        if(night==6&&!Done("n6.ito.false")&&Done("n6.window.seen")&&reception?.Current==null&&
-           Feet.y is >8.46f and <9.13f&&Mathf.Abs(Feet.x)<1.1f&&Feet.z is >6.45f and <8.15f)
+        if(night==6&&!Done("n6.ito.false")&&Done("n6.window.seen")&&
+           Feet.y is >8.46f and <9.13f&&Mathf.Abs(Feet.x)<1.35f&&Feet.z is >6.20f and <8.85f)
             Begin("n6.ito.false",FalseIto());
         else if(night==7)
         {
@@ -75,6 +77,36 @@ internal sealed partial class LateNightCallbacks : MonoBehaviour
     bool Near(Transform item,float radius)=>item!=null&&Mathf.Abs(item.position.y-Feet.y)<1.20f&&
         Vector3.ProjectOnPlane(item.position-Feet,Vector3.up).sqrMagnitude<radius*radius;
     Transform Room601()=>reception?.HomeOf("nakamura")?.transform;
+
+    void BindVisitorInvestigation()
+    {
+        Interaction("Check for the unregistered visitor",new Vector3(.79f,9.88f,7.66f),new Vector3(.44f,.58f,.58f),
+            ()=>Player!=null&&story.Working&&Done("n6.window.seen")&&!Done("n6.ito.false")&&!Active&&
+                !story.FatalSequenceActive&&!story.RuleEncounterActive&&!story.Dialogue.HasMandatory,
+            ()=>Begin("n6.ito.false",FalseIto()));
+    }
+
+    void BindVacancyChecks()
+    {
+        Add(Room502Mark,"502");
+        Add(Room601()??GameObject.Find("601 Doorway - Nakamura")?.transform,"601");
+
+        void Add(Transform door,string room)
+        {
+            if(door==null)return;
+            var point=door.position;
+            point.x-=Mathf.Sign(point.x)*.22f;
+            point.y=Mathf.Round(point.y/2.9f)*2.9f+1.22f;
+            string signal="n7."+room+".checked";
+            Interaction("Check vacant Room "+room,point,new Vector3(.42f,.62f,.74f),
+                ()=>story.Working&&!Done(signal)&&!Player.cutscenePlaying,()=>{
+                    story.AddRecord("Room "+room+" · Vacancy check","The gate was closed. Management's occupancy list shows the room as vacant.");
+                    Mark(signal);
+                    if(room=="601"&&Done("n7.601.request")&&!Done("n7.room601.voice")&&Available)
+                        Begin("n7.room601.voice",Room601Voice());
+                });
+        }
+    }
     void Begin(string id,IEnumerator action)
     {
         if(Active||Done(id))return;

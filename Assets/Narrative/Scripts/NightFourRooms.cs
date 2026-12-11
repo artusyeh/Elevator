@@ -223,12 +223,10 @@ internal sealed partial class NightFourScene
         if(!Arm("candle"))yield break;
         Stage="Crying behind the door";
         var cry=Sound("Infant behind 402",CandlePoint+Vector3.right*1.1f+Vector3.up*.6f,media?.infant,NarrativeSfx.Level(.63f),11,true);
-        float insideTime=0;
         for(float t=0;t<20&&!story.FatalSequenceActive&&Near(CandlePoint,4.6f);t+=Time.deltaTime)
         {
             bool inside=Feet.x>2.15f&&Mathf.Abs(Feet.y-CandlePoint.y)<.5f&&Mathf.Abs(Feet.z-CandlePoint.z)<1.14f;
-            insideTime=inside?insideTime+Time.deltaTime:0;
-            if(insideTime>=1.6f)
+            if(inside)
             {
                 Sound("Crying behind Aki",Eyes.position-Eyes.forward*.59f,media?.infant,.74f,7);
                 Breach("candle");

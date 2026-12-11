@@ -119,6 +119,13 @@ internal sealed class PursuitStairs
             next=Portal(destination,false);
             return true;
         }
+        // Enter the landing squarely before taking the diagonal onto a flight.
+        // At the edge of the shaft the nearest route segment can already be the flight below.
+        if(from.x>Right+.09f&&Mathf.Abs(from.z-LandingZ)<.65f&&Mathf.Abs(from.y-Height(start))<.28f)
+        {
+            next=line[start*5];
+            return true;
+        }
         bool ascending=goal>=current;
         int segment=Mathf.Clamp(ascending?Mathf.FloorToInt(current+.035f):Mathf.CeilToInt(current-.035f)-1,0,line.Length-2);
         int end=ascending?segment+1:segment;
@@ -136,11 +143,20 @@ internal sealed class PursuitStairs
     bool Passable(int floor)
     {
         var door=doors[floor];
-        if(door==null||door.locked||(!door.open&&door.MaintenanceClosure)||
-           door.basementAccess!=null&&!door.basementAccess.CanEnter)return false;
+        if(!CanOpen(door))return false;
         // A previously unlocked leaf swings normally. The physical sweep waits for its clearance.
         if(!door.open)door.open=true;
         return true;
+    }
+
+    static bool CanOpen(StairAccessDoor door)=>door!=null&&!door.locked&&
+        (door.open||!door.MaintenanceClosure)&&(door.basementAccess==null||door.basementAccess.CanEnter);
+
+    internal bool CanRoamTo(Vector3 from,Vector3 target)
+    {
+        int start=Level(from),destination=Level(target);
+        if(start==destination&&!Contains(from))return true;
+        return (Contains(from)||CanOpen(doors[start]))&&CanOpen(doors[destination]);
     }
 
     internal bool HearStairs(Vector3 from,Vector3 listenerTarget)
@@ -168,6 +184,18 @@ internal sealed class PursuitStairs
         return Portal(Mathf.Clamp(next,0,Floors-1),false)+origin;
     }
 
+    internal Vector3 RetreatLanding(Vector3 from,Vector3 player,bool alternate)
+    {
+        float at=Project(from);
+        float playerAt=Contains(player)?Project(player):Level(player)*5;
+        int below=Mathf.Max(1,Mathf.FloorToInt((at-1.1f)*.2f)*5+3);
+        int above=Mathf.Min(line.Length-1,Mathf.CeilToInt((at+1.1f)*.2f)*5-2);
+        bool goUp=at>=playerAt;
+        if(alternate)goUp=!goUp;
+        int destination=goUp&&above>at+.8f||below>=at-.8f?above:below;
+        return line[destination];
+    }
+
     float Project(Vector3 at)
     {
         float result=0,best=float.PositiveInfinity;
@@ -182,5 +210,74 @@ internal sealed class PursuitStairs
             result=index+t;
         }
         return result;
+    }
+
+    internal sealed class BackwardRule
+    {
+        InteractionScanner player;
+        int flight=-1;
+        string retry;
+        float approach,wrongDistance,wrongRise;
+
+        internal void Observe(StoryDirector story,InteractionScanner current,Vector3 from,Vector3 at)
+        {
+            if(current==null||current.eyes==null||current.gameObject.scene.name!="Apartment")return;
+            if(player!=current){player=current;flight=-1;}
+            if(GameTransitions.Busy||current.menuOpen||current.cutscenePlaying||story.FatalSequenceActive)
+            {flight=-1;return;}
+            var movement=at-from;
+            if(movement.sqrMagnitude>4f){flight=-1;return;}
+            int before=Flight(from,out float previousSupport),after=Flight(at,out float support);
+            int next=after>=0?after:before;
+            if(next<0){flight=-1;return;}
+            var horizontal=Vector3.ProjectOnPlane(movement,Vector3.up);
+            if(horizontal.sqrMagnitude<.0000000001f)return;
+            if(flight!=next)
+            {
+                flight=next;
+                wrongDistance=wrongRise=approach=0;
+                bool ascending=(at.z>from.z)==(next%2==0);
+                var landing=EntryLanding(next,ascending);
+                retry=story.CaptureHorrorCheckpoint(null,System.Array.Empty<string>(),"Before using the staircase",
+                    landing,landing+horizontal.normalized);
+            }
+            float travel=horizontal.magnitude;
+            approach+=travel;
+            var facing=Vector3.ProjectOnPlane(current.transform.forward,Vector3.up).normalized;
+            if(Vector3.Dot(horizontal/travel,facing)<=-.45f)
+            {
+                if(approach>.72f&&story.state.night==2&&!story.Has("n2.stairs.done"))story.Emit("n2.stairs.done");
+            }
+            else if(approach>.24f)
+            {
+                wrongDistance+=travel;
+                wrongRise+=Mathf.Max(Mathf.Abs(movement.y),Mathf.Abs(support-previousSupport));
+                if(wrongDistance>=.70f&&wrongRise>=.19f)
+                    story.LethalViolation("S01",retry);
+            }
+            if(after<0)flight=-1;
+        }
+
+        static int Flight(Vector3 at,out float support)
+        {
+            support=at.y;
+            if(!Contains(at)||at.z is <9.80f or >12.90f)return -1;
+            if(Physics.Raycast(at+Vector3.up*.08f,Vector3.down,out var tread,1.15f,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&tread.normal.y>.67f)support=tread.point.y;
+            int level=Mathf.Clamp(Mathf.FloorToInt((support+Storey+.005f)/Storey),0,Floors-1);
+            float rise=support-Height(level);
+            if(at.x< -3.85f&&rise is >.09f and <1.46f)return level*2;
+            if(at.x> -3.60f&&rise is >1.47f and <2.85f)return level*2+1;
+            return -1;
+        }
+
+        static Vector3 EntryLanding(int flight,bool up)
+        {
+            float y=Height(flight/2)+.045f;
+            bool upper=(flight&1)==1;
+            float lane=upper?Right:Left;
+            return upper?(up?new(lane,y+Storey*.5f,TurnZ):new(lane,y+Storey,LandingZ)):
+                (up?new(lane,y,LandingZ):new(lane,y+Storey*.5f,TurnZ));
+        }
     }
 }

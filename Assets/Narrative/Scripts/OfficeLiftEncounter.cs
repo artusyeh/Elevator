@@ -69,18 +69,18 @@ internal sealed class OfficeLiftEncounter
                 else phase = Phase.Finished;
                 break;
             case Phase.Returning:
-                if (!lift.DoorsReady(1)) break;
-                phase = LiftAvailable(lift) ? Phase.Showing : Phase.Finished;
+                if (lift.Moving||lift.currentFloor!=1||lift.DoorAmount<.08f) break;
+                phase = Phase.Showing;
                 elapsed = 0;
                 break;
             case Phase.Showing:
-                if(night.night==1&&player!=null&&lift.DoorsReady(1)&&lift.IsInside(player.transform))
+                if(night.night==1&&player!=null&&!lift.Moving&&lift.currentFloor==1&&lift.IsInside(player.transform))
                 {
                     phase=Phase.Finished;
                     story.LethalViolation("E01",retryPoint);
                     break;
                 }
-                if (elapsed >= 5f || !lift.DoorsReady(1))
+                if (elapsed >= 5f || lift.Moving||lift.DoorAmount<.02f)
                 {
                     if (lift.DoorsReady(1) && LiftAvailable(lift)) lift.CloseDoors();
                     phase = Phase.Finished;

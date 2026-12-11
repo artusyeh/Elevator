@@ -15,14 +15,14 @@ MonoBehaviour:
   assignments:
   - id: n5.lift
     time:
-    title: Check the elevator stops
-    location: "1F \u2192 6F"
-    description: Start at 1F. Use the cabin buttons to go up one floor at a time.
+    title: Check the lift and patrol the residential floors
+    location: "1F to 6F"
+    description: Check the lift one stop at a time from 1F. Walk the 3F and 5F corridors from the room doors to the stair landing.
     status: 3
     reportReference:
     reportSource: Shift handover
     requiredForCloseout: 1
-    checksInAnyOrder: 0
+    checksInAnyOrder: 1
     revealSignal:
     prerequisiteTasks: []
     requiredItems: []
@@ -32,6 +32,20 @@ MonoBehaviour:
         kind: 0
         target: n5.lift.walked
         value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n5.patrol.3
+      interaction:
+        kind: 0
+        target: n5.patrol.3
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n5.patrol.5
+      interaction:
+        kind: 0
+        target: n5.patrol.5
         checkCurrentStateOnEnter: 0
       requiredSignals: []
       actions: []
@@ -131,9 +145,9 @@ MonoBehaviour:
     onCompletion: []
   - id: n5.basement
     time:
-    title: Inspect the B1 booster pumps
+    title: Inspect the B1 equipment and booster pumps
     location: "B1 \xB7 Water-pump room"
-    description: Borrow the Maintenance key. Enter the water-pump room off the B1
+    description: Borrow the Maintenance key and check the main breaker. Enter the water-pump room off the B1
       service corridor, inspect the twin booster pumps, photograph both pump housings
       and their pipe connections, then return upstairs.
     status: 3
@@ -145,6 +159,14 @@ MonoBehaviour:
     prerequisiteTasks: []
     requiredItems: []
     requirements:
+    - id: n5.basement.checked
+      interaction:
+        kind: 0
+        target: n5.basement.checked
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
     - id: n5.basement.inspected
       interaction:
         kind: 0
@@ -208,6 +230,78 @@ MonoBehaviour:
       interaction:
         kind: 0
         target: n5.doorway.physical
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n5.306
+    time:
+    title: "Investigate the washer"
+    location: "3F / Room 306"
+    description: "Photograph the disconnected machine in the laundry room."
+    status: 3
+    reportReference:
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 1
+    revealSignal:
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: photo.evidence.n5.306
+      interaction:
+        kind: 0
+        target: photo.evidence.n5.306
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n5.404
+    time:
+    title: "Follow up on the ceiling damage"
+    location: "4F / Room 404"
+    description: "Management has authorized entry. Photograph the ceiling damage."
+    status: 3
+    reportReference:
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 1
+    revealSignal:
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: photo.evidence.n5.404
+      interaction:
+        kind: 0
+        target: photo.evidence.n5.404
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n5.storm
+    time:
+    title: "Check the storm damage"
+    location: "Alley / Security office"
+    description: "Inspect the fallen vending machine on arrival, or read the damage note in the office."
+    status: 3
+    reportReference:
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 1
+    revealSignal:
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n5.storm.checked
+      interaction:
+        kind: 0
+        target: n5.storm.checked
         value:
         checkCurrentStateOnEnter: 0
       requiredSignals: []

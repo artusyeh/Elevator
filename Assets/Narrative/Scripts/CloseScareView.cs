@@ -47,6 +47,7 @@ internal sealed class CloseScareView : MonoBehaviour
         if(model==null){Clear();return false;}
         stage.SetActive(false);
         subject=Instantiate(model,stage.transform,false);
+        if(model==aki)AlleyStudy.AkiPlayerVisual.MatchPlayerScale(subject.transform);
         subject.transform.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
         subject.name="Isolated scare character";
         foreach(var behaviour in subject.GetComponentsInChildren<MonoBehaviour>(true))behaviour.enabled=false;

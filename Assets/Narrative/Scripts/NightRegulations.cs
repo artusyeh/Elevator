@@ -22,13 +22,13 @@ public static class NightRegulations
             ("Former guard", "Leave the previous security guard's personal belongings where they are.")
         },
         2 => new (string, string)[] {
-            ("Protective materials", Protection),
+            ("Protective materials", "Leave existing protective salt and paper charms in place. Replace any that are missing."),
             ("Elevator stoppage", Rotation),
             ("Following footsteps", "If you hear footsteps behind you, do not turn around. Maintain your walking pace."),
             ("Staircase", "Always walk backward when ascending or descending the stairs."),
             ("Reception knocks", "Residents normally knock three times. If you hear four knocks, do not acknowledge them."),
             ("Disconnected washer", "If a washing machine continues operating after being disconnected, do not open its lid."),
-            ("Time checks", "If someone inside the elevator asks for the time, do not check your phone.")
+            ("Time checks", "If an unfamiliar passenger asks for the time inside the elevator, do not check your phone.")
         },
         3 => new (string, string)[] {
             ("Protective materials", Protection),

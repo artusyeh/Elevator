@@ -739,7 +739,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   visual: {fileID: 5738416659987270506}
   screen: {fileID: 2903992074936366371}
-  raisedPosition: {x: 0, y: -0.009, z: 0.17}
+  raisedPosition: {x: 0, y: -0.0085, z: 0.159}
   loweredPosition: {x: 0.19, y: -0.23, z: 0.24}
   flashlightPosition: {x: 0.16, y: -0.145, z: 0.24}
   raisedRotation: {x: 0, y: 0, z: 0}

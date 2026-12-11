@@ -125,7 +125,7 @@ MonoBehaviour:
   - id: work
     title: Patrol the building
     objective: Patrol the building
-    guidance: Check the upper corridor and the office protection.
+    guidance: Start with the corridor outside 503. Use the Tasks list to check what still needs a photograph or follow-up.
     supervisorMessage:
     protagonistDialogue:
     nextStepId: report
@@ -147,8 +147,7 @@ MonoBehaviour:
     - kind: 0
       target: Supervisor
       completionId: n6.patrol
-      text: The stair and lift routes both work. The 5F residents are still reporting
-        footsteps by the door.
+      text: The stairs and lift are both in service. Start outside 503. Take a photo of the doorway for the report and check back in at the office.
       number: 0
       value: 0
       circuit: {fileID: 0}

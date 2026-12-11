@@ -32,8 +32,27 @@ internal sealed class LateNightAlley : MonoBehaviour
             .Where(light=>light!=null).ToArray();
         alley.PrepareLamps();
         alley.RestoreCollapsedMachine(scene);
+        if(story.state.night==5&&alley.vending!=null)alley.BindStormInspection();
         if(story.state.night==7)alley.soundscape?.SetEncounterGain(.28f);
         return alley;
+    }
+
+    void BindStormInspection()
+    {
+        var marker=new GameObject("Inspect the fallen vending machine");
+        marker.transform.SetParent(transform,false);
+        marker.transform.position=vending.position+Vector3.up*.42f;
+        var collider=marker.AddComponent<BoxCollider>();
+        collider.size=new Vector3(1.35f,.92f,.74f);
+        collider.isTrigger=true;
+        var target=marker.AddComponent<NightTwoInteraction>();
+        target.Prompt="Inspect the fallen vending machine";
+        target.Available=()=>story.CurrentId=="arrival"&&!story.Has("n5.storm.checked");
+        target.Action=()=>{
+            story.AddRecord("Storm damage · Alley","The machine has fallen forward into the roadway. The pavement and the main entrance are passable.");
+            story.Emit("n5.storm.checked");
+            story.PlayLegacyDialogue("Aki","It's still lying in the road. I’ll put it in the report.",2.7f);
+        };
     }
 
     void PrepareLamps()

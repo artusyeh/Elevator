@@ -5,7 +5,7 @@ using UnityEngine;
 internal sealed partial class NightThreeScene
 {
     static readonly Vector3 flat404=new Vector3(1.80f,8.74f,5.05f);
-    static readonly Vector3 infantSource=new Vector3(1.91f,9.32f,7.91f);
+    static readonly Vector3 infantSource=new Vector3(2.75f,9.32f,5.05f);
     static readonly Vector3 regularDoor=new Vector3(-1.94f,5.80f,5.05f);
     static readonly Vector3 mailboxes=new Vector3(1.50f,.04f,3.2f);
     NarrativeActor sato,yuri,passenger;
@@ -14,7 +14,6 @@ internal sealed partial class NightThreeScene
     bool satoAnswering,yuriAnswering,noiseAnswering;
     bool yuriTrip,passengerTrip,yuriNearDoor,passengerAboard,passengerFastTalk;
     float infantReadyAt,liftEntryReadyAt,passengerEndedAt,passengerBoardedAt;
-    Vector3 infantStart;
     bool vacantVoiceActive;
     string vacantVoiceRetry;
     AudioSource cry,breath;
@@ -53,7 +52,12 @@ internal sealed partial class NightThreeScene
             var at=vacantDoorway.position;
             var reply=AddTarget("Answer the voice behind 502",at-Vector3.right*Mathf.Sign(at.x)*.20f+Vector3.up*1.18f,
                 new Vector3(.25f,.8f,.63f),()=>vacantVoiceActive,AnswerVacantRoom);
-            vacantLock?.BindKnock(reply);
+            var check=AddTarget("Check the latch at Room 502",reply.transform.position,new Vector3(.25f,.8f,.63f),
+                ()=>AtWork&&!vacantVoiceActive&&Has("n3.register.seen")&&!Has("n3.records.reported")&&
+                    !Has("n3.records.bypassed"),()=>{
+                        EmitEarly502Inspection();
+                    });
+            vacantLock?.BindKnock(reply,check);
         }
         noiseEntrance?.SetKnockFeedback(()=>
             Has("n3.404.first")&&!Has("horror.complete.n3.infant")?
@@ -92,15 +96,17 @@ internal sealed partial class NightThreeScene
         root.transform.SetParent(transform,false);root.transform.position=position;
         var art=Instantiate(model,root.transform,false);art.name=name+" model";
         foreach(var c in art.GetComponentsInChildren<Collider>())c.enabled=false;
+        bool isSato=resource=="Sato";
+        if(isSato){height=SatoAppearance.Height;SatoAppearance.Fit(art,root.transform);}
         var bounds=BoundsOf(art);
-        art.transform.localScale*=height/Mathf.Max(.05f,bounds.size.y);
+        if(!isSato)art.transform.localScale*=height/Mathf.Max(.05f,bounds.size.y);
         bounds=BoundsOf(art);
         art.transform.position+=new Vector3(position.x-bounds.center.x,position.y-bounds.min.y,position.z-bounds.center.z);
         var capsule=root.AddComponent<CharacterController>();
-        capsule.radius=.17f;capsule.height=height;capsule.center=Vector3.up*height*.5f;
+        capsule.radius=isSato?.205f:.17f;capsule.height=height;capsule.center=Vector3.up*height*.5f;
         capsule.stepOffset=.22f;capsule.skinWidth=.025f;
         var actor=root.AddComponent<NarrativeActor>();
-        actor.model=art;actor.arrivedSignal="";actor.speed=1.02f;actor.turnSpeed=210;
+        actor.model=art;actor.arrivedSignal="";actor.speed=isSato?.84f:1.02f;actor.turnSpeed=210;
         return actor;
     }
 
@@ -272,7 +278,11 @@ internal sealed partial class NightThreeScene
         story.Presentation.Say("Behind Room 502","Aki? Wait. It's me.",3.2f);
         vacantVoiceActive=true;
         for(float time=0;time<17f&&Near(door,4.2f)&&!story.FatalSequenceActive;time+=Time.deltaTime)
+        {
+            if(Mathf.Sign(door.x)*(Position.x-door.x)>.36f&&Mathf.Abs(Position.z-door.z)<.61f)
+            {AnswerVacantRoom();break;}
             yield return null;
+        }
         vacantVoiceActive=false;
         if(!story.FatalSequenceActive)Mark("n3.502.voice.done");
     }
@@ -284,37 +294,40 @@ internal sealed partial class NightThreeScene
         story.LethalViolation("G01",vacantVoiceRetry);
     }
 
+    void EmitEarly502Inspection()
+    {
+        Mark("n3.records.bypassed");
+        story.ModerateViolation("O03");
+    }
+
     IEnumerator InfantCry()
     {
         Stage="Crying in corridor";
-        infantStart=Position;
         cry=Sound("Crying beyond residential door",infantSource,media?.infant,.10f,11,true);
         if(cry!=null)
         {
             var filter=cry.gameObject.AddComponent<AudioLowPassFilter>();filter.cutoffFrequency=2200;
         }
         story.PlayDialogue("n3.infant");
-        for(float t=0;t<32&&story.ActiveRuleId=="n3.infant";t+=Time.deltaTime)
+        var door=noiseEntrance?.entrance;
+        var gate=noiseEntrance?.gate;
+        bool accessLocked=noiseEntrance!=null&&noiseEntrance.locked;
+        bool wasLocked=door!=null&&door.locked,gateLocked=gate!=null&&gate.locked;
+        if(noiseEntrance!=null)noiseEntrance.locked=false;
+        if(door!=null)door.locked=false;
+        if(gate!=null)gate.locked=false;
+        for(float t=0;t<32&&story.ActiveRuleId=="n3.infant"&&!story.FatalSequenceActive;t+=Time.deltaTime)
         {
             float distance=Vector3.Distance(Position,AtFloor(infantSource,4));
             if(cry!=null)cry.volume=NarrativeSfx.Level(Mathf.Lerp(.10f,.46f,Mathf.Clamp01(t/5.5f)));
-            bool close=distance<1.36f;
-            float startDistance=Vector3.Distance(infantStart,AtFloor(infantSource,4));
-            if(t>2.4f&&close&&distance<startDistance-.34f&&!Has("n3.infant.violation"))
+            if(Floor==4&&Position.x>2.18f&&Mathf.Abs(Position.z-flat404.z)<.83f)
                 story.Publish(StoryEventKind.Interaction,"n3.infant.approach");
-            if(Has("n3.infant.violation"))
-            {
-                Stage="Cry behind Aki";
-                StopSource(ref cry);
-                yield return new WaitForSeconds(.33f);
-                var back=Vector3.ProjectOnPlane(Eye.forward,Vector3.up).normalized;
-                cry=Sound("Crying close behind",Position-back*.78f+Vector3.up*.7f,media?.infant,.60f,8,true);
-                yield return new WaitForSeconds(2.1f);
-                break;
-            }
             if(t>1.7f&&(Floor!=4||distance>4.65f))break;
             yield return null;
         }
+        if(door!=null&&wasLocked)door.SetLocked(true);
+        if(gate!=null&&gateLocked){gate.open=false;gate.locked=true;}
+        if(noiseEntrance!=null)noiseEntrance.locked=accessLocked;
         if(cry!=null)
         {
             float initial=cry.volume;

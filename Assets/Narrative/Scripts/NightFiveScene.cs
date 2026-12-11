@@ -77,13 +77,7 @@ internal sealed partial class NightFiveScene : MonoBehaviour
                 var resident=Instantiate(model,transform);
                 resident.name="Mrs. Sato · Night V";
                 resident.transform.position=satoDoor.transform.position;
-                var renderers=resident.GetComponentsInChildren<Renderer>();
-                if(renderers.Length>0)
-                {
-                    var bounds=renderers[0].bounds;
-                    foreach(var renderer in renderers)bounds.Encapsulate(renderer.bounds);
-                    resident.transform.localScale*=1.55f/Mathf.Max(.15f,bounds.size.y);
-                }
+                SatoAppearance.Fit(resident,resident.transform);
                 foreach(var collider in resident.GetComponentsInChildren<Collider>())collider.enabled=false;
                 resident.SetActive(false);
                 sato=resident.transform;
@@ -114,6 +108,28 @@ internal sealed partial class NightFiveScene : MonoBehaviour
                 ()=>{officeCharm.SetActive(true);Mark("charm.placed");FinishProtection();});
         }
         BindAdditionalWork();
+        var desk=story.Binding("office.door")?.transform;
+        if(desk!=null)
+            Target("Review the storm damage note",desk.position+Vector3.left*.66f+Vector3.up*1.34f,
+                ()=>story.Working&&!NarrativeWork.Finished(story.state,"n5.storm"),()=>{
+                    if(!Has("storm.checked"))
+                        story.AddRecord("Storm damage · Alley","The vending machine fell into the roadway during the storm. Damage photographed by the daytime staff. Keep the side of the street clear.");
+                    Mark("storm.checked");
+                });
+        var breaker=GameObject.Find("Main Breaker");
+        if(breaker!=null)
+        {
+            var panel=breaker.GetComponentInChildren<Collider>();
+            var point=panel!=null?panel.bounds.center:breaker.transform.position;
+            var check=Target("Inspect the basement equipment",point,
+                ()=>story.Working&&!Has("basement.checked"),()=>{
+                    story.AddRecord("B1 equipment check","The main breaker is holding after the outage. No further electrical work was authorized.");
+                    Mark("basement.checked");
+                    story.PlayLegacyDialogue("Aki","The main breaker's holding. I'll put that in the report.",3.2f);
+                });
+            var volume=check.GetComponent<BoxCollider>();
+            volume.size=new Vector3(.60f,.68f,.55f);
+        }
         if(lift!=null)
         {
             lift.CabinFloorRequested=OnFloorRequested;
@@ -182,7 +198,8 @@ internal sealed partial class NightFiveScene : MonoBehaviour
             }
             return;
         }
-        bool closing=story.WorkInteractionsAvailable&&lift!=null&&lift.HasPower&&!lift.EmergencyHold&&!Has("lift.walked");
+        bool closing=story.WorkInteractionsAvailable&&lift!=null&&lift.HasPower&&!lift.EmergencyHold&&!Has("lift.walked")&&
+            !lift.StoryInControl&&lift.CanServiceCabin;
         if(stormDoor!=null&&closing!=stormDoorHeld)
         {
             stormDoorHeld=closing;
@@ -220,7 +237,7 @@ internal sealed partial class NightFiveScene : MonoBehaviour
         if(activeId=="entries")return true;
         if(!Has("lift.walked")&&floor>lift.currentFloor&&lift.currentFloor>0)
         {
-            int target=Math.Max(1,lastStop)+1;
+            int target=NextInspectionStop();
             if(floor!=target||lift.currentFloor!=target-1)
             {
                 story.Presentation.Notify(lift.currentFloor==target-1?$"Select {target}F next.":
@@ -234,10 +251,16 @@ internal sealed partial class NightFiveScene : MonoBehaviour
         return false;
     }
 
+    int NextInspectionStop()
+    {
+        for(int floor=Math.Max(2,lastStop+1);floor<=6;floor++)if(!Has("lift.stop."+floor))return floor;
+        return 6;
+    }
+
     void OnLiftArrived(int floor)
     {
         if(!story.WorkInteractionsAvailable||player==null||!lift.IsInside(player.transform))return;
-        if(cabinRouteArmed&&!Has("lift.walked")&&floor==Math.Max(1,lastStop)+1)
+        if(cabinRouteArmed&&!Has("lift.walked")&&floor==NextInspectionStop())
         {
             cabinRouteArmed=false;
             lastStop=floor;
@@ -323,7 +346,9 @@ internal sealed partial class NightFiveScene : MonoBehaviour
         if(!lift.IsInside(player.transform))yield break;
         Stage="The cabin passes B1";
         story.Presentation.ClearCinematicNotices();
+        var retry=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before the lift travelled below B1");
         lift.HoldForPowerFailure();
+        lift.ForbiddenCabinControl=()=>story.LethalViolation("E03",retry);
         float original=lift.cabin.position.y;
         lift.SetCinematicDoors(0);
         lowerLanding=BuildLowerLanding(original-2f*ElevatorController.FloorHeight);
@@ -361,7 +386,7 @@ internal sealed partial class NightFiveScene : MonoBehaviour
         lowerLanding=null;
         lift.SetCinematicDoors(null);
         lift.ResumeAtNearestLanding();
-        Mark("b2.ended");
+        if(!story.FatalSequenceActive)Mark("b2.ended");
     }
 
     GameObject BuildLowerLanding(float level)

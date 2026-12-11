@@ -158,7 +158,7 @@ public sealed class PhoneCameraApp : MonoBehaviour
         {
             RenderCamera(capture,true);
             Album.AddCapture(capture,evidence,evidence?.Task=="n3.yuri"?"02:13 AM":null);
-            if(anomaly!=null&&evidence?.Task=="n7.record")
+            if(anomaly!=null&&evidence?.Task=="n7.protection")
             {
                 anomaly.transform.position+=anomaly.transform.right*.33f;
                 anomaly.transform.localScale*=1.13f;

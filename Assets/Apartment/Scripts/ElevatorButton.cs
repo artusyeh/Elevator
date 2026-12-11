@@ -18,8 +18,9 @@ public sealed class ElevatorButton : MonoBehaviour, IInteractionTarget
     {
         var lift=Lift;
         return isActiveAndEnabled&&lift!=null&&
-            (action!=Action.Floor||lift.HasPower&&!lift.EmergencyHold||lift.AcceptsEmergencyFloor(floor)&&source!=null&&lift.IsInside(source.transform))&&
-            (action!=Action.Close||lift.HasPower)&&((action!=Action.Open&&action!=Action.Close)||lift.CanOperateDoors);
+            (action!=Action.Floor||!lift.EmergencyHold||source!=null&&lift.IsInside(source.transform))&&
+            (action!=Action.Close||lift.HasPower)&&((action!=Action.Open&&action!=Action.Close)||lift.CanOperateDoors||
+                lift.ForbiddenCabinControl!=null&&source!=null&&lift.IsInside(source.transform));
     }
     public void Interact(InteractionScanner source){if(CanInteract(source))Press();}
     MaterialPropertyBlock block;
@@ -32,7 +33,14 @@ public sealed class ElevatorButton : MonoBehaviour, IInteractionTarget
         var lift=Lift;
         if(lift!=null)
         {
-            if(action==Action.Floor){if(lift.CabinFloorRequested?.Invoke(floor)!=true)lift.RequestCabinFloor(floor);}
+            if(action!=Action.Call&&lift.ForbiddenCabinControl!=null)lift.ForbiddenCabinControl.Invoke();
+            else if(action is Action.Floor or Action.Call&&!lift.HasPower&&!lift.EmergencyHold)
+                StoryDirector.Active?.Presentation.Notify("The elevator has no power.");
+            else if(action==Action.Floor)
+            {
+                if(lift.EmergencyHold)lift.RequestCabinFloor(floor);
+                else if(lift.CabinFloorRequested?.Invoke(floor)!=true)lift.RequestCabinFloor(floor);
+            }
             else if(action==Action.Call)lift.RequestFloor(floor);
             else if(action==Action.Open)lift.OpenDoors();
             else if(action==Action.Close)lift.CloseDoors();

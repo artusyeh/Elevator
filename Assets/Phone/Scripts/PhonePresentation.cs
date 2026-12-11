@@ -6,7 +6,7 @@ public sealed class PhonePresentation : MonoBehaviour
 {
     public Transform visual;
     public CanvasGroup screen;
-    public Vector3 raisedPosition=new Vector3(0,-.009f,.17f);
+    public Vector3 raisedPosition=new Vector3(0,-.0085f,.159f);
     public Vector3 loweredPosition=new Vector3(.19f,-.23f,.24f);
     public Vector3 flashlightPosition=new Vector3(.16f,-.145f,.24f);
     public Vector3 raisedRotation=Vector3.zero;

@@ -84,11 +84,10 @@ internal sealed class RemoteSurveillance : MonoBehaviour
 
         tile=Instantiate(original.gameObject,home,false);
         tile.name="Security App Shortcut";
-        ((RectTransform)tile.transform).anchoredPosition=new Vector2(-230,-245);
         tile.GetComponent<PhoneNavigationButton>().page=PhoneApplications.Page.Surveillance;
         caption=Instantiate(text.gameObject,home,false);
         caption.name="Security App Name";
-        ((RectTransform)caption.transform).anchoredPosition=new Vector2(-230,-365);
+        apps.PlaceSecondRowShortcut((RectTransform)tile.transform,(RectTransform)caption.transform);
         caption.GetComponent<Text>().text="Security";
 
         panel=Instantiate(gallery,gallery.transform.parent,false);

@@ -32,13 +32,12 @@ internal sealed class ResidentsPhonePage : MonoBehaviour
         if(cameraTile==null||cameraName==null||gallery==null)return;
         tile=Instantiate(cameraTile.gameObject,home,false);
         tile.name="Residents App Shortcut";
-        ((RectTransform)tile.transform).anchoredPosition=new Vector2(-230,-245);
         tile.GetComponent<PhoneNavigationButton>().page=PhoneApplications.Page.Residents;
         var icon=tile.transform.Find("Camera Symbol")?.GetComponent<PhoneIcon>();
         if(icon!=null){icon.symbol=PhoneIcon.Symbol.Directory;icon.SetVerticesDirty();}
         caption=Instantiate(cameraName.gameObject,home,false);
         caption.name="Residents App Name";
-        ((RectTransform)caption.transform).anchoredPosition=new Vector2(-230,-365);
+        apps.PlaceSecondRowShortcut((RectTransform)tile.transform,(RectTransform)caption.transform);
         caption.GetComponent<Text>().text="Residents";
 
         var panel=Instantiate(gallery,gallery.transform.parent,false);

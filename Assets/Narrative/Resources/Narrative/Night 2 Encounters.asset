@@ -74,7 +74,7 @@ MonoBehaviour:
       threshold: 0.12
       holdSeconds: 3.2
       graceSeconds: 1.2
-      penalty: 0
+      penalty: 1
       corruption: -1
       effect: 3
       intensity: 0.45
@@ -128,8 +128,9 @@ MonoBehaviour:
       target: n2.washer.lid
       response: 
       threshold: 110
-      penalty: 1
+      penalty: 2
       corruption: -1
+      deathVariant: G05
       repeatAfter: 0
       effect: 3
       intensity: 0.36

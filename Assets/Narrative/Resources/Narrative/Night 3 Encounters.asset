@@ -65,8 +65,9 @@ MonoBehaviour:
       target: n3.infant.approach
       response: 
       threshold: 110
-      penalty: 1
+      penalty: 2
       corruption: -1
+      deathVariant: C03
       repeatAfter: 0
       effect: 3
       intensity: 0.39
@@ -256,8 +257,9 @@ MonoBehaviour:
       target: n3.white.watch
       response: 
       threshold: 110
-      penalty: 1
+      penalty: 2
       corruption: -1
+      deathVariant: O01
       repeatAfter: 0
       effect: 3
       intensity: 0.39
@@ -281,8 +283,9 @@ MonoBehaviour:
       target: n3.white.zoom
       response: 
       threshold: 110
-      penalty: 1
+      penalty: 2
       corruption: -1
+      deathVariant: O01
       repeatAfter: 0
       effect: 3
       intensity: 0.39
@@ -306,8 +309,9 @@ MonoBehaviour:
       target: n3.white.return
       response: 
       threshold: 110
-      penalty: 1
+      penalty: 2
       corruption: -1
+      deathVariant: O01
       repeatAfter: 0
       effect: 3
       intensity: 0.39
@@ -366,7 +370,7 @@ MonoBehaviour:
       target: n3.officefeed.watch
       response: 
       threshold: 110
-      penalty: 1
+      penalty: 2
       corruption: -1
       deathVariant: O01
       repeatAfter: 0
@@ -427,8 +431,9 @@ MonoBehaviour:
       target: n3.register.write
       response: 
       threshold: 110
-      penalty: 1
+      penalty: 2
       corruption: -1
+      deathVariant: O03
       repeatAfter: 0
       effect: 3
       intensity: 0.39

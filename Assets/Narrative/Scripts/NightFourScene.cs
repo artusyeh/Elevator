@@ -384,8 +384,9 @@ internal sealed partial class NightFourScene : MonoBehaviour
         var instance=Instantiate(asset,transform);
         instance.name=resource+" · Night IV";
         instance.transform.position=point;
+        if(resource=="Sato")SatoAppearance.Fit(instance,instance.transform);
         var bounds=VisualBounds(instance);
-        instance.transform.localScale*=height/Mathf.Max(.1f,bounds.size.y);
+        if(resource!="Sato")instance.transform.localScale*=height/Mathf.Max(.1f,bounds.size.y);
         bounds=VisualBounds(instance);
         instance.transform.position+=point-new Vector3(bounds.center.x,bounds.min.y,bounds.center.z);
         DisableCollisions(instance);

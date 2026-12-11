@@ -89,17 +89,19 @@ internal sealed partial class NightTwoScene
         actor.transform.position=at;
         var model=Model(asset,actor.transform,asset+" model");
         if(model==null){Destroy(actor);return null;}
+        bool isSato=asset=="Sato";
+        if(isSato){meters=SatoAppearance.Height;SatoAppearance.Fit(model,actor.transform);}
         var bounds=RenderBounds(model);
-        model.transform.localScale*=meters/Mathf.Max(.01f,bounds.size.y);
+        if(!isSato)model.transform.localScale*=meters/Mathf.Max(.01f,bounds.size.y);
         bounds=RenderBounds(model);
         model.transform.position+=new Vector3(at.x-bounds.center.x,at.y-bounds.min.y,at.z-bounds.center.z);
         var capsule=actor.AddComponent<CharacterController>();
-        capsule.height=meters;capsule.radius=.18f;capsule.center=Vector3.up*meters*.5f;
+        capsule.height=meters;capsule.radius=isSato?.205f:.18f;capsule.center=Vector3.up*meters*.5f;
         capsule.stepOffset=.20f;capsule.skinWidth=.025f;
         var resident=actor.AddComponent<NarrativeActor>();
         resident.model=model;
         resident.arrivedSignal="";
-        resident.speed=1.05f;
+        resident.speed=isSato?.84f:1.05f;
         resident.turnSpeed=230;
         return resident;
     }

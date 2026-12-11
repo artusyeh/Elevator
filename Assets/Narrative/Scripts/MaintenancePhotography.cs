@@ -63,21 +63,23 @@ internal static class MaintenancePhotography
                 instructions:"On 3F, stand in the corridor facing the stairwell doorway. Frame the door and its frame. This photo can be taken before or after the elevator-stop check."),
             new("n5.protection","salt line outside the 1F security office",()=>Named(ProtectiveSalt.OfficeLineName),Vector3.up*.025f,after:"n5.office.protected",
                 instructions:"Install Mrs. Sato's salt and paper charm first. From the lobby side of the office doorway, aim down and photograph the salt line on the floor."),
-            new("n5.404","ceiling scratches inside Room 404",()=>Named("Room 404 damage"),Vector3.zero,required:false,
+            new("n5.404","ceiling scratches inside Room 404",()=>Named("Room 404 damage"),Vector3.zero,
                 instructions:"After management authorizes access, enter Room 404 and aim up at the scratched ceiling. Photograph the damage before leaving."),
-            new("n5.306","running washer drum inside Room 306",()=>Named("Washer photographic anomaly"),Vector3.zero,required:false,
+            new("n5.306","running washer drum inside Room 306",()=>Named("Washer photographic anomaly"),Vector3.zero,
                 instructions:"Enter Room 306 and frame the front of the disconnected washing machine, including its drum, while it is running. Take the photo before inspecting the stopped machine.")},
         new Evidence[]{
             new("n6.patrol","Room 503 entrance gate on 5F",()=>Room("503"),Vector3.up*.9f,
                 instructions:"On 5F, stand in the corridor opposite Room 503. Photograph its closed entrance gate and doorway. You can take this before or after the corridor inspection; leave the gate closed."),
             new("n6.office","salt line outside the 1F security office",()=>Named(ProtectiveSalt.OfficeLineName),Vector3.up*.025f,
-                instructions:"From the lobby side of the security office doorway, aim down at the salt line on the floor. Photograph the intact line; also inspect the salt and paper charms for the assignment.")},
+                instructions:"From the lobby side of the security office doorway, aim down at the salt line on the floor. Photograph the intact line; also inspect the salt and paper charms for the assignment."),
+            new("n6.404","ceiling damage in Room 404",()=>Named("Room 404 damage"),Vector3.zero,after:"n6.window.seen",
+                instructions:"After the office window encounter, enter Room 404 and photograph the damaged ceiling.")},
         new Evidence[]{
             new("n7.vacant","scratched ceiling inside Room 404",()=>Named("Room 404 damage"),Vector3.zero,
                 instructions:"Borrow the 404 key from the office key board and unlock the outer gate on 4F. Inside 404, aim up at the cluster of ceiling scratches and photograph it, before or after inspecting the damage."),
             new("n7.landing","3F stairwell door",()=>Stair(3),Vector3.up*.92f,
                 instructions:"On 3F, stand in the corridor facing the stairwell doorway. Photograph the door and its frame, before or after inspecting the landing."),
-            new("n7.record","salt line outside the 1F security office",()=>Named(ProtectiveSalt.OfficeLineName),Vector3.up*.025f,
+            new("n7.protection","salt line outside the 1F security office",()=>Named(ProtectiveSalt.OfficeLineName),Vector3.up*.025f,
                 instructions:"Before submitting the final report, stand on the lobby side of the office doorway and aim down at the intact salt line. Photograph the salt on the floor; a CCTV image does not replace this photo.")}
     };
 
@@ -123,7 +125,7 @@ internal static class MaintenancePhotography
     internal static GameObject StageCapture(Camera camera,Evidence evidence,int night)
     {
         if(evidence==null||!((night==1&&evidence.Task=="light.4")||
-            evidence.Task is "n2.laundry" or "n3.yuri" or "n4.402" or "n5.lift" or "n6.office" or "n7.record"))return null;
+            evidence.Task is "n2.laundry" or "n3.yuri" or "n4.402" or "n5.lift" or "n6.office" or "n7.protection"))return null;
         var origin=camera.transform.position;
         var aim=evidence.Point-origin;
         if(night>=6&&TryStageCeilingPhotograph(camera,aim,out var ceilingFigure))return ceilingFigure;

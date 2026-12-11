@@ -30,7 +30,7 @@ public sealed class CctvChannel : MonoBehaviour
     float zoom=1,baseFieldOfView,baseOrthoSize;
     public void RenderFeed()
     {
-        if(!Powered)return;
+        if(!Powered||SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)return;
         if(Texture==null){Texture=new RenderTexture(width,height,16,RenderTextureFormat.ARGB32);Texture.name=location+" Feed";Texture.filterMode=FilterMode.Bilinear;Texture.Create();}
         cameraSource.enabled=false;
         cameraSource.aspect=(float)width/height;

@@ -18,6 +18,8 @@ internal sealed class HasshakuMotion
     readonly Quaternion[] previousRotations;
     readonly Vector3[] previousPositions;
     readonly Limb[] limbs;
+    readonly Vector3[] windowFootStarts=new Vector3[2],windowFootEnds=new Vector3[2];
+    readonly Quaternion[] windowFootRotations=new Quaternion[2];
     readonly Action<Vector3,bool> contactSound;
     AnimationClip current;
     float phase,fade;
@@ -67,7 +69,8 @@ internal sealed class HasshakuMotion
             var upper=Bone(hand?"UpperArm":"Thigh");
             var lower=Bone(hand?"Forearm":"Shin");
             var tip=Bone(hand?"Hand":"Foot");
-            return upper!=null&&lower!=null&&tip!=null?new Limb(upper,lower,tip,hand):null;
+            return upper!=null&&lower!=null&&tip!=null?new Limb(upper,lower,tip,hand,
+                hand?Bone("Middle01"):null,hand?Bone("Index01"):null,hand?Bone("Pinky01"):null,side=="R"):null;
         }
     }
 
@@ -83,14 +86,64 @@ internal sealed class HasshakuMotion
         var spine=joints.FirstOrDefault(bone=>bone.name=="DEF_Spine01");
         if(pelvis==null||spine==null)return;
 
+        spine.rotation=Quaternion.AngleAxis(26,Vector3.Cross(Vector3.up,facing))*spine.rotation;
+        LowerWithPlantedFeet(Mathf.Max(0,hat.bounds.max.y-ceiling));
+    }
+
+    internal void LowerWithPlantedFeet(float amount)
+    {
+        if(amount<=0)return;
+        var pelvis=joints.FirstOrDefault(bone=>bone.name=="DEF_Pelvis");
+        if(pelvis==null)return;
         var left=limbs[0];
         var right=limbs[1];
         var leftFoot=left?.Tip.position??Vector3.zero;
         var rightFoot=right?.Tip.position??Vector3.zero;
-        spine.rotation=Quaternion.AngleAxis(26,Vector3.Cross(Vector3.up,facing))*spine.rotation;
-        pelvis.position-=Vector3.up*Mathf.Max(0,hat.bounds.max.y-ceiling);
+        pelvis.position-=Vector3.up*amount;
         left?.Solve(leftFoot);
         right?.Solve(rightFoot);
+    }
+
+    internal void LeanWindowTorso(Vector3 facing,float degrees)
+    {
+        var spine=joints.FirstOrDefault(bone=>bone.name=="DEF_Spine01");
+        if(spine!=null)spine.rotation=Quaternion.AngleAxis(degrees,Vector3.Cross(Vector3.up,facing))*spine.rotation;
+    }
+
+    internal void BeginWindowTurn(Vector3 floor,Quaternion from,Quaternion toward)
+    {
+        float plantedHeight=Mathf.Min(limbs[0]?.Tip.position.y??floor.y,limbs[1]?.Tip.position.y??floor.y);
+        for(int i=0;i<2;i++)
+        {
+            var foot=limbs[i]?.Tip;
+            if(foot==null)continue;
+            windowFootStarts[i]=foot.position;
+            windowFootRotations[i]=foot.rotation;
+            var offset=new Vector3(i==0?-.22f:.23f,plantedHeight-floor.y,i==0?.10f:-.08f);
+            windowFootEnds[i]=floor+toward*offset;
+            limbs[i].WindowTurnRotation=toward*Quaternion.Inverse(from)*foot.rotation;
+        }
+    }
+
+    internal void PlaceWindowFeet(float leftStep,float rightStep,Vector3 facing)
+    {
+        for(int i=0;i<2;i++)
+        {
+            var limb=limbs[i];
+            if(limb==null)continue;
+            float step=i==0?leftStep:rightStep;
+            float progress=Mathf.SmoothStep(0,1,step);
+            var point=Vector3.Lerp(windowFootStarts[i],windowFootEnds[i],progress)+Vector3.up*(.115f*Mathf.Sin(Mathf.PI*step));
+            limb.Solve(point,facing);
+            limb.Tip.rotation=Quaternion.Slerp(windowFootRotations[i],limb.WindowTurnRotation,progress);
+        }
+    }
+
+    internal void BraceAtWindow(Vector3? ceiling,Vector3 sill,float highWeight,float lowWeight)
+    {
+        if(ceiling.HasValue)limbs[3]?.BracePalm(ceiling.Value,Vector3.up,Vector3.left,
+            new Vector3(.42f,-.35f,.85f),highWeight);
+        limbs[2]?.BracePalm(sill,Vector3.down,Vector3.back,new Vector3(.60f,.10f,-.85f),lowWeight);
     }
 
     internal void Sample(string name,float dt,float travel=0,float stride=0,bool loop=false,float? position=null)
@@ -187,17 +240,36 @@ internal sealed class HasshakuMotion
     sealed class Limb
     {
         readonly Transform upper,lower;
+        readonly Transform middle,index,pinky;
+        readonly bool right;
         internal readonly Transform Tip;
         internal readonly bool Hand;
         internal Vector3 Point;
         internal bool Planted;
-        internal Limb(Transform upper,Transform lower,Transform tip,bool hand)
-        {this.upper=upper;this.lower=lower;Tip=tip;Hand=hand;}
+        internal Quaternion WindowTurnRotation;
+        internal Limb(Transform upper,Transform lower,Transform tip,bool hand,Transform middle,Transform index,Transform pinky,bool right)
+        {
+            this.upper=upper;this.lower=lower;Tip=tip;Hand=hand;
+            this.middle=middle;this.index=index;this.pinky=pinky;this.right=right;
+        }
 
         internal bool CanReach(Vector3 point)=>Vector3.Distance(upper.position,point)<=
             Vector3.Distance(upper.position,lower.position)+Vector3.Distance(lower.position,Tip.position)-.005f;
 
-        internal void Solve(Vector3 point)
+        internal void BracePalm(Vector3 surface,Vector3 towardSurface,Vector3 alongSurface,Vector3 elbowBend,float weight)
+        {
+            if(weight<=0||middle==null||index==null||pinky==null)return;
+            var fingers=middle.position-Tip.position;
+            var normal=Vector3.Cross(fingers,index.position-pinky.position)*(right?1:-1);
+            if(normal.sqrMagnitude<.0000001f)return;
+            var align=Quaternion.LookRotation(alongSurface,towardSurface)*Quaternion.Inverse(Quaternion.LookRotation(fingers,normal));
+            var rotation=align*Tip.rotation;
+            var wrist=surface-align*(fingers*.58f)-towardSurface*.023f;
+            Solve(Vector3.Lerp(Tip.position,wrist,weight),elbowBend);
+            Tip.rotation=Quaternion.Slerp(Tip.rotation,rotation,weight);
+        }
+
+        internal void Solve(Vector3 point,Vector3? bendHint=null)
         {
             Vector3 hip=upper.position;
             Vector3 knee=lower.position;
@@ -208,7 +280,7 @@ internal sealed class HasshakuMotion
             if(ray.sqrMagnitude<.0001f||upperLength<.01f||lowerLength<.01f)return;
             Vector3 direction=ray.normalized;
             float distance=Mathf.Clamp(ray.magnitude,Mathf.Abs(upperLength-lowerLength)+.006f,upperLength+lowerLength-.006f);
-            Vector3 bend=Vector3.ProjectOnPlane(knee-hip,direction);
+            Vector3 bend=Vector3.ProjectOnPlane(bendHint??(knee-hip),direction);
             if(bend.sqrMagnitude<.0001f)return;
             float along=(upperLength*upperLength+distance*distance-lowerLength*lowerLength)/(2*distance);
             Vector3 hinge=hip+direction*along+bend.normalized*Mathf.Sqrt(Mathf.Max(0,upperLength*upperLength-along*along));

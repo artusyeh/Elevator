@@ -68,6 +68,13 @@ public sealed class PhoneApplications : MonoBehaviour
         anomalousCall=false;
     }
     public void GoHome(){Open(Page.Home);}
+    internal void PlaceSecondRowShortcut(RectTransform tile,RectTransform caption)
+    {
+        const float rowSpacing=260f;
+        var first=(RectTransform)whatsAppButton.transform;
+        tile.anchoredPosition=new Vector2(first.anchoredPosition.x,tile.anchoredPosition.y-rowSpacing);
+        caption.anchoredPosition=new Vector2(first.anchoredPosition.x,caption.anchoredPosition.y-rowSpacing);
+    }
     public void Activate(PhoneNavigationButton button)
     {
         switch(button.action)

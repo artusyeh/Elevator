@@ -41,6 +41,7 @@ public sealed class ElevatorController : MonoBehaviour
     bool previousPower=true;
     bool emergencyHold;
     internal System.Action<int> EmergencyFloorPressed;
+    internal System.Action ForbiddenCabinControl;
     internal System.Func<int,bool> CabinFloorRequested;
     internal bool AcceptsEmergencyFloor(int floor)=>emergencyHold&&floor==3&&EmergencyFloorPressed!=null;
     float? cinematicDoorAmount;
@@ -74,6 +75,7 @@ public sealed class ElevatorController : MonoBehaviour
         emergencyFloor=Mathf.Clamp(Mathf.RoundToInt(offset)+1,1,6);
         emergencyHold=false;
         EmergencyFloorPressed=null;
+        ForbiddenCabinControl=null;
     }
     internal void SetAuthoredHeight(float height)
     {
@@ -93,6 +95,7 @@ public sealed class ElevatorController : MonoBehaviour
     AlleyStudy.AlleyWalker Player=>cachedPlayer!=null?cachedPlayer:(cachedPlayer=Object.FindFirstObjectByType<AlleyStudy.AlleyWalker>());
     void Awake(){baseHeight=cabin.position.y-(currentFloor-1)*FloorHeight;TargetFloor=DisplayedFloor=currentFloor;RefreshDisplay();}
     public bool StoryInControl=>storyRequest>=0;
+    internal bool CanServiceCabin=>HasPower&&!emergencyHold&&cinematicDoorAmount==null;
     public bool DoorsReady(int floor)=>!Moving&&currentFloor==floor&&DoorAmount>=.995f;
     public bool HasPassenger(CharacterController body)=>passengers.Contains(body);
     internal bool IsCrossing(CharacterController body)=>crossing.Contains(body);
@@ -115,13 +118,14 @@ public sealed class ElevatorController : MonoBehaviour
     bool CanRequest(int floor)=>floor>=0&&floor<=6&&HasPower&&(floor!=0||basementAccess!=null&&basementAccess.CanEnter);
     public void RequestFloor(int floor)
     {
-        if(AcceptsEmergencyFloor(floor)){EmergencyFloorPressed?.Invoke(floor);return;}
-        if(!CanRequest(floor)||StoryInControl)return;
-        if(!Moving&&floor==currentFloor){wantOpen=true;return;}
-        requests[floor]=true;wantOpen=false;
+        if(!CanRequest(floor)||emergencyHold)return;
+        if(!StoryInControl&&!Moving&&floor==currentFloor){wantOpen=true;return;}
+        requests[floor]=true;
+        if(!StoryInControl)wantOpen=false;
     }
     internal void RequestCabinFloor(int floor)
     {
+        if(AcceptsEmergencyFloor(floor)){EmergencyFloorPressed?.Invoke(floor);return;}
         if(!Moving&&!emergencyHold&&!StoryInControl&&floor<currentFloor&&CanRequest(floor)&&
            Player!=null&&IsInside(Player.transform))
             cabinDescent=floor;

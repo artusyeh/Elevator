@@ -42,9 +42,7 @@ MonoBehaviour:
     time:
     title: Check the remote feed
     location: "1F \xB7 Security office"
-    description: Operate a monitor at the security office desk and verify a live
-      feed in the phone's Surveillance app. Photograph the deteriorating salt line
-      outside the office before submitting your final report.
+    description: Operate the desk monitor and verify a live feed in the phone's Surveillance app.
     status: 3
     reportReference:
     reportSource: Shift handover
@@ -149,6 +147,62 @@ MonoBehaviour:
       interaction:
         kind: 0
         target: n7.404.checked
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n7.protection
+    time:
+    title: "Document the office entrance"
+    location: "1F / Security office"
+    description: "Photograph the salt line from the lobby side for the final report."
+    status: 3
+    reportReference:
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 1
+    revealSignal:
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: photo.evidence.n7.protection
+      interaction:
+        kind: 0
+        target: photo.evidence.n7.protection
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n7.vacancy
+    time:
+    title: "Verify the vacant apartments"
+    location: "5F and 6F / Rooms 502 and 601"
+    description: "Check both doorways against the occupancy list."
+    status: 3
+    reportReference:
+    reportSource: Shift handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 1
+    revealSignal:
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n7.502.checked
+      interaction:
+        kind: 0
+        target: n7.502.checked
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n7.601.checked
+      interaction:
+        kind: 0
+        target: n7.601.checked
         value:
         checkCurrentStateOnEnter: 0
       requiredSignals: []

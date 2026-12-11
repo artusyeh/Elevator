@@ -16,6 +16,7 @@ internal sealed partial class LateNightCallbacks
     readonly List<(Collider collider,Renderer renderer,bool visible)> vacantWallSections=new();
     Material soot;
     bool report404,washerKnock;
+    float nextCeiling404;
     static readonly Vector3 Ceiling404=new(3.42f,11.37f,5.04f);
 
     void BindRoomPayoffs()
@@ -30,6 +31,12 @@ internal sealed partial class LateNightCallbacks
         if(room306!=null&&laundryDoor!=null)
             washer=room306.Cast<Transform>().Where(item=>item.name=="washing-machine")
                 .OrderBy(item=>Mathf.Abs(item.position.z-laundryDoor.transform.position.z)).FirstOrDefault();
+        if(night==5&&laundryDoor!=null)
+        {
+            laundryDoor.locked=false;
+            laundryDoor.entrance?.SetLocked(false);
+            if(laundryDoor.gate!=null)laundryDoor.gate.locked=false;
+        }
         if(night>=5&&washer!=null)BuildDisconnectedLead();
         if(night==5&&washer!=null&&Done("photo.evidence.n5.306"))
         {
@@ -50,7 +57,7 @@ internal sealed partial class LateNightCallbacks
             }
             ScratchMarks();
         }
-        if(night>=6||night==5&&Done("n5.404.report"))Authorize404Access();
+        if(night==6||night==5&&Done("n5.404.report"))Authorize404Access();
         if(night==7)
             Interaction("Inspect the ceiling damage in 404",Ceiling404-Vector3.up*.05f,new Vector3(.65f,.18f,.65f),
                 ()=>Available&&In404()&&!Done("n7.404.checked"),()=>
@@ -58,6 +65,8 @@ internal sealed partial class LateNightCallbacks
                     story.AddRecord("Room 404 · Final inspection","The apartment is vacant. Scratches and impact damage remain on the ceiling.");
                     Mark("n7.404.checked");
                 });
+        if(night==6&&room404Door!=null)
+            PhotoMarker("Room 404 damage",Ceiling404-Vector3.up*.09f,new Vector3(.43f,.028f,.30f));
         if(night==5&&Room502Mark!=null)
         {
             // A retry can resume after the bag inspection while Aki is still in
@@ -103,7 +112,8 @@ internal sealed partial class LateNightCallbacks
                 washerKnock=true;
                 Sound(Metal,washer.position+Vector3.up*.4f,.36f,6);
             }
-            if(night==6&&In404()&&Done("n6.window.seen")&&!Done("n6.404.reveal")&&story.CanStagePhysicalApparition)
+            if(night==6&&In404()&&Done("n6.window.seen")&&!Done("n6.404.reveal")&&story.CanStagePhysicalApparition&&
+                Time.time>=nextCeiling404&&story.MonsterAwayFrom(4))
                 Begin("n6.404.reveal",Ceiling404Encounter());
         }
     }
@@ -113,6 +123,7 @@ internal sealed partial class LateNightCallbacks
         if(room404Door?.entrance==null)return;
         room404Door.locked=false;
         room404Door.entrance.SetLocked(false);
+        if(room404Door.gate!=null)room404Door.gate.locked=false;
     }
 
     bool In404()=>Feet.x>2.23f&&Feet.x<5.1f&&Feet.y is >8.40f and <9.2f&&Feet.z is >3.58f and <6.52f;
@@ -213,6 +224,8 @@ internal sealed partial class LateNightCallbacks
         }
         if(practical!=null)practical.intensity=brightness;
         if(figure!=null)Destroy(figure.gameObject);
+        nextCeiling404=Time.time+7.5f;
+
         IEnumerator DropFrame(float t)
         {
             float blend=Mathf.SmoothStep(0,1,t/.76f);
@@ -242,11 +255,12 @@ internal sealed partial class LateNightCallbacks
             }
         }
         var inspection=belongings!=null?belongings.transform.position+Vector3.up*.20f:new Vector3(3.47f,11.90f,point.z-.65f);
-        Interaction("Inspect Yuri's bag",inspection,new Vector3(.42f,.42f,.42f),
+        Interaction("Examine the belongings in Room 502",inspection,new Vector3(.42f,.42f,.42f),
             ()=>Ready&&!Done("n5.502.bag.checked"),()=>
             {
                 story.AddRecord("Yuri's belongings in 502","Yuri's bag is inside the vacant apartment.");
                 Mark("n5.502.bag.checked");
+                Mark("n5.502.checked");
             });
         while(!Done("n5.502.bag.checked")&&!story.FatalSequenceActive)yield return null;
         if(story.FatalSequenceActive)yield break;

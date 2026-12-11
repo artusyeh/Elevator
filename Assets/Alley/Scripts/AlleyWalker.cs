@@ -210,6 +210,7 @@ namespace AlleyStudy
             Vector3 previous = transform.position;
             controller.Move(velocity * dt);
             GroundVelocity = dt > 0 ? Vector3.ProjectOnPlane((transform.position - previous) / dt, Vector3.up) : Vector3.zero;
+            StoryDirector.ObservePlayerStairs(this,previous,transform.position);
         }
     }
 }

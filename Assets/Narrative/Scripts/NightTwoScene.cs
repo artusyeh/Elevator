@@ -21,6 +21,9 @@ internal sealed partial class NightTwoScene : MonoBehaviour
     Transform yuriUpperArm,yuriForearm,yuriWrist;
     float paperReach;
     bool mountingPaper;
+    bool unknownTimeActive;
+    float timeQuestionEnds;
+    string timeQuestionRetry;
     Vector3 satoLatch;
     Transform charmUpperArm,charmForearm,charmWrist;
     float charmReach;
@@ -59,18 +62,40 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         RefreshApartmentState();
         if(story.Working)
         {
+            UpdateTimePassenger();
             UpdateYuri(p);
             UpdateLaundry(p);
-            bool stairsPreview=false;
-#if UNITY_EDITOR
-            stairsPreview=developmentEvent=="N2-BACKWARD";
-#endif
-            if(!UpdateBackwardStairs(p,displacement,dt,stairsPreview))UpdatePatrol(p);
+            UpdatePatrol(p);
             UpdateDisappearingMessage(p);
             if(story.FinishedWorkCount>=2&&CanScare&&!Has("n2.fourknocks.done")&&story.IsInArea("office.zone")&&
                 FindFirstObjectByType<OfficeDeskDuty>()?.Waiting==null)StartScare(FourKnocks());
         }
         if(story.CurrentId=="closeout")UpdateCloseout(dt);
+    }
+
+    void UpdateTimePassenger()
+    {
+        if(lift==null||Has("n2.time.done"))return;
+        bool inside=lift.IsInside(scan.transform);
+        if(!unknownTimeActive)
+        {
+            if(!inside||!lift.Moving||lift.EmergencyHold||!Has("n2.rotation.ended")||story.FinishedWorkCount==0||
+                passengers?.HasTrips==true||!CanScare||!Free)return;
+            timeQuestionRetry=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before the elevator passenger asked for the time");
+            unknownTimeActive=true;
+            timeQuestionEnds=Time.time+4.4f;
+            story.PlayLegacyDialogue("Passenger","Excuse me. Do you know what time it is?",3.4f);
+        }
+        else if(inside&&scan.phoneOpen)
+        {
+            unknownTimeActive=false;
+            story.LethalViolation("E01",timeQuestionRetry);
+        }
+        else if(!inside||Time.time>=timeQuestionEnds)
+        {
+            unknownTimeActive=false;
+            Mark("n2.time.done");
+        }
     }
 
     T[] Objects<T>() where T : Component =>
@@ -151,6 +176,16 @@ internal sealed partial class NightTwoScene : MonoBehaviour
             ()=>story.Working&&!Has("n2.charm.checked")&&!satoAnswering&&!ScarePlaying&&!story.RuleEncounterActive,CheckCharm);
         Target(transform,"Check the salt line",new Vector3(-1.60f,3.005f,2.26f),new Vector3(.42f,.21f,.65f),
             ()=>story.Working&&!Has("n2.salt.checked"),()=>Mark("n2.salt.checked"));
+        Target(transform,"Remove the paper charm",charm.position+Vector3.right*.075f,new Vector3(.13f,.24f,.16f),
+            ()=>story.Working&&Has("n2.charm.checked")&&!satoAnswering&&!story.RuleEncounterActive,()=>{
+                var retry=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before disturbing the protection at Room 201");
+                story.LethalViolation("G05",retry);
+            });
+        Target(transform,"Brush away the salt",new Vector3(-1.60f,3.005f,2.26f),new Vector3(.42f,.21f,.65f),
+            ()=>story.Working&&Has("n2.salt.checked")&&!satoAnswering&&!story.RuleEncounterActive,()=>{
+                var retry=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before disturbing the protection at Room 201");
+                story.LethalViolation("G05",retry);
+            });
         note=ProtectivePaper.Mount(transform,Vector3.zero);
         note.name="Mrs. Sato's ofuda";
         note.gameObject.SetActive(false);
@@ -224,6 +259,9 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         Quaternion straight=charm.rotation;
         charm.rotation=straight*Quaternion.AngleAxis(-21,Vector3.right);
         yield return new WaitForSeconds(3.15f);
+        while(story.Dialogue.Has("n2.sato.paper"))yield return null;
+        var appearance=sato.GetComponentInChildren<SatoAppearance>();
+        if(appearance!=null)appearance.LookingAtPlayer=false;
         sato.Follow(new[]{new Vector3(-1.43f,2.91f,2.36f)});
         for(float t=0;sato.Walking&&t<1.3f;t+=Time.deltaTime)yield return null;
         sato.StopWalking();
@@ -242,7 +280,7 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         }
         charmReach=0;
         Face(sato,WorkPosition);
-        while(story.Dialogue.Has("n2.sato.paper"))yield return null;
+        if(appearance!=null)appearance.LookingAtPlayer=true;
         if(Near(sato.transform.position,4f))yield return ResidentDoorway.Talk(story,"n2.sato.loose",sato.transform);
     }
 
@@ -421,9 +459,6 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         {
             timeQuestion=false;
             story.Dialogue.ResolvePhysicalResponse("phone");
-            Mark("n2.time.violation");
-            story.MinorViolation();
-            if(story.FatalSequenceActive)return;
             story.PlayOfficeDialogue(new DialogueEntry{id="n2.yuri.clock.live",priority=20,
                 lines=new[]{new DialogueLine{speaker="Aki",text="It's "+story.ClockText+"."},
                     new DialogueLine{speaker="Yuri",text="Thanks."}}},null,yuri.transform);

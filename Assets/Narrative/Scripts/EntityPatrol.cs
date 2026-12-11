@@ -2,7 +2,7 @@ using UnityEngine;
 
 internal sealed class EntityPatrol
 {
-    internal enum Mode { Roaming, Suspicious, Investigating, Searching, Chasing, Returning }
+    internal enum Mode { Roaming, Suspicious, Investigating, Searching, Chasing, Returning, Retreating }
     readonly HallwayEntity entity;
     Vector3[] route;
     readonly int night;
@@ -19,6 +19,10 @@ internal sealed class EntityPatrol
     int nextPoint;
     float lostSight, stateTime, pace, captureTime;
     Vector3 lastKnown,previousPlayer,searchOrigin;
+    Vector3 progressPosition,retreatTarget;
+    float stalledTime;
+    float reacquireAfter;
+    bool triedAlternateRetreat;
     bool sampledPlayer;
     int stairDirection;
     int pursuitTransitions,lastPursuitLanding=int.MinValue;
@@ -124,6 +128,27 @@ internal sealed class EntityPatrol
         ChangeRoute(new[]{new Vector3(22,.04f,58),new Vector3(0,.04f,58),new Vector3(0,.04f,0)});
     }
 
+    internal void FaceDoorwayWitness(InteractionScanner player)
+    {
+        if(!entity.CanSee(player,8,115))return;
+        lastKnown=player.transform.position;
+        Set(Mode.Suspicious);
+    }
+
+    internal void InvestigateDisturbance(Vector3 position)
+    {
+        if(State==Mode.Chasing)return;
+        lastKnown=position;
+        Set(Mode.Investigating);
+    }
+
+    internal void ClearReceptionApproach(Vector3 player)
+    {
+        if(State==Mode.Retreating&&retreatTarget.z>=7.5f)return;
+        BeginRetreat(player);
+        retreatTarget=new Vector3(.09f,Position.y,8.35f);
+    }
+
     internal void Tick(InteractionScanner player,bool protectedArea,float seconds,bool liftUnlocked=false)
     {
         if(entity==null||route.Length==0||Captured)return;
@@ -156,14 +181,25 @@ internal sealed class EntityPatrol
         }
         else recentTraversal=Mathf.Max(0,recentTraversal-seconds);
         var distance=Vector3.Distance(feet,Position);
+        if(State==Mode.Retreating)
+        {
+            Retreat(feet,seconds);
+            return;
+        }
+        if(protectedArea&&State is Mode.Chasing or Mode.Investigating or Mode.Suspicious)
+        {
+            BeginRetreat(feet);
+            return;
+        }
         var walker=player.GetComponent<AlleyStudy.AlleyWalker>();
         var flashlight=player.GetComponentInChildren<PhoneControls>(true)?.flashlight;
-        bool inRange=!protectedArea&&Mathf.Abs(feet.y-Position.y)<(stairArea?2.7f:1.24f);
+        bool canSense=!protectedArea&&Time.time>=reacquireAfter;
+        bool inRange=canSense&&Mathf.Abs(feet.y-Position.y)<(stairArea?2.7f:1.24f);
         bool sight=inRange&&entity.CanSee(player,DetectionRange*(flashlight?.IsOn==true?1.28f:1),67);
         SeesPlayer=sight;
         bool running=walker!=null&&(walker.GroundVelocity.magnitude>2.65f||
             horizontalTravel>Mathf.Max(.014f,2.65f*seconds)&&horizontalTravel<.43f);
-        bool stairSound=!protectedArea&&running&&stairs.HearStairs(Position,feet);
+        bool stairSound=canSense&&running&&stairs.HearStairs(Position,feet);
         bool sound=stairSound||inRange&&running&&distance<5.1f&&entity.CanSee(player,5.1f,180);
         if(sight||stairSound)
         {
@@ -211,13 +247,18 @@ internal sealed class EntityPatrol
             // during the loss-of-sight grace period, even if Aki doubles back.
             target=new Vector3(-.73f,Mathf.Round(stairs.Local(Position).y/2.9f)*2.9f,9.56f)+departureOrigin;
         }
-        if(protectedArea&&State==Mode.Chasing)Set(Mode.Searching);
         crawlAfterStairs=Mathf.Max(0,crawlAfterStairs-seconds);
 
         switch(State)
         {
             case Mode.Roaming:
             case Mode.Returning:
+                int firstPoint=nextPoint;
+                while(!stairs.CanRoamTo(Position,route[nextPoint]))
+                {
+                    nextPoint=(nextPoint+1)%route.Length;
+                    if(nextPoint==firstPoint)break;
+                }
                 if(Vector3.Distance(Position,route[nextPoint])<.30f)
                 {
                     nextPoint=(nextPoint+1)%route.Length;
@@ -240,7 +281,8 @@ internal sealed class EntityPatrol
                 {
                     // Wait for a real obstruction before skipping a waypoint.
                     // Turning at a landing or waiting for a leaf to clear is routine.
-                    nextPoint=(nextPoint+1)%route.Length;
+                    if(stairs.ContainsWorld(Position))BeginRetreat(feet);
+                    else nextPoint=(nextPoint+1)%route.Length;
                     blockedPatrolSeconds=0;
                 }
                 break;
@@ -307,11 +349,81 @@ internal sealed class EntityPatrol
                     riding=lift.IsInside(entity.transform);
                     if(riding)liftPosition=lift.cabin.position;
                 }
-                if(!chase&&(protectedArea||distanceToLastKnown()<.57f||stateTime>8f))Set(Mode.Searching);
+                if((chase||Vector3.Distance(target,Position)>.68f)&&IsStalled(seconds))
+                {
+                    BeginRetreat(feet);
+                    break;
+                }
+                if(!chase&&(protectedArea||distanceToLastKnown()<.57f||
+                    stateTime>(Mathf.Abs(target.y-Position.y)>1.6f?26f:8f)))Set(Mode.Searching);
                 break;
         }
 
         float distanceToLastKnown()=>Vector3.Distance(target,Position);
+    }
+
+    void BeginRetreat(Vector3 player)
+    {
+        Set(Mode.Retreating);
+        SeesPlayer=false;
+        stairDirection=0;
+        triedAlternateRetreat=false;
+        retreatTarget=RetreatDestination(player,false);
+    }
+
+    void Retreat(Vector3 player,float seconds)
+    {
+        stateTime+=seconds;
+        bool reached=Vector3.Distance(Position,retreatTarget)<.40f;
+        if(!reached)
+        {
+            WalkToward(retreatTarget,1.72f*MovementScale,seconds,HasshakuMove.SpiderCrawl,false);
+            if(IsStalled(seconds)&&!triedAlternateRetreat)
+            {
+                triedAlternateRetreat=true;
+                retreatTarget=RetreatDestination(player,true);
+                progressPosition=Position;
+                stalledTime=0;
+            }
+            else if(triedAlternateRetreat&&stalledTime>3.4f&&Vector3.Distance(player,Position)>5.3f)
+                reached=true;
+        }
+        if(!reached||stateTime<3f)return;
+        lostSight=0;
+        reacquireAfter=Time.time+2.2f;
+        float best=float.PositiveInfinity;
+        for(int index=0;index<route.Length;index++)
+        {
+            if(Vector3.Distance(route[index],player)<3.1f)continue;
+            float penalty=Mathf.Abs(route[index].y-Position.y)>2.9f?3f:0;
+            float distance=Vector3.Distance(route[index],Position)+penalty;
+            if(distance>=best)continue;
+            best=distance;
+            nextPoint=index;
+        }
+        Set(Mode.Returning);
+    }
+
+    Vector3 RetreatDestination(Vector3 player,bool alternate)
+    {
+        if(PursuitStairs.Contains(Position))return stairs.RetreatLanding(Position,player,alternate);
+        float y=Position.y;
+        // Clear the stair approach or the office threshold before listening again.
+        // Keep the fallback on this floor, on the opposite side of the hall.
+        bool north=Position.z<4.8f;
+        if(alternate)north=!north;
+        return new Vector3(0,y,north?7.75f:2.80f);
+    }
+
+    bool IsStalled(float seconds)
+    {
+        if(Vector3.Distance(progressPosition,Position)>.32f)
+        {
+            progressPosition=Position;
+            stalledTime=0;
+        }
+        else stalledTime+=seconds;
+        return stalledTime>1.9f;
     }
 
     bool WalkToward(Vector3 target,float speed,float dt,HasshakuMove ground,bool chase,float anticipation=-1)
@@ -388,6 +500,8 @@ internal sealed class EntityPatrol
         State=next;
         stateTime=0;
         captureTime=0;
+        progressPosition=Position;
+        stalledTime=0;
     }
 
 #if UNITY_EDITOR

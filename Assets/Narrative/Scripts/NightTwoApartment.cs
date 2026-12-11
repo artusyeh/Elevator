@@ -19,10 +19,9 @@ internal sealed partial class NightTwoScene
     Transform hair;
     Quaternion washerNeutral;
     bool washerOpened,roomOpened,washerRunning,drumScare,hasRestored,stepsRunning,stepsFlash;
-    bool washerOpenedOnce,stairsWarning;
+    bool washerOpenedOnce;
     bool fourKnocksActive;
-    string washerRetry,stairsRetry;
-    float stairsGrace,wrongStairDistance,backwardStairRise;
+    string washerRetry;
     float stepsStarted,washerStarted,washerExitTime=-1,washerUnpluggedAt=-1;
     Vector3 washerFront,socket,loosePlug;
     static readonly Vector3 cabinetSite=new Vector3(1.73f,5.80f,9.0f);
@@ -168,52 +167,6 @@ internal sealed partial class NightTwoScene
         // The second opening is deliberate. Walking away ends the danger and advances the usual assignment.
         washerStarted=Time.time-3.6f;
         washerExitTime=-1;
-    }
-
-    bool UpdateBackwardStairs(Vector3 at,Vector3 displacement,float dt,bool preview=false)
-    {
-        bool onFlight=at.x< -2.37f&&at.z>9.75f&&at.y>.32f&&at.y<2.70f&&
-            (lift==null||!lift.IsInside(scan.transform));
-        if(!stairsWarning)
-        {
-            if(!onFlight||Has("n2.stairs.done")||!CanScare||!preview&&story.FinishedWorkCount<2)return false;
-            stairsRetry=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before entering the staircase encounter");
-            stairsWarning=true;
-            stairsGrace=3.5f;
-            wrongStairDistance=backwardStairRise=0;
-            Cue(NightSound.Step,at+Vector3.up*1.8f,.58f);
-            story.Presentation.Say("Aki","Those weren't there before.",2.1f);
-        }
-        if(!onFlight)
-        {
-            stairsWarning=false;
-            Mark("n2.stairs.done");
-            return false;
-        }
-        if(!Free||GameTransitions.Busy)return true;
-        stairsGrace-=dt;
-        if(stairsGrace>0||displacement.sqrMagnitude>.30f||Mathf.Abs(displacement.y)<dt*.13f)return true;
-        var travel=Vector3.ProjectOnPlane(displacement,Vector3.up);
-        if(travel.magnitude<dt*.15f)return true;
-        var facing=Vector3.ProjectOnPlane(Eyes.forward,Vector3.up).normalized;
-        float forward=Vector3.Dot(travel.normalized,facing);
-        if(forward<-.38f)
-        {
-            backwardStairRise+=Mathf.Abs(displacement.y);
-            wrongStairDistance=Mathf.Max(0,wrongStairDistance-travel.magnitude);
-        }
-        else if(forward>.58f)wrongStairDistance+=travel.magnitude;
-        if(backwardStairRise>=.62f)
-        {
-            stairsWarning=false;
-            Mark("n2.stairs.done");
-        }
-        else if(wrongStairDistance>=2.65f)
-        {
-            stairsWarning=false;
-            story.LethalViolation("G01",stairsRetry);
-        }
-        return true;
     }
 
     void MakeDrumHair()
@@ -383,7 +336,7 @@ internal sealed partial class NightTwoScene
         if(!fourKnocksActive)return;
         fourKnocksActive=false;
         Mark("n2.fourknocks.violation");
-        story.MinorViolation();
+        story.ModerateViolation("O03");
     }
 
     void UpdatePatrol(Vector3 p)
