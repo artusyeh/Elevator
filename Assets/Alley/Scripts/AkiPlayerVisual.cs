@@ -54,6 +54,7 @@ namespace AlleyStudy
         Vector3 contourWeights;
         PhonePresentation phone;
         AkiPhoneGripPose phoneGrip;
+        Transform doubleCallHandset;
         AkiFootsteps footsteps;
         readonly Collider[] armObstacles = new Collider[16];
         float elbowClearanceAngle;
@@ -410,6 +411,53 @@ namespace AlleyStudy
             Tilt(chest,rig.up,-swing*3.4f*gait);
             PoseGaitLegs(speed,cadence,gait,0,1,Vector3.forward,1-Mathf.Exp(-12*dt));
             PoseGaitArms(swing,gait,0,0,default);
+            if(doubleCallHandset!=null)PoseDoubleCall();
+        }
+
+        internal void HoldPhoneToEar(Transform handsetModel)
+        {
+            var animator=rig.GetComponentInChildren<Animator>();
+            phoneGrip=Resources.Load<AkiPhoneGripPose>("Aki/Aki Phone Grip");
+            if(handsetModel==null||phoneGrip==null||phoneGrip.fingerRotations?.Length!=AkiPhoneGripPose.JointCount)return;
+            head=animator.GetBoneTransform(HumanBodyBones.Head);
+            leftEye=animator.GetBoneTransform(HumanBodyBones.LeftEye);
+            rightEye=animator.GetBoneTransform(HumanBodyBones.RightEye);
+            if(head==null||leftEye==null||rightEye==null)return;
+            rightFingers=new Transform[AkiPhoneGripPose.JointCount];
+            for(int joint=0;joint<rightFingers.Length;joint++)
+                rightFingers[joint]=animator.GetBoneTransform(HumanBodyBones.RightThumbProximal+joint);
+            foreach(var renderer in rig.GetComponentsInChildren<SkinnedMeshRenderer>())
+                if(renderer.name=="Aki_VisibleSkin")
+                {
+                    worldSkin=renderer;
+                    worldGrip=new GripContours(renderer.sharedMesh);
+                    break;
+                }
+
+            doubleCallHandset=Instantiate(handsetModel,rightArm.tip,false);
+            doubleCallHandset.name="Replacement phone";
+            var phoneInWrist=Quaternion.Inverse(phoneGrip.wristRotation);
+            doubleCallHandset.SetLocalPositionAndRotation(phoneInWrist*-phoneGrip.wristPosition,phoneInWrist);
+            PoseDouble(0,0);
+        }
+
+        void PoseDoubleCall()
+        {
+            // The earpiece is near the top of the upright phone, with its screen facing her ear.
+            Tilt(head,rig.forward,-6);
+            var rotation=Quaternion.AngleAxis(-25,rig.right)*Quaternion.LookRotation(rig.right,rig.up);
+            var ear=(leftEye.position+rightEye.position)*.5f+rig.TransformVector(new Vector3(.104f,-.016f,-.056f));
+            var handsetCentre=ear-rotation*new Vector3(0,.075f,-.005f)*AvatarWorldScale;
+            var wrist=handsetCentre+rotation*phoneGrip.wristPosition*AvatarWorldScale;
+            var wristRotation=rotation*phoneGrip.wristRotation;
+            var neutralWrist=rightArm.tip.localRotation;
+            Solve(rightArm,wrist,rig.TransformDirection(new Vector3(.24f,-1,.40f)));
+            var forearmAim=wristRotation*Quaternion.Inverse(neutralWrist);
+            var forearmAxis=rightArm.tip.position-rightArm.lower.position;
+            rightArm.lower.rotation=Quaternion.FromToRotation(forearmAim*rightArm.tip.localPosition,forearmAxis)*forearmAim;
+            rightArm.tip.rotation=wristRotation;
+            ApplyFingerGrip(1);
+            ApplyGripContours(1);
         }
 
         void PoseGaitLegs(float speed,float cadence,float gait,float running,float uprightWalk,Vector3 direction,float settle)
@@ -597,10 +645,15 @@ namespace AlleyStudy
             rightArm.lower.rotation = Quaternion.Slerp(rightArm.lower.rotation, raisedForearm, lift);
             // The forearm supplies the roll. Settle the palm against the case as the fingers close.
             rightArm.tip.rotation = Quaternion.Slerp(rightArm.tip.rotation, palmAim, lift);
+            ApplyFingerGrip(lift);
+            ApplyGripContours(lift);
+        }
+
+        void ApplyFingerGrip(float lift)
+        {
             for (int joint = 0; joint < rightFingers.Length; joint++)
                 if (rightFingers[joint] != null)
                     rightFingers[joint].localRotation = Quaternion.Slerp(rightFingers[joint].localRotation, phoneGrip.fingerRotations[joint], lift);
-            ApplyGripContours(lift);
         }
 
         void BindGripContours()

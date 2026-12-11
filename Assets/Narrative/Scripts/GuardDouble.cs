@@ -58,6 +58,13 @@ internal static class GuardDouble
         visual?.PoseDouble(0,0);
     }
 
+    internal static void StartPhoneCall(GameObject clone)
+    {
+        var phone=Resources.Load<GameObject>("Phone/Phone");
+        var handset=phone?.transform.Find("Presentation Rig/Replaceable Phone Model");
+        clone.GetComponent<AkiPlayerVisual>()?.HoldPhoneToEar(handset);
+    }
+
     internal static Vector3 ClearApproach(Vector3 from,Vector3 destination,float limit)
     {
         var path=Vector3.ProjectOnPlane(destination-from,Vector3.up);

@@ -1426,6 +1426,7 @@ internal sealed partial class LateNightScene : MonoBehaviour
     IEnumerator FinalEnding()
     {
         int stage=story.EndingStartStage;
+        GameObject replacement=null;
         if(stage==0)
         {
             Stage="Contract payment received";
@@ -1442,9 +1443,10 @@ internal sealed partial class LateNightScene : MonoBehaviour
         if(stage<2)
         {
             Stage="The replacement outside";
-            var replacement=PlaceReplacement();
+            replacement=PlaceReplacement();
             if(replacement!=null)
             {
+                GuardDouble.StartPhoneCall(replacement);
                 Mark("replacement.arrived");
                 LightReplacement(replacement.transform);
                 var body=replacement.transform;
@@ -1460,7 +1462,6 @@ internal sealed partial class LateNightScene : MonoBehaviour
                 }
                 yield return new WaitForSeconds(1.3f);
                 yield return EndingDialogue("final.replacement");
-                yield return WalkReplacementToEntrance(replacement);
             }
         }
         story.Send("Apartment Management","Contract Completed\nAssigned guard: Aki\nCompleted shifts: 7/7\nReplacement: Aki\nYour replacement has arrived.",
@@ -1474,7 +1475,9 @@ internal sealed partial class LateNightScene : MonoBehaviour
         if(phone?.IsOpen==true)phone.applications.ShowAnomalousCall("My number");
         story.Presentation.NotifyTransientPhone("Incoming call","My number",PhoneIcon.Symbol.Phone,true);
         yield return new WaitForSeconds(.75f);
+        var replacementWalk=replacement!=null?StartCoroutine(WalkReplacementToEntrance(replacement)):null;
         yield return EndingDialogue("final.call");
+        if(replacementWalk!=null)yield return replacementWalk;
         yield return new WaitForSeconds(1.05f);
         yield return story.Presentation.Fade(1,1.25f);
         if(phone!=null){phone.applications.ClearAnomalousCall();phone.SetOpen(false);}
