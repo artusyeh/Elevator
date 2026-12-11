@@ -217,6 +217,7 @@ public static partial class NightOnePlaytest
         Phone.SetOpen(false);
         if(!Director.Has("n6.ito.false"))
         {
+            yield return Until(()=>Director.Has("n6.ito.at.landing"),"The visitor comes through the entrance and rides the lift to 4F",65);
             var liftApproach=new Vector3(.17f,8.74f,6.36f);
             yield return Until(()=>
             {
@@ -224,7 +225,7 @@ public static partial class NightOnePlaytest
                 return monster==null||Mathf.Abs(monster.transform.position.y-liftApproach.y)>2.25f;
             },"Wait under office protection until the live patrol leaves the fourth floor",65);
             Position(liftApproach);
-            yield return Until(()=>GameObject.Find("False Ito")!=null||Director.Has("n6.ito.false")||Director.FatalSequenceActive,
+            yield return Until(()=>Director.Dialogue.Has("n6.ito.recognize")||Director.Has("n6.ito.false")||Director.FatalSequenceActive,
                 "Approaching the fourth-floor lift starts the false visitor encounter",24);
             var body=scan.GetComponent<CharacterController>();
             for(int step=0;step<12&&!Director.FatalSequenceActive;step++)

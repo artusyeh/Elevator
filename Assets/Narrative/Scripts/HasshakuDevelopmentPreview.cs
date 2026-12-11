@@ -83,7 +83,9 @@ public sealed class HasshakuDevelopmentPreview : MonoBehaviour
         pursuitPlayerStart=InteractionScanner.Active.transform.position;
         figure=HallwayEntity.Spawn(transform,start,Vector3.forward);
         if(figure==null){Status="Character rig unavailable";return;}
-        pursuit=new EntityPatrol(figure,new[]{start,new Vector3(0,level,8.5f)},6,allowSurface:false);
+        int night=story.state.night;
+        pursuit=new EntityPatrol(figure,new[]{start,new Vector3(0,level,8.5f)},night,allowSurface:night==7)
+        {FinalHunt=night==7};
         pursuit.PreviewState(EntityPatrol.Mode.Chasing,end);
         pursuitStory=story;
         pursuitCheckpoint=story.CaptureHorrorCheckpoint(null,System.Array.Empty<string>(),"Before the multi-floor pursuit preview");
@@ -104,7 +106,7 @@ public sealed class HasshakuDevelopmentPreview : MonoBehaviour
         Status=$"{pursuit.State} · {pursuit.ActiveTraversal??figure.CurrentMotion}";
         if(!pursuit.Captured)return;
         var attack=pursuit.CaptureMotion;
-        var point=pursuit.Position;
+        var point=pursuit.PresencePosition;
         Destroy(figure.gameObject);
         figure=null;
         pursuitStory.LethalViolation("H01",pursuitCheckpoint,attack,point);

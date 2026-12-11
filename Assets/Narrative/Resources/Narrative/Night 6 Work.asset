@@ -171,7 +171,7 @@ MonoBehaviour:
     time:
     title: "Investigate the unregistered visitor"
     location: "4F / Elevator landing"
-    description: "Check the corridor outside the elevator. Reception has no entry for the visitor."
+    description: "Watch for the unregistered visitor coming through the lobby entrance. Check the 4F elevator landing once his lift arrives."
     status: 3
     reportReference:
     reportSource: Shift handover

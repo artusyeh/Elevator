@@ -22,6 +22,7 @@ internal sealed class HorrorEffects : MonoBehaviour
     Canvas blackout;
     float cinematicTime;
     ConsumptionTendrils tendrils;
+    LastHallway lastHallway;
     DeathCinematic deathCinematic;
     static readonly HashSet<string> SeenDeaths = new();
     bool deathPlaying, skipRequested;
@@ -309,6 +310,29 @@ internal sealed class HorrorEffects : MonoBehaviour
             PresentationUI.Text(hint,GameTypography.Current?.regular,"[Space] Skip",24,
                 new Color(.73f,.72f,.67f),TextAnchor.MiddleRight);
         }
+        if(variant.id=="C03"&&encounter?.id=="n4.dark"&&perspective==DeathCamera.FirstPerson)
+        {
+            lastHallway=FindFirstObjectByType<LastHallway>(FindObjectsInactive.Include);
+            if(lastHallway!=null)
+            {
+                voice.spatialBlend=0;
+                lastHallway.Begin(cameraView,body,voice);
+                float duration=lastHallway.Duration;
+                for(float time=0;time<duration;time+=Mathf.Min(Time.unscaledDeltaTime,.12f))
+                {
+                    if(SkippingDeath(previouslySeen))break;
+                    lastHallway.Frame(time);
+                    muffle.cutoffFrequency=Mathf.Lerp(18000,920,Mathf.SmoothStep(0,1,time/duration));
+                    yield return null;
+                }
+                shade.color=Color.black;
+                yield return null;
+                lastHallway.End();
+                lastHallway=null;
+                FinishDeath(variant,finished);
+                yield break;
+            }
+        }
         if(!variant.tendrils)
         {
             deathCinematic=new DeathCinematic(story,scanner,playerVisual,variant,perspective,blackout.transform,attackMotion,attacker);
@@ -474,6 +498,7 @@ internal sealed class HorrorEffects : MonoBehaviour
         skipRequested=false;
         suspended=false;
         cinematicTime=0;
+        if(lastHallway!=null){lastHallway.End();lastHallway=null;}
         if(tendrils!=null){tendrils.Dispose();tendrils=null;}
         deathCinematic?.Dispose();
         deathCinematic=null;

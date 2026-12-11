@@ -20,7 +20,7 @@ public static class ElevatorPlayerBuild
             throw new BuildFailedException("The full game must start at Main Menu.");
         foreach(string required in new[]{"Assets/Scenes/Alley.unity","Assets/Scenes/Apartment.unity"})
             if(!scenes.Contains(required))throw new BuildFailedException("Missing gameplay scene: "+required);
-        foreach(int night in Enumerable.Range(1,4))
+        foreach(int night in Enumerable.Range(1,7))
             if(Resources.Load<NightDefinition>("Narrative/Night "+night)==null)
                 throw new BuildFailedException("Missing Night "+night+" content.");
         string defines=PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.Standalone);
@@ -38,6 +38,6 @@ public static class ElevatorPlayerBuild
         });
         if(report.summary.result!=BuildResult.Succeeded)
             throw new BuildFailedException("Full game build "+report.summary.result+" with "+report.summary.totalErrors+" errors.");
-        Debug.Log("Full game built at "+output+" | Main Menu, Nights 1–4 | L, 1 and 5–8 shortcuts | "+report.summary.totalSize+" bytes");
+        Debug.Log("Full game built at "+output+" | Main Menu, Nights 1–7 | L, 1 and 5–9, 0, minus shortcuts | "+report.summary.totalSize+" bytes");
     }
 }

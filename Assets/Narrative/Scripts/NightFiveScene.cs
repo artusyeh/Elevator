@@ -23,7 +23,7 @@ internal sealed partial class NightFiveScene : MonoBehaviour
     bool alley,stormDoorHeld,cabinRouteArmed;
     float quietUntil;
     string activeId;
-    int lastStop;
+    int lastStop,inspectionDestination;
     GameObject impossibleDoor,ordinaryLandingSign,basementPassenger;
     GameObject lowerLanding;
     Material doorMaterial;
@@ -207,6 +207,7 @@ internal sealed partial class NightFiveScene : MonoBehaviour
         }
         if(closing&&stormDoor!=null&&stormDoor.open&&Vector3.Distance(Feet,stormDoor.transform.position)>1.25f)
             stormDoor.open=false;
+        ContinueInspectionRide();
         UpdateAdditionalWork();
         if(!story.WorkInteractionsAvailable||routine!=null||story.LateCallbackActive)return;
         if(Has("b2.ended")&&!Has("rotation.ended")&&lift!=null&&lift.CanInterruptOccupiedTrip&&lift.IsInside(player.transform))
@@ -217,8 +218,9 @@ internal sealed partial class NightFiveScene : MonoBehaviour
         if(Time.time<quietUntil)return;
         if(player.documentOpen||player.cutscenePlaying||player.phoneOpen||story.Dialogue.HasMandatory)return;
 
-        if(Feet.y< -2.45f&&Mathf.Abs(Feet.x)<1.1f&&Feet.z is >5.10f and <7.95f&&
-           !Has("basement.ended")&&(!Has("basement.assigned")||Has("basement.inspected"))&&
+        if(Feet.y< -2.45f&&Mathf.Abs(Feet.x)<1.1f&&Feet.z is >4.55f and <8.45f&&
+           !Has("basement.ended")&&(!Has("basement.assigned")||
+           Has("basement.checked")&&story.Has("photo.evidence.n5.basement"))&&
            (lift==null||!lift.IsInside(player.transform)))
             BeginEncounter("basement",BasementChase());
         else if(Has("502.payoff")&&!Has("doorway.done")&&Mathf.Abs(Feet.y-Doorway.y)<.48f&&
@@ -238,17 +240,30 @@ internal sealed partial class NightFiveScene : MonoBehaviour
         if(!Has("lift.walked")&&floor>lift.currentFloor&&lift.currentFloor>0)
         {
             int target=NextInspectionStop();
-            if(floor!=target||lift.currentFloor!=target-1)
+            if(lift.currentFloor!=target-1)
             {
-                story.Presentation.Notify(lift.currentFloor==target-1?$"Select {target}F next.":
-                    $"Return to {target-1}F to continue the check.");
+                story.Presentation.Notify($"Return to {target-1}F to continue the lift check.");
                 return true;
             }
+            inspectionDestination=floor;
             cabinRouteArmed=true;
+            lift.RequestFloor(target);
+            return true;
         }
+        if(floor<lift.currentFloor){inspectionDestination=0;cabinRouteArmed=false;}
         if(Has("lift.walked")&&!Has("b2.ended")&&floor==1&&lift.currentFloor>=3&&!Has("b2.requested"))
             Mark("b2.requested");
         return false;
+    }
+
+    void ContinueInspectionRide()
+    {
+        if(inspectionDestination<=0||!lift.CanServiceCabin)return;
+        if(!lift.IsInside(player.transform)){inspectionDestination=0;cabinRouteArmed=false;return;}
+        int next=NextInspectionStop();
+        if(cabinRouteArmed||next>inspectionDestination||!lift.DoorsReady(next-1))return;
+        cabinRouteArmed=true;
+        lift.RequestFloor(next);
     }
 
     int NextInspectionStop()
@@ -264,6 +279,7 @@ internal sealed partial class NightFiveScene : MonoBehaviour
         {
             cabinRouteArmed=false;
             lastStop=floor;
+            if(floor>=inspectionDestination)inspectionDestination=0;
             Mark("lift.stop."+floor);
             if(floor==6)
             {
@@ -272,7 +288,7 @@ internal sealed partial class NightFiveScene : MonoBehaviour
                 if(!Has("guard.done"))BeginEncounter("guard",UnexpectedGuard());
                 return;
             }
-            Stage=$"Select {floor+1}F next";
+            Stage=inspectionDestination>floor?$"Checking the next stop · {floor+1}F":$"Lift inspection · {floor}F";
             switch(floor)
             {
                 case 3: Emit("Audio/Alley/Passage Metal 1",lift.Landing(floor).position,.43f,9);break;

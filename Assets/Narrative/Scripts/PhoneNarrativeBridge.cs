@@ -17,11 +17,11 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
     PhoneApplications apps;
     PhoneControls controls;
     PhoneManagement manager;
-    int taskCount=-1,requestCount=-1,recordCount=-1;
+    int taskCount=-1,recordCount=-1;
     PhoneStoryMessage[] renderedMessages;
     PhoneStoryMessage firstUnreadMessage;
     PhoneManagementData lastTaskData;
-    string taskMembership;
+    string taskMembership,requestMembership;
     int rulesChapter;
     readonly System.Collections.Generic.List<GameObject> nightRuleRows=new();
     PhoneManagementData.Request transientRequest;
@@ -52,7 +52,8 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
         if(dashboardNoticeTitle!=null)dashboardNoticeTitle.text=director.ManagementNoticeTitle;
         if(dashboardNoticeBody!=null)
         {
-            string closeout=director.CurrentId is "return" or "returnkey" or "closeout" or "report" or "leave"?
+            string closeout=director.NightTwoReportStatusAvailable||
+                director.CurrentId is "return" or "returnkey" or "closeout" or "report" or "leave"?
                 director.ShiftCloseoutBlocker():null;
             dashboardNoticeBody.text=closeout??director.ManagementNotice;
         }
@@ -143,25 +144,28 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
         try
         {
             var director=StoryDirector.Active;var data=director.definition.management;manager.data=data;
+            bool nightChanged=lastTaskData!=data;
+            var evidence=MaintenancePhotography.Pending(director).Select(item=>item.Task).ToHashSet();
             var tasks=data.assignments.Select((task,index)=>(task,index))
-                .Where(entry=>NarrativeWork.Revealed(director.state,entry.task)).ToArray();
+                .Where(entry=>NarrativeWork.Revealed(director.state,entry.task)&&
+                    (!NarrativeWork.Finished(director.state,entry.task.id)||evidence.Contains(entry.task.id))).ToArray();
             string membership=string.Join("|",tasks.Select(entry=>entry.index));
-            if(lastTaskData!=data||taskMembership!=membership)
+            if(nightChanged||taskMembership!=membership)
             {
                 lastTaskData=data;taskMembership=membership;Clear(taskContent);taskCount=tasks.Length;manager.taskStatuses=new Text[data.assignments.Length];taskContent.sizeDelta=new Vector2(720,taskCount*230+25);
                 for(int i=0;i<taskCount;i++){var (task,index)=tasks[i];var row=Row(taskTemplate,taskContent,-110-i*230,index);row.name="Assignment · "+task.id;row.time.gameObject.SetActive(false);row.title.text=task.title;row.location.text=task.location;manager.taskStatuses[index]=row.status;}
             }
-            var evidence=MaintenancePhotography.Pending(director).Select(item=>item.Task).ToHashSet();
             foreach(var (task,index) in tasks)manager.taskStatuses[index].text=
-                evidence.Contains(task.id)&&NarrativeWork.Finished(director.state,task.id)?"Photo needed":
+                evidence.Contains(task.id)?"Photo needed":
                 PhoneManagement.StatusLabel(manager.GetTaskStatus(task.id));
             manager.RefreshOpenTask();
             var ordinaryRequests=data.requests.Where(r=>r.postedAtHandover||director.state.requests.Any(s=>s.id==r.reference));
             var requests=transientRequest!=null?ordinaryRequests.Prepend(transientRequest).ToArray():ordinaryRequests.ToArray();
-            if(requestCount!=requests.Length)
+            string requestIds=string.Join("|",requests.Select(item=>item.reference));
+            if(nightChanged||requestMembership!=requestIds)
             {
-                Clear(maintenanceContent);requestCount=requests.Length;maintenanceContent.sizeDelta=new Vector2(720,Mathf.Max(940,requestCount*305+25));
-                for(int i=0;i<requestCount;i++)
+                Clear(maintenanceContent);requestMembership=requestIds;maintenanceContent.sizeDelta=new Vector2(720,Mathf.Max(940,requests.Length*305+25));
+                for(int i=0;i<requests.Length;i++)
                 {
                     var item=requests[i];
                     var row=Row(requestTemplate,maintenanceContent,-150-i*305,i);
@@ -189,13 +193,14 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
             }
             bool reportReady=director.CurrentId=="report";
             bool incidentReady=director.CanFileDisappearanceIncident;
-            string title=incidentReady?"File incident report":"Submit report";
+            bool showReportStatus=director.NightTwoReportStatusAvailable&&!reportReady;
+            string title=incidentReady?"File incident report":showReportStatus?"Report status":"Submit report";
             var reportAction=incidentReady?PhoneNavigationButton.Action.FileIncidentReport:PhoneNavigationButton.Action.ShowReport;
             beginButton.SetActive(director.CurrentId=="begin"||reportReady||incidentReady);
             beginButton.GetComponentInChildren<Text>(true).text=reportReady||incidentReady?title:"Start shift";
             beginButton.GetComponent<PhoneNavigationButton>().action=reportReady||incidentReady?
                 reportAction:PhoneNavigationButton.Action.BeginShift;
-            reportButton.SetActive(reportReady||incidentReady);
+            reportButton.SetActive(reportReady||incidentReady||showReportStatus);
             reportButton.GetComponentInChildren<Text>(true).text=title;
             reportButton.GetComponent<PhoneNavigationButton>().action=reportAction;
             if(!reportReady)reportForm.SetActive(false);
@@ -206,7 +211,7 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
     internal void ShowTransientMaintenance(PhoneManagementData.Request request)
     {
         transientRequest=request;
-        requestCount=-1;
+        requestMembership=null;
         RefreshManagement();
         var scroll=maintenanceContent.GetComponentInParent<ScrollRect>(true);
         if(scroll!=null)scroll.verticalNormalizedPosition=1;
@@ -218,7 +223,7 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
     {
         if(transientRequest==null)return;
         transientRequest=null;
-        requestCount=-1;
+        requestMembership=null;
         if(UnityEngine.EventSystems.EventSystem.current!=null)
             UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
         StoryDirector.Signal("n3.phone.502.vanished");
@@ -320,13 +325,19 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
     public void BeginShift()=>StoryDirector.Active?.TryBeginShift();
     public void ShowReport()
     {
-        if(StoryDirector.Active?.CurrentId!="report")return;
+        var director=StoryDirector.Active;
+        if(director?.CurrentId!="report")
+        {
+            if(director?.NightTwoReportStatusAvailable==true)
+                director.Presentation.Notify(director.ShiftCloseoutBlocker());
+            return;
+        }
         apps.Open(PhoneApplications.Page.Records);
         reportInput.text="";
         var help=reportForm.transform.Find("Help")?.GetComponent<Text>();
         if(help!=null)
         {
-            int count=StoryDirector.Active.PhonePhotos.EvidenceLabels().Length;
+            int count=director.PhonePhotos.EvidenceLabels().Length;
             help.text=count==0?"Summarize your patrol and any incidents.":
                 $"Summarize your patrol and any incidents.\n{count} evidence {(count==1?"photo":"photos")} attached.";
         }

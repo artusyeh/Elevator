@@ -103,7 +103,10 @@ public sealed partial class StoryDirector : MonoBehaviour
     public string ShiftStatus=>state!=null&&(state.completed||Has("leave.allowed")||Has("shift.completed"))?"Completed":state!=null&&(state.completedSteps.Contains("begin")||Has("shift.active"))?"Active":"Awaiting sign-in";
     public void SetManagementNotice(string title,string body){if(state==null)return;state.hasManagementNotice=true;state.managementNoticeTitle=title??"";state.managementNotice=body??"";Changed?.Invoke();}
     public bool AllowLeave=>state==null||state.completed||Has("leave.allowed");
-    internal bool AcceptsVisitorHandover=>state?.night is 3 or 4;
+    internal bool AcceptsVisitorHandover=>state?.night is 2 or 3 or 4;
+    internal bool NightTwoReportStatusAvailable=>state?.night==2&&Running&&
+        (CurrentId is "return" or "closeout"||Working&&definition.management.assignments.All(
+            task=>!task.requiredForCloseout||NarrativeWork.Finished(state,task.id)));
     bool advancing,restoring,waitingForBeatPause,savePending;
     [Min(10)]public float idleReminderSeconds=60;
     float inactivity,reminderCooldown;
@@ -615,7 +618,12 @@ public sealed partial class StoryDirector : MonoBehaviour
         }
         Evaluate();
     }
-    public void RecallObjective(){if(Running){var beat=definition.beats[state.index];Presentation.Objective(beat.objective,beat.guidance);}}
+    public void RecallObjective()
+    {
+        if(!Running||nightFourScene?.ShowLiftObjective()==true)return;
+        var beat=definition.beats[state.index];
+        Presentation.Objective(beat.objective,beat.guidance);
+    }
     public void Remind()
     {
         if(!Running||reminderCooldown>0)return;
@@ -956,7 +964,14 @@ public sealed partial class StoryDirector : MonoBehaviour
         if(Has(evidence.Signal))return;
         Emit(evidence.Signal);
         RequestSafeRetry("Maintenance photograph");
-        Presentation.Notify("Maintenance evidence recorded.");
+        Presentation.Notify(evidence.Task switch
+        {
+            "n5.basement" when Has("n5.basement.checked")=>"Pump photo attached. Return to 1F.",
+            "n5.basement"=>"Pump photo attached. Check the B1 main breaker, then return to 1F.",
+            "n5.306"=>"Washer photo attached.",
+            "n5.404"=>"Room 404 ceiling photo attached.",
+            _=>"Maintenance evidence recorded."
+        });
     }
     public bool CanTravel(string destination)
     {
@@ -999,6 +1014,13 @@ public sealed partial class StoryDirector : MonoBehaviour
     {
         if(!Running)return null;
         if(Has("n7.escape.started"))return null;
+        if(NightTwoReportStatusAvailable&&Working)
+        {
+            if(NeedsMaintenanceEvidence)
+                return "Photograph: "+string.Join(", ",MaintenancePhotography.Pending(this).Select(item=>item.Label))+".";
+            if(!Has("horror.finished.n2.laundry"))
+                return "Leave Room 306, lower your phone, and head back to the security office.";
+        }
         var keys=BorrowedKeys();
         if(keys.Length>0)return "Return these keys to the office key board: "+string.Join(", ",keys)+".";
         var visitors=state.officeDesk.signedIn.Where(row=>row.RequiresSignIn&&!row.left).ToArray();
@@ -1011,6 +1033,7 @@ public sealed partial class StoryDirector : MonoBehaviour
             if(visible.Length>0)return "Remaining work: "+string.Join(", ",visible)+".";
         }
         if(NeedsMaintenanceEvidence)return "Photograph: "+string.Join(", ",MaintenancePhotography.Pending(this).Select(item=>item.Label))+".";
+        if(NightTwoReportStatusAvailable)return "File the report from the first-floor security office.";
         return CurrentId is "report" or "leave"?null:"Continue "+definition.beats[state.index].title.ToLowerInvariant()+".";
     }
     void Interacted(IInteractionTarget target)

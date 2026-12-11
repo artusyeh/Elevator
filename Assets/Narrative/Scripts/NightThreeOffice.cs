@@ -31,7 +31,7 @@ internal sealed partial class NightThreeScene
 
     void OnInteracted(IInteractionTarget target)
     {
-        if(story==null||!story.Working||target==null)return;
+        if(story==null||!story.Working||RunningSequence||Has("n3.cctv.office.done")||target==null)return;
         var monitor=target as CctvMonitor??(target as CctvControl)?.monitor;
         if(monitor==null||!InOffice)return;
         requestedMonitor=monitor;
@@ -103,6 +103,7 @@ internal sealed partial class NightThreeScene
                     else if(watched>5.5f)story.Publish(StoryEventKind.Interaction,"n3.white.watch");
                 }
             }
+            if(story.FatalSequenceActive)break;
             if(Has("n3.white.violation"))
             {
                 Stage="The figure is closer";
@@ -120,6 +121,7 @@ internal sealed partial class NightThreeScene
         }
         channel.SetZoom(1);
         if(figure!=null)Destroy(figure);
+        if(story.FatalSequenceActive)yield break;
         Mark("n3.white.end");
         Mark("n3.cctv.white.done");
     }
@@ -151,6 +153,7 @@ internal sealed partial class NightThreeScene
                 if(watch>6.2f||Keyboard.current?.zKey.wasPressedThisFrame==true)
                     story.Publish(StoryEventKind.Interaction,"n3.officefeed.watch");
             }
+            if(story.FatalSequenceActive)break;
             if(Has("n3.officefeed.violation"))
             {
                 Stage="Impossible camera change";
@@ -166,6 +169,7 @@ internal sealed partial class NightThreeScene
         }
         if(feedSwitchedOff)yield return new WaitForSeconds(.85f);
         CleanCamera();
+        if(story.FatalSequenceActive)yield break;
         Mark("n3.officefeed.end");
         Mark("n3.cctv.office.done");
         story.SetMaintenance("N3-CCTV","Reported");
@@ -304,13 +308,13 @@ internal sealed partial class NightThreeScene
     internal bool ReviewDiscrepancy()
     {
         if(!story.Working||!Has("n3.register.seen")||Has("n3.records.reported"))return false;
-        Mark("n3.records.reviewed");
+        if(!Has("n3.records.reviewed"))Mark("n3.records.reviewed");
         return true;
     }
 
     internal bool ReportDiscrepancy()
     {
-        if(!story.Working||!Has("n3.records.reviewed")||Has("n3.records.reported"))return false;
+        if(!ReviewDiscrepancy())return false;
         story.PlayDialogue("n3.discrepancy");
         story.SetMaintenance("N3-ERR","Disputed · sent to management");
         story.AddRecord("Unauthored 502 maintenance entry","Aki reported a latch inspection marked complete under her name. No visit was made.");
@@ -363,7 +367,7 @@ internal sealed partial class NightThreeScene
         packedBox=MakeStoredCarton(room,transform,.39f);
         if(packedBox==null)return;
         packedBox.gameObject.SetActive(false);
-        AddTarget("Store the former guard's belongings",StorageContact+Vector3.up*.24f,new Vector3(.85f,.48f,.78f),
+        AddTarget("Set the box down",StorageContact+Vector3.up*.67f,new Vector3(1.08f,1.34f,1.26f),
             CanStoreBelongings,StoreBelongings);
     }
 
@@ -394,7 +398,8 @@ internal sealed partial class NightThreeScene
 
     bool CanStoreBelongings()=>AtWork&&storageDoor.entrance.open&&
         (storageDoor.gate==null||storageDoor.gate.open)&&Has("n3.storage.carried")&&!Has("n3.storage.done")&&
-        Position.x>2.19f&&Mathf.Abs(Position.y-StorageContact.y)<.45f;
+        Position.x is >2.10f and <4.76f&&Mathf.Abs(Position.z-StorageContact.z)<1.20f&&
+        Mathf.Abs(Position.y-StorageContact.y)<.45f;
 
     void PackBelongings()
     {

@@ -27,10 +27,7 @@ internal sealed partial class LateNightCallbacks
             if(room.roomNumber=="404")room404Door=room;
         }
         Room502Mark=GameObject.Find("502 Doorway - Vacant")?.transform;
-        var room306=GameObject.Find("Room 306")?.transform;
-        if(room306!=null&&laundryDoor!=null)
-            washer=room306.Cast<Transform>().Where(item=>item.name=="washing-machine")
-                .OrderBy(item=>Mathf.Abs(item.position.z-laundryDoor.transform.position.z)).FirstOrDefault();
+        washer=MaintenancePhotography.Washer();
         if(night==5&&laundryDoor!=null)
         {
             laundryDoor.locked=false;
@@ -43,7 +40,7 @@ internal sealed partial class LateNightCallbacks
             var drum=washer.GetComponentsInChildren<Transform>(true).FirstOrDefault(item=>item.name=="drum");
             var door=washer.GetComponentsInChildren<Transform>(true).FirstOrDefault(item=>item.name=="door");
             if(door!=null)MakeWasherDoorHinge(door).localRotation=Quaternion.Euler(0,-66,0);
-            BindStoppedWasher(drum!=null?drum.position+washer.forward*.17f:washer.position+Vector3.up*.45f);
+            BindStoppedWasher(WasherFront(door,drum));
         }
         if(night is 5 or 6 or 7&&room404Door!=null)
         {
@@ -65,8 +62,6 @@ internal sealed partial class LateNightCallbacks
                     story.AddRecord("Room 404 · Final inspection","The apartment is vacant. Scratches and impact damage remain on the ceiling.");
                     Mark("n7.404.checked");
                 });
-        if(night==6&&room404Door!=null)
-            PhotoMarker("Room 404 damage",Ceiling404-Vector3.up*.09f,new Vector3(.43f,.028f,.30f));
         if(night==5&&Room502Mark!=null)
         {
             // A retry can resume after the bag inspection while Aki is still in
@@ -100,10 +95,6 @@ internal sealed partial class LateNightCallbacks
                 Authorize404Access();
                 Mark("n5.404.report");
             }
-            if(Done("n5.404.report")&&!Done("n5.404.evidence")&&In404())
-                Begin("n5.404.evidence",Photograph404());
-            else if(washer!=null&&!Done("n5.306.evidence")&&Near(washer,1.65f)&&Feet.x>2.18f)
-                Begin("n5.306.evidence",WasherPayoff());
         }
         else if(night is 6 or 7)
         {
@@ -127,6 +118,24 @@ internal sealed partial class LateNightCallbacks
     }
 
     bool In404()=>Feet.x>2.23f&&Feet.x<5.1f&&Feet.y is >8.40f and <9.2f&&Feet.z is >3.58f and <6.52f;
+
+    bool BeginNightFivePhotoEncounter()
+    {
+        if(Done("n5.404.report")&&!Done("n5.404.evidence")&&In404())
+        {
+            Begin("n5.404.evidence",Photograph404());
+            return true;
+        }
+        if(!Done("n5.306.evidence")&&InLaundry())
+        {
+            Begin("n5.306.evidence",WasherPayoff());
+            return true;
+        }
+        return false;
+    }
+
+    bool InLaundry()=>washer!=null&&Feet.x>2.07f&&Near(washer,3.25f);
+
     IEnumerator Room404DuringOutage()
     {
         Mark("n4.404.overhead");
@@ -149,7 +158,6 @@ internal sealed partial class LateNightCallbacks
     IEnumerator Photograph404()
     {
         story.Presentation.Notify("Photograph the ceiling damage in Room 404.");
-        var evidence=PhotoMarker("Room 404 damage",Ceiling404-Vector3.up*.09f,new Vector3(.43f,.028f,.30f));
         var shape=HallwayEntity.Spawn(transform,new Vector3(3.91f,8.74f,5.6f),Vector3.left);
         if(shape!=null)
         {
@@ -163,7 +171,6 @@ internal sealed partial class LateNightCallbacks
             Mark("n5.404.evidence");
             story.AddRecord("Room 404 · Photographic evidence","Aki photographed scratches in the ceiling. Nobody came to the door.");
         }
-        Destroy(evidence.gameObject);
         if(shape!=null)Destroy(shape.gameObject);
     }
 
@@ -405,15 +412,14 @@ internal sealed partial class LateNightCallbacks
         var drum=washer.GetComponentsInChildren<Transform>(true).FirstOrDefault(item=>item.name=="drum");
         var door=washer.GetComponentsInChildren<Transform>(true).FirstOrDefault(item=>item.name=="door");
         var rest=washer.rotation;
-        var at=drum!=null?drum.position+washer.forward*.17f:washer.position+Vector3.up*.45f;
-        var evidence=PhotoMarker("Washer photographic anomaly",at,new Vector3(.25f,.25f,.024f));
-        evidence.appearance=PhoneCameraSubject.Appearance.PhotographOnly;
+        var at=WasherFront(door,drum);
+        var evidence=PhotoFocus("Washer photographic anomaly",at);
         var practical=new GameObject("Washer electrical flicker").AddComponent<Light>();
         practical.transform.SetParent(transform,true);
         practical.transform.position=at+washer.forward*.50f+Vector3.up*.38f;
         practical.range=3;
         practical.color=new Color(.54f,.66f,.57f);
-        for(float t=0;Player!=null&&Near(washer,3.1f)&&!Done("photo.evidence.n5.306");t+=Time.deltaTime)
+        for(float t=0;Player!=null&&InLaundry()&&!Done("photo.evidence.n5.306");t+=Time.deltaTime)
         {
             if(drum!=null)drum.Rotate(Vector3.forward,Time.deltaTime*205,Space.Self);
             washer.rotation=rest*Quaternion.Euler(0,Mathf.Sin(t*42)*.72f,Mathf.Cos(t*47)*.95f);
@@ -423,7 +429,7 @@ internal sealed partial class LateNightCallbacks
             yield return null;
         }
         washer.rotation=rest;
-        Destroy(evidence.gameObject);
+        Destroy(evidence);
         if(!Done("photo.evidence.n5.306"))
         {
             Destroy(practical.gameObject);
@@ -478,6 +484,16 @@ internal sealed partial class LateNightCallbacks
         }
     }
 
+    Vector3 WasherFront(Transform door,Transform drum)
+    {
+        var renderer=door?.GetComponentInChildren<Renderer>();
+        if(renderer==null)return drum!=null?drum.position+washer.forward*.17f:washer.position+Vector3.up*.45f;
+        var centre=renderer.bounds.center;
+        var housing=washer.GetComponentsInChildren<Renderer>().FirstOrDefault(part=>part.transform.name=="body");
+        var face=Vector3.ProjectOnPlane(centre-(housing!=null?housing.bounds.center:washer.position),Vector3.up).normalized;
+        return centre+(face.sqrMagnitude>.1f?face:washer.forward)*.085f;
+    }
+
     Transform MakeWasherDoorHinge(Transform door)
     {
         var pivot=new GameObject("306 washer door hinge").transform;
@@ -495,8 +511,13 @@ internal sealed partial class LateNightCallbacks
                 story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before reaching into the stopped washer")));
     }
 
-    PhoneCameraSubject PhotoMarker(string name,Vector3 point,Vector3 size)
-        =>Solid(name,point,size,new Color(.11f,.092f,.081f)).AddComponent<PhoneCameraSubject>();
+    GameObject PhotoFocus(string name,Vector3 point)
+    {
+        var focus=new GameObject(name);
+        focus.transform.SetParent(transform,false);
+        focus.transform.position=point;
+        return focus;
+    }
 
     GameObject Solid(string name,Vector3 at,Vector3 scale,Color color)
     {
@@ -516,21 +537,15 @@ internal sealed partial class LateNightCallbacks
 
     void ScratchMarks()
     {
-        Transform photoSubject=null;
-        if(night==7)
-        {
-            // Credit the actual scratches in the final shift, even though
-            // the earlier 404 apparition and its temporary marker are gone.
-            photoSubject=new GameObject("Room 404 damage").transform;
-            photoSubject.SetParent(transform,false);
-            photoSubject.position=Ceiling404+Vector3.forward*.10f;
-        }
+        var photoSubject=new GameObject("Room 404 damage").transform;
+        photoSubject.SetParent(transform,false);
+        photoSubject.position=Ceiling404+Vector3.forward*.10f-Vector3.up*.035f;
         for(int i=0;i<6;i++)
         {
             var mark=Solid("404 ceiling scratch",Ceiling404+new Vector3((i-2.5f)*.071f,0,i*.043f),
                 new Vector3(.012f+(i%3)*.002f,.013f,.29f+(i%3)*.14f),new Color(.078f,.067f,.061f));
             mark.transform.Rotate(0,-24+i*2,0);
-            if(photoSubject!=null)mark.transform.SetParent(photoSubject,true);
+            mark.transform.SetParent(photoSubject,true);
         }
     }
 
@@ -555,9 +570,12 @@ internal sealed partial class LateNightCallbacks
                 NightTwoScene.PreviewAim(new Vector3(.52f,8.74f,5.05f),new Vector3(1.47f,11.12f,5.29f));
                 Begin("n4.404.overhead",Room404DuringOutage());break;
             case "N5-404":
+                Authorize404Access();
+                if(!Done("n5.404.report"))Mark("n5.404.report");
                 NightTwoScene.PreviewAim(new Vector3(3.55f,8.74f,4.14f),Ceiling404);
                 Begin("n5.404.evidence",Photograph404());break;
             case "N6-404":
+                if(!Done("n6.window.seen"))Mark("n6.window.seen");
                 NightTwoScene.PreviewAim(new Vector3(2.70f,8.74f,4.40f),Ceiling404);
                 Begin("n6.404.reveal",Ceiling404Encounter());break;
             case "N5-502" when Room502Mark!=null:
@@ -566,7 +584,7 @@ internal sealed partial class LateNightCallbacks
                 NightTwoScene.PreviewAim(new Vector3(0,11.64f,mark.z),mark);
                 Begin("n5.502.payoff",Room502Evidence(mark));break;
             case "N5-306" when washer!=null:
-                NightTwoScene.PreviewAim(Ground(washer.position+washer.forward*.95f),washer.position+Vector3.up*.42f);
+                NightTwoScene.PreviewAim(new Vector3(3.84f,5.84f,8.27f),washer.position+Vector3.up*.42f);
                 Begin("n5.306.evidence",WasherPayoff());break;
         }
     }

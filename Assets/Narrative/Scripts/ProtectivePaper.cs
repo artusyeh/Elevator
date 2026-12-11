@@ -12,7 +12,7 @@ internal sealed class ProtectivePaper : MonoBehaviour
         =>Mount(parent,new Vector3(-1.94f,4.36f,3.04f),true);
 
     internal static Transform BesideRoom503Door(Transform parent,Vector3 sill)
-        =>Mount(parent,sill+new Vector3(.14f,1.28f,.61f),true);
+        =>Mount(parent,sill+new Vector3(.14f,1.28f,.84f),true);
 
     internal static Transform Mount(Transform parent,Vector3 point,bool findWall=false)
     {

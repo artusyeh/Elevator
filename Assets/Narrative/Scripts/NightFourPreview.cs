@@ -4,6 +4,8 @@ using UnityEngine;
 
 internal sealed partial class NightFourScene
 {
+    bool previewOwnsLiftTrip;
+
     internal void PreparePreview(string id,int stage)
     {
         if(string.IsNullOrEmpty(id))return;
@@ -235,6 +237,7 @@ internal sealed partial class NightFourScene
             yield break;
         }
         Aim(inCabin,aim);
+        previewOwnsLiftTrip=true;
         quietUntil=Time.time+600;
         lift.RequestFloor(4);
         while(!lift.CanInterruptTrip)yield return null;

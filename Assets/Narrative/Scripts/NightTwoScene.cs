@@ -68,9 +68,10 @@ internal sealed partial class NightTwoScene : MonoBehaviour
             UpdatePatrol(p);
             UpdateDisappearingMessage(p);
             if(story.FinishedWorkCount>=2&&CanScare&&!Has("n2.fourknocks.done")&&story.IsInArea("office.zone")&&
-                FindFirstObjectByType<OfficeDeskDuty>()?.Waiting==null)StartScare(FourKnocks());
+                story.state.officeDesk is { waiting:null, encounter:null } desk&&
+                string.IsNullOrEmpty(desk.returningVisit)&&string.IsNullOrEmpty(desk.queuedEncounter))StartScare(FourKnocks());
         }
-        if(story.CurrentId=="closeout")UpdateCloseout(dt);
+        if(story.CurrentId is "closeout" or "report" or "leave")UpdateCloseout(dt);
     }
 
     void UpdateTimePassenger()
@@ -508,16 +509,14 @@ internal sealed partial class NightTwoScene : MonoBehaviour
 
     void UpdateCloseout(float dt)
     {
-        if(!story.IsInArea("office.zone")||!Free||story.RuleEncounterActive)return;
+        if(!story.IsInArea("office.zone")||scan.menuOpen||scan.cutscenePlaying||story.RuleEncounterActive)return;
+        if(story.CurrentId=="closeout"&&story.BorrowedKeys().Length==0)Mark("n2.closeout.ready");
+
+        if(Has("n2.po.done")||scan.documentOpen||story.Presentation.Busy)return;
         officeTime+=dt;
-        bool receptionOccupied=FindFirstObjectByType<OfficeDeskDuty>()?.Waiting!=null;
-        if(!Has("n2.window.done")&&officeTime>3.7f&&CanScare&&!receptionOccupied){StartScare(WindowHit());return;}
-        if(Has("n2.window.done")&&!Has("n2.po.done")&&officeTime>11.5f&&CanScare)
-        {StartScare(DistantCall());return;}
-        if(!Has("n2.po.done")||ScarePlaying)return;
-        bool keys=story.BorrowedKeys().Length>0;
-        bool visitors=story.state.officeDesk.signedIn.Any(visit=>visit.RequiresSignIn&&!visit.left);
-        if(!keys&&!visitors)Mark("n2.closeout.ready");
+        if(ScarePlaying||Time.time<quietUntil||story.Dialogue.CurrentId!=null)return;
+        if(!Has("n2.window.done")&&officeTime>3.7f)StartScare(WindowHit());
+        else if(Has("n2.window.done")&&officeTime>11.5f)StartScare(DistantCall());
     }
 
     void OnDisable()

@@ -28,7 +28,7 @@ internal static class MaintenancePhotography
     static Transform Stair(int floor) => UnityEngine.Object.FindObjectsByType<StairAccessDoor>(
         FindObjectsSortMode.None).FirstOrDefault(door=>door.name=="Stairwell Door"&&
         Mathf.Abs(door.transform.position.y-(floor-1)*ElevatorController.FloorHeight)<.35f)?.transform;
-    static Transform Washer() => Named("Room 306")?.Cast<Transform>().Where(part=>part.name=="washing-machine")
+    internal static Transform Washer() => Named("Room 306")?.Cast<Transform>().Where(part=>part.name=="washing-machine")
         .OrderBy(part=>Mathf.Abs(part.position.z-(Room("306")?.position.z??0))).FirstOrDefault();
 
     static readonly Evidence[][] Schedule={
@@ -43,10 +43,10 @@ internal static class MaintenancePhotography
             new("n2.protection","salt and paper at Room 201",()=>Room("201"),Vector3.up*.38f,
                 instructions:"From the 2F corridor outside Room 201, frame the lower doorway and the salt at its base. Include the paper charm beside the entrance.")},
         new Evidence[]{
-            new("n3.yuri","Room 502 doorway on 5F",()=>Room("502")??Named("502 Doorway - Vacant"),Vector3.up*1.12f,
+            new("n3.yuri","Room 502 doorway on 5F",()=>Named("502 Doorway - Vacant")??Room("502"),Vector3.up*1.12f,4.2f,
                 instructions:"Remain in the 5F corridor and photograph the closed doorway of Room 502. Do not enter the vacant flat. This photo can be taken before or after speaking with Yuri."),
             new("n3.cctv","CCTV monitor bank",()=>Binding("security.monitors")??
-                UnityEngine.Object.FindFirstObjectByType<CctvMonitor>()?.transform,Vector3.zero,3f,
+                UnityEngine.Object.FindFirstObjectByType<CctvMonitor>()?.screen?.transform,Vector3.zero,3.5f,
                 instructions:"At the security office desk, photograph the physical CCTV monitor bank with the phone camera. Watching a CCTV feed alone does not take this photo.")},
         new Evidence[]{
             new("n4.leak","leak below the office ceiling",()=>Named("Check the leak"),Vector3.zero,3.8f,
@@ -63,19 +63,19 @@ internal static class MaintenancePhotography
                 instructions:"On 3F, stand in the corridor facing the stairwell doorway. Frame the door and its frame. This photo can be taken before or after the elevator-stop check."),
             new("n5.protection","salt line outside the 1F security office",()=>Named(ProtectiveSalt.OfficeLineName),Vector3.up*.025f,after:"n5.office.protected",
                 instructions:"Install Mrs. Sato's salt and paper charm first. From the lobby side of the office doorway, aim down and photograph the salt line on the floor."),
-            new("n5.404","ceiling scratches inside Room 404",()=>Named("Room 404 damage"),Vector3.zero,
+            new("n5.404","ceiling scratches inside Room 404",()=>Named("Room 404 damage"),Vector3.zero,4.4f,after:"n5.404.report",
                 instructions:"After management authorizes access, enter Room 404 and aim up at the scratched ceiling. Photograph the damage before leaving."),
             new("n5.306","running washer drum inside Room 306",()=>Named("Washer photographic anomaly"),Vector3.zero,
-                instructions:"Enter Room 306 and frame the front of the disconnected washing machine, including its drum, while it is running. Take the photo before inspecting the stopped machine.")},
+                instructions:"Enter Room 306. When the disconnected washer starts running, take one photo of its front and drum. The washer stops when the photo is accepted.")},
         new Evidence[]{
             new("n6.patrol","Room 503 entrance gate on 5F",()=>Room("503"),Vector3.up*.9f,
                 instructions:"On 5F, stand in the corridor opposite Room 503. Photograph its closed entrance gate and doorway. You can take this before or after the corridor inspection; leave the gate closed."),
             new("n6.office","salt line outside the 1F security office",()=>Named(ProtectiveSalt.OfficeLineName),Vector3.up*.025f,
                 instructions:"From the lobby side of the security office doorway, aim down at the salt line on the floor. Photograph the intact line; also inspect the salt and paper charms for the assignment."),
-            new("n6.404","ceiling damage in Room 404",()=>Named("Room 404 damage"),Vector3.zero,after:"n6.window.seen",
+            new("n6.404","ceiling damage in Room 404",()=>Named("Room 404 damage"),Vector3.zero,4.4f,after:"n6.window.seen",
                 instructions:"After the office window encounter, enter Room 404 and photograph the damaged ceiling.")},
         new Evidence[]{
-            new("n7.vacant","scratched ceiling inside Room 404",()=>Named("Room 404 damage"),Vector3.zero,
+            new("n7.vacant","scratched ceiling inside Room 404",()=>Named("Room 404 damage"),Vector3.zero,4.4f,
                 instructions:"Borrow the 404 key from the office key board and unlock the outer gate on 4F. Inside 404, aim up at the cluster of ceiling scratches and photograph it, before or after inspecting the damage."),
             new("n7.landing","3F stairwell door",()=>Stair(3),Vector3.up*.92f,
                 instructions:"On 3F, stand in the corridor facing the stairwell doorway. Photograph the door and its frame, before or after inspecting the landing."),
@@ -110,13 +110,43 @@ internal static class MaintenancePhotography
     {
         var subject=evidence.Target();
         if(subject==null||!subject.gameObject.activeInHierarchy)return false;
-        var point=subject.position+evidence.Offset;
+        if(evidence.Task=="n3.yuri")
+        {
+            var centre=subject.position+evidence.Offset-subject.forward*.13f;
+            return PointInFrame(camera,subject,centre,evidence.Reach,evidence.Tolerance)||
+                   PointInFrame(camera,subject,centre+Vector3.up*.42f,evidence.Reach,.47f)||
+                   PointInFrame(camera,subject,centre-Vector3.up*.42f,evidence.Reach,.47f);
+        }
+        if(evidence.Task=="n3.cctv")
+            return UnityEngine.Object.FindObjectsByType<CctvMonitor>(FindObjectsSortMode.None)
+                .Any(monitor=>monitor.screen!=null&&PointInFrame(camera,monitor.transform,
+                    monitor.screen.bounds.center,evidence.Reach,.48f));
+        if(evidence.Task=="n5.306")
+        {
+            var washer=Washer()??subject;
+            return PointInFrame(camera,washer,subject.position,evidence.Reach,evidence.Tolerance)||
+                   PointInFrame(camera,washer,subject.position+Vector3.up*.18f,evidence.Reach,.48f);
+        }
+        if(subject.name=="Room 404 damage")
+            return subject.Cast<Transform>().Any(mark=>PointInFrame(camera,subject,mark.position-Vector3.up*.035f,
+                evidence.Reach,evidence.Tolerance));
+        if(evidence.Task=="n5.basement")
+        {
+            var housings=subject.Cast<Transform>().Where(child=>child.name=="Motor Housing").ToArray();
+            if(housings.Length==2)
+                return housings.All(housing=>PointInFrame(camera,subject,housing.position,evidence.Reach,.48f));
+        }
+        return PointInFrame(camera,subject,subject.position+evidence.Offset,evidence.Reach,evidence.Tolerance);
+    }
+
+    static bool PointInFrame(Camera camera,Transform subject,Vector3 point,float reach,float tolerance)
+    {
         var origin=camera.transform.position;
         var ray=point-origin;
-        if(ray.sqrMagnitude<.16f||ray.sqrMagnitude>evidence.Reach*evidence.Reach)return false;
+        if(ray.sqrMagnitude<.16f||ray.sqrMagnitude>reach*reach)return false;
         var framed=camera.WorldToViewportPoint(point);
-        if(framed.z<camera.nearClipPlane||Mathf.Abs(framed.x-.5f)>evidence.Tolerance||
-           Mathf.Abs(framed.y-.5f)>evidence.Tolerance)return false;
+        if(framed.z<camera.nearClipPlane||Mathf.Abs(framed.x-.5f)>tolerance||
+           Mathf.Abs(framed.y-.5f)>tolerance)return false;
         return !PhoneCameraSubject.TryFindWorldOccluder(camera,point,camera.cullingMask&~PhoneCameraSubject.Mask,out var hit)||
                hit.transform.IsChildOf(subject)||subject.IsChildOf(hit.transform)||
                (hit.point-point).sqrMagnitude<.19f*.19f;

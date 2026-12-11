@@ -328,8 +328,10 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
             if(GUILayout.Button("Night 6 · investigate a hiding place"))StartPreview(6,"N6-HIDE",0,"work");
             if(GUILayout.Button("Night 6 · search after losing Aki"))StartPreview(6,"N6-SEARCH",0,"work");
             if(GUILayout.Button("Night 6 · Room 404 pursuit"))StartPreview(6,"N6-404",0,"work");
-            if(GUILayout.Button("Multi-floor pursuit · ascending"))StartPursuit(0);
-            if(GUILayout.Button("Multi-floor pursuit · descending"))StartPursuit(1);
+            if(GUILayout.Button("Night 6 pursuit · ascending"))StartPursuit(0);
+            if(GUILayout.Button("Night 6 pursuit · descending"))StartPursuit(1);
+            if(GUILayout.Button("Night 7 ceiling pursuit · ascending"))StartPursuit(0,7);
+            if(GUILayout.Button("Night 7 ceiling pursuit · descending"))StartPursuit(1,7);
             if(GUILayout.Button("Night 7 · office protection failure"))StartPreview(7,"N7-FAILURE",0,"emergency");
             if(GUILayout.Button("Night 7 · active escape"))StartPreview(7,"N7-ESCAPE",1,"emergency");
             if(GUILayout.Button("Night 7 · Room 602 key retrieval"))StartPreview(7,"N7-ESCAPE",2,"emergency");
@@ -361,7 +363,7 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
         DrawRuntimeStatus(StoryDirector.Active);
     }
 
-    void StartPursuit(int stage)=>StartPreview(6,HasshakuDevelopmentPreview.PursuitEventId,stage,"work",continueStory:false);
+    void StartPursuit(int stage,int night=6)=>StartPreview(night,HasshakuDevelopmentPreview.PursuitEventId,stage,"work",continueStory:false);
 
     void DrawEnvironmentTools()
     {

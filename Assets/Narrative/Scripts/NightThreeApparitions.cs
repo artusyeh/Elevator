@@ -13,6 +13,9 @@ internal sealed partial class NightThreeScene
     GameObject figure;
     Animator apparitionAnimator;
     HasshakuPlacement figurePlacement;
+    HasshakuMotion indoorHeadroom;
+    Renderer figureHat;
+    float figureFloor;
     AudioClip snap,footfall;
     float lastStepSound;
     int figureStepIndex;
@@ -77,14 +80,27 @@ internal sealed partial class NightThreeScene
         }
         foreach(var c in figure.GetComponentsInChildren<Collider>(true))c.enabled=false;
         apparitionAnimator=figure.GetComponentInChildren<Animator>();
+        indoorHeadroom=null;
+        figureHat=null;
         if(apparitionAnimator!=null)
         {
             apparitionAnimator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
             apparitionAnimator.applyRootMotion=false;
+            if(!alley)
+            {
+                indoorHeadroom=new HasshakuMotion(apparitionAnimator,null,manualSampling:false);
+                figureHat=figure.GetComponentsInChildren<Renderer>(true).FirstOrDefault(item=>item.name=="Hat");
+                figureFloor=start.y;
+            }
         }
         figurePlacement=HasshakuPlacement.Fit(figure,alley?HasshakuPlacement.OutdoorHeight:HasshakuPlacement.IndoorHeight);
         figurePlacement.Place(start,alley);
         return figure;
+    }
+
+    void LateUpdate()
+    {
+        if(!alley&&figure!=null)indoorHeadroom?.FitGroundHeadroom(figureHat,figureFloor,figure.transform.forward);
     }
 
     void PlayFigure(string action,float speed=1)

@@ -107,17 +107,6 @@ internal sealed partial class NightFourScene
         AnnouncePowerRestoration();
     }
 
-    IEnumerator LandingPowerFailure()
-    {
-        Stage="Power fails on the residential floor";
-        CutMainPower();
-        Sound("Power drops out",Feet+Vector3.up*2,ElectricalBuzz,.55f,11);
-        PlayerFearAudio.React(PlayerFearAudio.Reaction.Jumpscare,PlayerFearAudio.Context.Outage);
-        StartCoroutine(InterfereFlashlight());
-        yield return new WaitForSeconds(1.1f);
-        AnnouncePowerRestoration();
-    }
-
     void CutMainPower()
     {
         BuildingPower.SetMain(false);
@@ -173,6 +162,10 @@ internal sealed partial class NightFourScene
             var roof=lift.cabin.GetComponentsInChildren<Renderer>().FirstOrDefault(part=>part.name=="Cabin Ceiling");
             if(rig!=null&&hat!=null&&roof!=null)
                 new HasshakuMotion(rig,null).FitStandingBend(hat,roof.bounds.min.y-.07f,facingMirror);
+            var reflectionLight=MakeLight("Mirror apparition light",whiteAt+facingMirror*.5f+Vector3.up*1.45f,
+                new Color(1,.53f,.40f),.75f,1.85f);
+            reflectionLight.cullingMask=PhoneCameraSubject.Mask;
+            reflectionLight.transform.SetParent(apparition.transform,true);
             apparition.SetActive(false);
         }
         Quaternion delayedHead=head!=null?head.localRotation:Quaternion.identity;
@@ -189,8 +182,10 @@ internal sealed partial class NightFourScene
         };
         undo.Add(()=>{if(mirror!=null)mirror.StageReflection=null;});
         StartCoroutine(Flicker(mirror.GetComponentInChildren<Light>(),.2f,.62f));
-        for(float time=0;time<9.2f&&lift.EmergencyHold&&!story.FatalSequenceActive;time+=Time.deltaTime)
+        for(float time=0;lift.EmergencyHold&&!story.FatalSequenceActive;)
         {
+            bool viewAvailable=!scan.phoneOpen&&!scan.documentOpen&&!scan.menuOpen;
+            if(viewAvailable)time+=Time.deltaTime;
             if(time<2.2f)
             {
                 if(head!=null)delayedHead=Quaternion.Slerp(delayedHead,head.localRotation,Time.deltaTime*2);
@@ -199,9 +194,9 @@ internal sealed partial class NightFourScene
             turn=Mathf.Lerp(0,28,Mathf.InverseLerp(2,6.4f,time));
             if(apparition!=null)
             {
-                bool visible=time>3.3f&&time<8.1f;
+                bool visible=time>.65f;
                 apparition.SetActive(visible);
-                if(visible&&!stingerPlayed)
+                if(visible&&viewAvailable&&!stingerPlayed)
                 {
                     stingerPlayed=true;
                     var stinger=Sound("Elevator apparition stinger",Eyes.position,

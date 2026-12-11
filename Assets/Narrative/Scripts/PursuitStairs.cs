@@ -159,7 +159,7 @@ internal sealed class PursuitStairs
         return (Contains(from)||CanOpen(doors[start]))&&CanOpen(doors[destination]);
     }
 
-    internal bool HearStairs(Vector3 from,Vector3 listenerTarget)
+    internal bool HearStairs(Vector3 from,Vector3 listenerTarget,bool extended=false)
     {
         from-=origin;listenerTarget-=origin;
         if(!Contains(listenerTarget))return false;
@@ -168,20 +168,21 @@ internal sealed class PursuitStairs
             float a=Project(from),b=Project(listenerTarget);
             // Adjacent route sections can be heard through turns. Opposite flights several levels
             // away cannot refresh the target simply because they overlap in plan.
-            return Mathf.Abs(a-b)<2.15f&&Vector3.Distance(from,listenerTarget)<4.7f;
+            return Mathf.Abs(a-b)<(extended?3.25f:2.15f)&&Vector3.Distance(from,listenerTarget)<(extended?6.2f:4.7f);
         }
         int floor=Level(from);
         var door=doors[floor];
-        return door!=null&&door.open&&!door.locked&&FlatDistance(from,Portal(floor,false))<3.2f&&
-            Mathf.Abs(Project(listenerTarget)-floor*5)<1.65f;
+        return door!=null&&door.open&&!door.locked&&FlatDistance(from,Portal(floor,false))<(extended?5f:3.2f)&&
+            Mathf.Abs(Project(listenerTarget)-floor*5)<(extended?3.85f:1.65f);
     }
 
-    internal Vector3 ExitAlong(Vector3 heardAt,int direction)
+    internal Vector3 ExitAlong(Vector3 heardAt,int direction,bool intoCorridor=false)
     {
         heardAt-=origin;
         float level=heardAt.y/Storey+1;
         int next=direction>0?Mathf.CeilToInt(level-.10f):Mathf.FloorToInt(level+.10f);
-        return Portal(Mathf.Clamp(next,0,Floors-1),false)+origin;
+        next=Mathf.Clamp(next,0,Floors-1);
+        return (intoCorridor?HallCorner(next):Portal(next,false))+origin;
     }
 
     internal Vector3 RetreatLanding(Vector3 from,Vector3 player,bool alternate)

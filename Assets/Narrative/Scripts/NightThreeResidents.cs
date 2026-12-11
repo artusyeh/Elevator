@@ -188,7 +188,7 @@ internal sealed partial class NightThreeScene
         StartCoroutine(AnswerNoiseComplaint("n3.404.first",()=>
         {
             Mark("n3.404.first");
-            infantReadyAt=Time.time+3.2f;
+            infantReadyAt=Time.time+1.0f;
             story.Presentation.Notify("Check farther along the fourth-floor corridor, then come back to 404.");
         }));
     }
@@ -255,8 +255,10 @@ internal sealed partial class NightThreeScene
             StartEvent("N3-502-VOICE",VacantRoomVoice());
             return;
         }
-        if(floor==4&&Has("n3.404.first")&&!Has("horror.complete.n3.infant")&&Time.time>=infantReadyAt&&
-            (Near(AtFloor(infantSource,4),2.9f)||Near(flat404,1.5f))&&StartRule("n3.infant"))
+        bool on404Corridor=Mathf.Abs(Position.y-flat404.y)<.43f&&Mathf.Abs(Position.x)<1.58f&&
+            Position.z is >1.65f and <9.75f&&Mathf.Abs(Position.z-flat404.z)>.68f;
+        if(on404Corridor&&Has("n3.404.first")&&!Has("horror.complete.n3.infant")&&Time.time>=infantReadyAt&&
+            StartRule("n3.infant"))
         {
             StartEvent("N3-06",InfantCry());return;
         }
@@ -322,7 +324,7 @@ internal sealed partial class NightThreeScene
             if(cry!=null)cry.volume=NarrativeSfx.Level(Mathf.Lerp(.10f,.46f,Mathf.Clamp01(t/5.5f)));
             if(Floor==4&&Position.x>2.18f&&Mathf.Abs(Position.z-flat404.z)<.83f)
                 story.Publish(StoryEventKind.Interaction,"n3.infant.approach");
-            if(t>1.7f&&(Floor!=4||distance>4.65f))break;
+            if(t>1.7f&&(Floor!=4||distance>4.65f||Near(flat404,1.48f)))break;
             yield return null;
         }
         if(door!=null&&wasLocked)door.SetLocked(true);

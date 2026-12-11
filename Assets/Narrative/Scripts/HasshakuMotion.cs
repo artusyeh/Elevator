@@ -20,6 +20,7 @@ internal sealed class HasshakuMotion
     readonly Limb[] limbs;
     readonly Vector3[] windowFootStarts=new Vector3[2],windowFootEnds=new Vector3[2];
     readonly Quaternion[] windowFootRotations=new Quaternion[2];
+    readonly RaycastHit[] overheadHits=new RaycastHit[16];
     readonly Action<Vector3,bool> contactSound;
     AnimationClip current;
     float phase,fade;
@@ -51,7 +52,7 @@ internal sealed class HasshakuMotion
         .Select(clip=>clip.name).OrderBy(name=>name,StringComparer.Ordinal).ToArray();
 #endif
 
-    internal HasshakuMotion(Animator animator,Action<Vector3,bool> contactSound)
+    internal HasshakuMotion(Animator animator,Action<Vector3,bool> contactSound,bool manualSampling=true)
     {
         actor=animator;
         originalClips=actor.runtimeAnimatorController?.animationClips??Array.Empty<AnimationClip>();
@@ -61,7 +62,7 @@ internal sealed class HasshakuMotion
         previousRotations=new Quaternion[joints.Length];
         previousPositions=new Vector3[joints.Length];
         limbs=new[]{Bind("L",false),Bind("R",false),Bind("L",true),Bind("R",true)};
-        actor.enabled=false;
+        if(manualSampling)actor.enabled=false;
 
         Limb Bind(string side,bool hand)
         {
@@ -79,14 +80,51 @@ internal sealed class HasshakuMotion
         foreach(var limb in limbs)if(limb!=null)limb.Planted=false;
     }
 
-    internal void FitStandingBend(Renderer hat,float ceiling,Vector3 facing)
+    internal void FitGroundHeadroom(Renderer hat,float floorHeight,Vector3 facing)
+    {
+        if(hat==null)return;
+        const float gap=.07f;
+        float ceiling=OverheadHeight()-gap;
+        float overlap=hat.bounds.max.y-ceiling;
+        if(overlap<=0)return;
+
+        FitStandingBend(hat,ceiling,facing,Mathf.Clamp(overlap*65f,0,26));
+        // Bending can shift the brim under an adjacent ceiling beam.
+        LowerWithPlantedFeet(hat.bounds.max.y-(OverheadHeight()-gap));
+
+        float OverheadHeight()
+        {
+            var bounds=hat.bounds;
+            var origin=new Vector3(bounds.center.x,floorHeight+1.15f,bounds.center.z);
+            var half=new Vector3(bounds.extents.x,.015f,bounds.extents.z);
+            int count=Physics.BoxCastNonAlloc(origin,half,Vector3.up,overheadHits,Quaternion.identity,3.4f,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            var hits=overheadHits;
+            if(count==hits.Length)
+            {
+                hits=Physics.BoxCastAll(origin,half,Vector3.up,Quaternion.identity,3.4f,
+                    Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+                count=hits.Length;
+            }
+            float height=float.PositiveInfinity;
+            for(int i=0;i<count;i++)
+            {
+                var hit=hits[i];
+                if(hit.distance>0&&hit.normal.y<-.5f)
+                    height=Mathf.Min(height,origin.y+half.y+hit.distance);
+            }
+            return height;
+        }
+    }
+
+    internal void FitStandingBend(Renderer hat,float ceiling,Vector3 facing,float leanDegrees=26)
     {
         if(hat.bounds.max.y<=ceiling)return;
         var pelvis=joints.FirstOrDefault(bone=>bone.name=="DEF_Pelvis");
         var spine=joints.FirstOrDefault(bone=>bone.name=="DEF_Spine01");
         if(pelvis==null||spine==null)return;
 
-        spine.rotation=Quaternion.AngleAxis(26,Vector3.Cross(Vector3.up,facing))*spine.rotation;
+        spine.rotation=Quaternion.AngleAxis(leanDegrees,Vector3.Cross(Vector3.up,facing))*spine.rotation;
         LowerWithPlantedFeet(Mathf.Max(0,hat.bounds.max.y-ceiling));
     }
 

@@ -123,6 +123,7 @@ public static partial class ApartmentBuilder
             foreach(int night in new[]{2,4})
             {
                 var returning=RepeatVisit(delivery,night);
+                if(night==4)returning.minimumCompletedJobs=5;
                 returning.conversation=OfficeConversation("reception.ito.n"+night,night==4?new[]{
                     Line("Evening. Another delivery for 404.",2.2f,.18f,"Ito"),
                     Line("You're still delivering in this weather?",2.35f,.22f,"Aki"),

@@ -52,7 +52,7 @@ public static class NightRegulations
         },
         5 => new (string, string)[] {
             ("Basement inspection", "Report to the basement immediately after starting your shift. An inspection has already been scheduled for you."),
-            ("Ascending in the elevator", "When traveling upward in the elevator, stop at every floor. Select each floor individually."),
+            ("Ascending in the elevator", "During the lift inspection, stop at every floor on the way up. Select your destination and stay in the cabin through the intermediate stops."),
             ("Other security guards", "If you encounter another security guard, do not approach them. No replacement has been scheduled."),
             ("Elevator stoppage", Rotation),
             ("Basement levels", "This building has six floors and one basement. There is no B2."),

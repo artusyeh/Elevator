@@ -108,7 +108,11 @@ public sealed class VisitorRegisterBook : MonoBehaviour,IInteractionTarget
 
     IEnumerator WriteInk(List<(TextMesh field,string value)> changes)
     {
-        OfficeInteractionAudio.Play(this,"Register Scribble",.55f,pen!=null?pen.transform.position:transform.position);
+        if(pen!=null&&pen.clip!=null)
+        {
+            NarrativeSfx.RouteIfSpatial(pen);
+            pen.Play();
+        }
         foreach(var (field,value) in changes)
         {
             field.text="";

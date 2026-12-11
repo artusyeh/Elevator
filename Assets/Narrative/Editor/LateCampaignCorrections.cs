@@ -30,9 +30,10 @@ public static class LateCampaignCorrections
             protection.description="Mrs. Sato supplied salt and a paper charm. Lay the salt on the floor outside the 1F security office, then attach the paper beside its entrance. Both placements are required; photograph the completed salt line.";
             protection.checksInAnyOrder=true;
             protection.requirements=Checks("n5.salt.placed","n5.charm.placed","n5.office.protected");
-            Upsert(Job("n5.basement","Inspect the B1 booster pumps","B1 · Water-pump room",
-                "Borrow the Maintenance key. Enter the water-pump room off the B1 service corridor, inspect the twin booster pumps, photograph both pump housings and their pipe connections, then return upstairs.",
-                "n5.basement.assigned",new[]{"n5.basement.inspected","n5.basement.ended"},true));
+            Upsert(Job("n5.basement","Inspect the B1 equipment and booster pumps","B1 · Water-pump room",
+                "Borrow the Maintenance key and check the main breaker. Enter the water-pump room off the B1 service corridor, inspect the twin booster pumps, take one photo of both pumps and their connecting pipes, then return to 1F.",
+                "n5.basement.assigned",new[]{"n5.basement.checked","n5.basement.inspected","photo.evidence.n5.basement",
+                    "n5.basement.returned"},true));
             Upsert(Job("n5.vacant","Investigate vacant Room 502","5F · Room 502",
                 "Management has authorized entry. Open 502, inspect Yuri's bag inside, listen to the familiar voice, then return to the corridor.",
                 "n5.502.assigned",new[]{"n5.502.payoff"}));

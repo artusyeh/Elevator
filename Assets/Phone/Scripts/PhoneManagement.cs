@@ -9,6 +9,7 @@ public sealed class PhoneManagement : MonoBehaviour
     public GameObject taskList,taskDetail;
     public Text detailTitle,detailBody;
     Button discrepancyButton;
+    ScrollRect descriptionScroll;
     int selectedTask=-1;
     static readonly Dictionary<string,PhoneManagementData.TaskStatus> taskState=new Dictionary<string,PhoneManagementData.TaskStatus>();
     static readonly Dictionary<string,string> requestState=new Dictionary<string,string>();
@@ -31,6 +32,7 @@ public sealed class PhoneManagement : MonoBehaviour
         taskList.SetActive(false);taskDetail.SetActive(true);
         if(data.assignments[index].id=="n3.records")StoryDirector.Active?.ReviewMaintenanceDiscrepancy();
         RefreshOpenTask();
+        if(descriptionScroll!=null)descriptionScroll.verticalNormalizedPosition=1;
     }
 
     internal void RefreshOpenTask()
@@ -39,6 +41,13 @@ public sealed class PhoneManagement : MonoBehaviour
         if(taskDetail==null||!taskDetail.activeSelf||data==null||index<0||index>=data.assignments.Length)return;
         var task=data.assignments[index];
         var story=StoryDirector.Active;
+        if(story?.state!=null&&NarrativeWork.Finished(story.state,task.id)&&
+           !MaintenancePhotography.Pending(story).Any(item=>item.Task==task.id))
+        {
+            ShowList();
+            return;
+        }
+        SetupDescriptionScroll();
         detailTitle.text=task.title;
         detailBody.text=task.location+"\n\n"+StatusLabel(GetTaskStatus(task.id))+"\n\n"+task.description;
         foreach(var evidence in MaintenancePhotography.For(story).Where(item=>item.Task==task.id))
@@ -59,8 +68,11 @@ public sealed class PhoneManagement : MonoBehaviour
             }
             else if(task.requirements.Length>1)
             {
-                var remaining=NarrativeWork.RemainingChecks(story.state,task).Select(CheckLabel);
-                detailBody.text+="\n\nStill to do\n"+string.Join("\n",remaining.Select(label=>"• "+label));
+                var remaining=NarrativeWork.RemainingChecks(story.state,task)
+                    .Where(check=>check.interaction.target!="n7.cctv.checked"&&
+                        !check.interaction.target.StartsWith("photo.evidence.",System.StringComparison.Ordinal))
+                    .Select(CheckLabel).ToArray();
+                if(remaining.Length>0)detailBody.text+="\n\nStill to do\n"+string.Join("\n",remaining.Select(label=>"• "+label));
             }
             if(task.id=="n4.clean")
             {
@@ -76,6 +88,9 @@ public sealed class PhoneManagement : MonoBehaviour
             "n4.report"=>"File incident report",
             _=>null
         };
+        descriptionScroll.viewport.sizeDelta=new Vector2(680,action==null?588:525);
+        detailBody.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
+            Mathf.Max(descriptionScroll.viewport.rect.height,detailBody.preferredHeight+12));
         if(action!=null&&discrepancyButton==null)
         {
             var template=GetComponent<PhoneNarrativeBridge>().beginButton;
@@ -89,7 +104,7 @@ public sealed class PhoneManagement : MonoBehaviour
             if(navigation!=null){navigation.enabled=false;Destroy(navigation);}
             var rect=(RectTransform)button.transform;
             rect.anchorMin=rect.anchorMax=new Vector2(.5f,.5f);
-            rect.anchoredPosition=new Vector2(0,-420);
+            rect.anchoredPosition=new Vector2(0,-332);
             rect.sizeDelta=new Vector2(620,64);
             var label=button.GetComponentInChildren<Text>(true);
             label.rectTransform.sizeDelta=new Vector2(600,58);
@@ -101,11 +116,33 @@ public sealed class PhoneManagement : MonoBehaviour
         discrepancyButton.GetComponentInChildren<Text>(true).text=action;
         discrepancyButton.interactable=story?.Working==true&&(task.id switch
         {
-            "n3.records"=>story.Has("n3.records.reviewed")&&!story.Has("n3.records.reported"),
+            "n3.records"=>story.Has("n3.register.seen")&&!story.Has("n3.records.reported"),
             "n4.clean"=>story.Has("n4.call.done")&&!story.Has("n4.cleaned")&&!story.Has("n4.refused")&&!story.Has("n4.yuri.missing"),
             "n4.report"=>story.Has("n4.denial.done")&&!story.Has("n4.incident.filed"),
             _=>false
         });
+    }
+
+    void SetupDescriptionScroll()
+    {
+        if(descriptionScroll!=null)return;
+        var viewport=new GameObject("Task description",typeof(RectTransform),typeof(RectMask2D),typeof(ScrollRect));
+        var rect=(RectTransform)viewport.transform;
+        rect.SetParent(taskDetail.transform,false);
+        rect.anchorMin=rect.anchorMax=new Vector2(.5f,.5f);
+        rect.pivot=new Vector2(.5f,1);
+        rect.anchoredPosition=new Vector2(0,238);
+        var body=detailBody.rectTransform;
+        body.SetParent(rect,false);
+        body.anchorMin=new Vector2(0,1);body.anchorMax=Vector2.one;
+        body.pivot=new Vector2(.5f,1);body.anchoredPosition=Vector2.zero;body.sizeDelta=Vector2.zero;
+        detailBody.raycastTarget=true;
+        descriptionScroll=viewport.GetComponent<ScrollRect>();
+        descriptionScroll.viewport=rect;
+        descriptionScroll.content=body;
+        descriptionScroll.horizontal=false;
+        descriptionScroll.movementType=ScrollRect.MovementType.Clamped;
+        descriptionScroll.scrollSensitivity=32;
     }
 
     void ActivateTaskReport()
@@ -142,15 +179,20 @@ public sealed class PhoneManagement : MonoBehaviour
         "n3.protection.201"=>"Inspect the paper charm at 201",
         "n3.protection.201.salt"=>"Inspect the salt line at 201",
         "n3.protection.503"=>"Inspect the paper at 503",
-        "n3.cctv.burst"=>"Inspect the CCTV monitors",
-        "n3.cctv.white.done"=>"Check the 4F feed and switch away if needed",
-        "n3.cctv.office.done"=>"Check the abnormal feed and cut it if needed",
+        "n3.cctv.burst"=>"Inspect the recorder's signal fault",
+        "n3.cctv.white.done"=>"Review the 4F corridor camera",
+        "n3.cctv.office.done"=>"Investigate the unlisted camera angle",
+        "n7.desk.checked"=>"Operate a monitor at the desk",
+        "n7.remote.checked"=>"View a live camera in the Surveillance app",
         "n3.storage.packed"=>"Pack the former guard's belongings",
         "n3.storage.carried"=>"Pick up the packed box",
         "n3.storage.done"=>"Leave the box inside Room 602",
         "n3.register.seen"=>"Read the physical visitor register",
         "n3.records.reviewed"=>"Review the maintenance discrepancy on the phone",
         "n3.records.reported"=>"Select Report discrepancy",
+        "n5.basement.checked"=>"Check the main breaker in B1",
+        "n5.basement.inspected"=>"Inspect the twin booster pumps",
+        "n5.basement.returned"=>"Return to 1F",
         _=>check.id.Replace('-',' ')
     };
     public void ShowList(){selectedTask=-1;if(taskList!=null)taskList.SetActive(true);if(taskDetail!=null)taskDetail.SetActive(false);Refresh();}

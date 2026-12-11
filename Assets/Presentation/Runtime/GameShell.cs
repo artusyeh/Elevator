@@ -76,7 +76,9 @@ public sealed class GameShell : MonoBehaviour
         if(keys==null)return;
 #if UNITY_EDITOR || ELEVATOR_PLAYTEST_SHORTCUTS
         var chapter=keys.digit5Key.wasPressedThisFrame?1:keys.digit6Key.wasPressedThisFrame?2:
-            keys.digit7Key.wasPressedThisFrame?3:keys.digit8Key.wasPressedThisFrame?4:0;
+            keys.digit7Key.wasPressedThisFrame?3:keys.digit8Key.wasPressedThisFrame?4:
+            keys.digit9Key.wasPressedThisFrame?5:keys.digit0Key.wasPressedThisFrame?6:
+            keys.minusKey.wasPressedThisFrame?7:0;
         var focus=InteractionScanner.Active;
         if(chapter>0&&(page==Page.Death||StoryDirector.Active?.FatalSequenceActive!=true)&&
             (!title&&!paused||page==Page.Home)&&
@@ -388,10 +390,10 @@ public sealed class GameShell : MonoBehaviour
             ("","Phone","Tab_Key_Dark"),("F","Flashlight",""),("Shift","Sprint",""),("Ctrl","Crouch",""),
             ("","Drag to rotate an inspected object","Mouse_Left_Key_Dark"),("","Back / Pause","Esc_Key_Dark")
 #if UNITY_EDITOR || ELEVATOR_PLAYTEST_SHORTCUTS
-            ,("5–8","Start Nights I–IV","")
+            ,("5–8","Start Nights I–IV",""),("9 / 0 / −","Start Nights V / VI / VII","")
 #endif
         };
-        float spacing=keys.Length>10?.0595f:.068f;
+        float spacing=keys.Length>10?.0525f:.068f;
         for(int i=0;i<keys.Length;i++)
         {
             var (key,description,icon)=keys[i];

@@ -178,7 +178,7 @@ MonoBehaviour:
     - kind: 0
       target: Supervisor
       completionId: n5.lift.notice
-      text: Can you check that the lift stops on every floor? Start on one and work your way up. Check the B1 breaker during your rounds. There's no urgent callout for it.
+      text: Could you check the lift from 1F? Press six and stay inside while it stops at each floor. Check the B1 breaker during your rounds. There's no urgent callout for it.
       number: 0
       value: 0
       circuit: {fileID: 0}

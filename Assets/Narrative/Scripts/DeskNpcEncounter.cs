@@ -3,6 +3,10 @@ using UnityEngine;
 
 public sealed class DeskNpcEncounter : MonoBehaviour
 {
+    const string FalseItoVisit="false-ito";
+    internal const string FalseItoArrival="n6.ito.at.landing";
+    internal static readonly Vector3 FalseItoLanding=new(.34f,8.74f,8.51f);
+
     [Serializable]
     public sealed class Scenario
     {
@@ -43,7 +47,8 @@ public sealed class DeskNpcEncounter : MonoBehaviour
 
     OfficeDeskState appliedState;
     Scenario active;
-    Scenario finalIto;
+    Scenario finalIto,falseItoVisit;
+    internal NarrativeActor FalseItoAtLanding { get; private set; }
     Transform head, shoulder, elbow, hand;
     DialogueEntry catchUpDialogue;
     float attentionTime, nextSpawnCheck, phaseTime;
@@ -52,12 +57,17 @@ public sealed class DeskNpcEncounter : MonoBehaviour
     int Night=>Story.state.night;
     bool ItoFarewell=>Night==5&&active?.visit.id=="ito";
     bool NakamuraFarewell=>Night==6&&active?.visit.id=="nakamura";
+    bool IsFalseIto=>active?.visit.id==FalseItoVisit;
     internal NarrativeActor ModelOf(string id)=>Array.Find(scenarios,item=>item.visit.id==id)?.prefab;
     internal NpcHomeDoor HomeOf(string id)=>Array.Find(scenarios,item=>item.visit.id==id)?.home;
 
     Scenario FindScenario(string id)
     {
         if(Night==7&&id=="nakamura")return null;
+        if(Night==6&&id==FalseItoVisit)
+            return falseItoVisit??=new Scenario{night=6,prefab=ModelOf("ito"),destinationFloor=4,
+                visit=new OfficeVisit{id=FalseItoVisit,name="False Ito",kind=OfficeVisitorKind.Delivery,
+                    destination="000",purpose="Delivery"}};
         if(Night!=5||id!="ito")return Array.Find(scenarios,item=>item.night==Night&&item.visit.id==id);
         if(finalIto!=null)return finalIto;
         var basis=Array.FindLast(scenarios,item=>item.visit.id=="ito"&&item.destinationFloor>1);
@@ -207,6 +217,9 @@ public sealed class DeskNpcEncounter : MonoBehaviour
 
     Scenario FindScheduled()
     {
+        if(Night==6&&Story.Has("n6.window.seen")&&!Story.Has(FalseItoArrival)&&!Story.Has("n6.ito.false")&&
+           !Story.LateCallbackActive&&FindScenario(FalseItoVisit) is { } falseIto&&falseIto.prefab!=null&&Eligible(falseIto))
+            return falseIto;
         if(Night==5)
         {
             var ito=FindScenario("ito");
@@ -258,6 +271,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         Actor=Instantiate(active.prefab,Current.position,Quaternion.Euler(0,Current.yaw,0),transform);
         Actor.gameObject.name=active.visit.name;
         Actor.gameObject.SetActive(true);
+        if(IsFalseIto)Actor.arrivedSignal="";
         waitingForEntrance=false;
         entranceColliderIgnored=false;
         Actor.RouteFinished+=RouteFinished;
@@ -290,7 +304,10 @@ public sealed class DeskNpcEncounter : MonoBehaviour
             case OfficeNpcPhase.Leaving:Follow(exitRoute,Current.waypoint);break;
             case OfficeNpcPhase.AtElevator:RestoreLiftTrip(false);break;
             case OfficeNpcPhase.ReturningToLift:RestoreLiftTrip(true);break;
-            case OfficeNpcPhase.ToRoom:Follow(active.roomRoute,Current.waypoint);break;
+            case OfficeNpcPhase.ToRoom:
+                if(IsFalseIto)WalkToFalseItoLanding();
+                else Follow(active.roomRoute,Current.waypoint);
+                break;
             case OfficeNpcPhase.GoingInside:if(active.home!=null){active.home.Open=true;WalkInside();}break;
             case OfficeNpcPhase.ReturningToDesk:FollowToDesk(Current.waypoint);break;
             case OfficeNpcPhase.WaitingForPower:FollowToPowerWait();break;
@@ -308,12 +325,22 @@ public sealed class DeskNpcEncounter : MonoBehaviour
     {
         switch(Current.phase)
         {
-            case OfficeNpcPhase.Entering:ChangePhase(OfficeNpcPhase.Attention);break;
+            case OfficeNpcPhase.Entering:
+                if(IsFalseIto)
+                {
+                    ChangePhase(OfficeNpcPhase.ToElevator);
+                    Follow(elevatorRoute);
+                }
+                else ChangePhase(OfficeNpcPhase.Attention);
+                break;
             case OfficeNpcPhase.ToElevator:
                 ChangePhase(OfficeNpcPhase.AtElevator);
                 StartLiftTrip(1,false);
                 break;
-            case OfficeNpcPhase.ToRoom:ChangePhase(OfficeNpcPhase.AtRoom);break;
+            case OfficeNpcPhase.ToRoom:
+                if(IsFalseIto)FinishFalseItoArrival();
+                else ChangePhase(OfficeNpcPhase.AtRoom);
+                break;
             case OfficeNpcPhase.GoingInside:active.home.Open=false;break;
             case OfficeNpcPhase.ExitingHome:
                 active.home.Open=false;
@@ -342,7 +369,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         int to=returning?1:active.destinationFloor;
         Story.Publish(StoryEventKind.Signal,"npc.elevator.request",active.visit.destination);
         if(from==to){FinishLiftTrip(to,returning);return;}
-        bool escort=!returning&&active.visit.RequiresSignIn&&from==1&&!ItoFarewell;
+        bool escort=!returning&&active.visit.RequiresSignIn&&from==1&&!ItoFarewell&&!IsFalseIto;
         liftJourneyActive=elevator.Travel(Actor,from,to,escort,
             ()=>Story.Publish(StoryEventKind.Signal,"npc.elevator.boarded",Current.id),
             escort?()=>PlayRideDialogue():null,
@@ -384,7 +411,25 @@ public sealed class DeskNpcEncounter : MonoBehaviour
             return;
         }
         if(returning){ChangePhase(OfficeNpcPhase.ReturningToDesk);FollowToDesk();}
-        else {ChangePhase(OfficeNpcPhase.ToRoom);Follow(active.roomRoute);}
+        else
+        {
+            ChangePhase(OfficeNpcPhase.ToRoom);
+            if(IsFalseIto)WalkToFalseItoLanding();
+            else Follow(active.roomRoute);
+        }
+    }
+
+    void WalkToFalseItoLanding()=>Actor.Follow(new[]{FalseItoLanding});
+
+    void FinishFalseItoArrival()
+    {
+        FalseItoAtLanding=Actor;
+        FalseItoAtLanding.RouteFinished-=RouteFinished;
+        FalseItoAtLanding.transform.rotation=Quaternion.LookRotation(Vector3.forward);
+        Actor=null;
+        DeskState.encounter=null;
+        Story.Emit(FalseItoArrival);
+        Story.SaveCheckpoint();
     }
 
     void FollowToDesk(int start=0)

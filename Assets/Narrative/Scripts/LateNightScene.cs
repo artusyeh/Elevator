@@ -1054,11 +1054,11 @@ internal sealed partial class LateNightScene : MonoBehaviour
         bool reserved=sequence!=null||story.RuleEncounterActive||story.LateCallbackActive||story.Dialogue.HasMandatory;
         patrol.Tick(scan,Protected||Sheltered||reserved,Time.deltaTime,escape);
         if(patrol.State==EntityPatrol.Mode.Chasing&&!patrol.Captured)
-            PlayerFearAudio.TrackPursuit(this,Vector3.Distance(patrol.Position,Feet),patrol.SeesPlayer,
+            PlayerFearAudio.TrackPursuit(this,Vector3.Distance(patrol.PresencePosition,Feet),patrol.SeesPlayer,
                 night==7?PlayerFearAudio.Context.Escape:PlayerFearAudio.Context.None);
         else if(previousMode==EntityPatrol.Mode.Chasing)PlayerFearAudio.EndPursuit(this);
-        story.MonsterLighting(patrol.Position);
-        score.SetProximity(1-Mathf.InverseLerp(1.3f,11,Vector3.Distance(patrol.Position,Feet)));
+        story.MonsterLighting(patrol.PresencePosition);
+        score.SetProximity(1-Mathf.InverseLerp(1.3f,11,Vector3.Distance(patrol.PresencePosition,Feet)));
         if(previousMode!=patrol.State)
         {
             if(patrol.State==EntityPatrol.Mode.Chasing||previousMode==EntityPatrol.Mode.Chasing)
@@ -1071,7 +1071,7 @@ internal sealed partial class LateNightScene : MonoBehaviour
         if(patrol.Captured)
         {
             var attack=patrol.CaptureMotion;
-            var attacker=patrol.Position;
+            var attacker=patrol.PresencePosition;
             var retry=story.CapturePursuitRetry();
             ClearPatrol();
             score.Cut();

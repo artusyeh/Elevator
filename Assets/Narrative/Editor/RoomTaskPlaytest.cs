@@ -23,7 +23,7 @@ public static partial class NightOnePlaytest
         Check(box!=null&&box.GetComponentsInChildren<Renderer>().Any(r=>r.enabled),"Packed box is visible inside the actual storage room");
         var bounds=box.GetComponentsInChildren<Renderer>()[0].bounds;
         Check(bounds.min.y>=14.49f&&bounds.max.x>3&&bounds.center.z>2,"The box is grounded inside Room 602");
-        Check(ChapterTarget("Store the former guard's belongings")==null,"The completed drop-off cannot repeat");
+        Check(ChapterTarget("Set the box down")==null,"The completed drop-off cannot repeat");
 
         Check(Director.StartDevelopmentPreview(2,"N2-SATO",0,0,"work"),"Load isolated Room 201 work checkpoint");
         yield return Until(()=>Director.state.night==2&&InteractionScanner.Active!=null&&!GameTransitions.Busy&&
@@ -248,7 +248,7 @@ public static partial class NightOnePlaytest
             yield return .025f;
         }
         Check(body.transform.position.x>2.30f,"Walk through the unlocked 602 gate and door");
-        UseRoomTaskFrom("Store the former guard's belongings",body.transform.position);
+        UseRoomTaskFrom("Set the box down",body.transform.position);
         Check(Director.Has("n3.storage.carried")&&Director.Has("n3.storage.done"),"Deliver the carried carton inside 602");
     }
 

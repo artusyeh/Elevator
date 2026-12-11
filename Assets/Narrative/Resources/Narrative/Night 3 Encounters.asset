@@ -247,6 +247,7 @@ MonoBehaviour:
       value: 
       checkCurrentStateOnEnter: 0
     requireAuthoredEnding: 1
+    retryOnTrigger: 1
     minimumForwardDistance: 0
     followingFootsteps: 0
     footstepsAheadOnReturn: 0
@@ -360,6 +361,7 @@ MonoBehaviour:
       value: 
       checkCurrentStateOnEnter: 0
     requireAuthoredEnding: 1
+    retryOnTrigger: 1
     minimumForwardDistance: 0
     followingFootsteps: 0
     footstepsAheadOnReturn: 0

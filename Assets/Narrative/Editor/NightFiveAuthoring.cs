@@ -44,7 +44,7 @@ public static partial class ApartmentBuilder
             return job;
         }
         work.assignments=new[]{
-            JobFor("lift","Check the elevator stops","1F → 6F","Start at 1F. Use the cabin buttons to go up one floor at a time.","n5.lift.walked"),
+            JobFor("lift","Check the elevator stops","1F → 6F","Select 6F from 1F and stay in the lift as it stops at each floor.","n5.lift.walked"),
             JobFor("welfare","Check on Yuri","5F · Room 503","Listen at Room 503. Leave the gate closed.","n5.welfare.done"),
             JobFor("sato","Speak with Mrs. Sato","2F · Room 201","Knock at 201 and ask whether she has heard from Yuri.","n5.sato.done","welfare"),
             JobFor("protection","Lay the office protection","1F · Security office","Put the salt and paper charm by the office entrance, as Mrs. Sato suggested.","n5.office.protected","sato")
@@ -60,7 +60,7 @@ public static partial class ApartmentBuilder
                 Action(NarrativeActionKind.SetTime,number:22*3600)),
             Step("work","Check the building","Assignments are in Apartment Management.",StoryEventKind.Signal,NightDefinition.WorkCompleteSignal,
                 Message("The third-floor stair door is closed during the lift check. Take the lift or use the stairs from the next landing.","n5.stairs.notice"),
-                Message("Can you check that the lift stops on every floor? Start on one and work your way up.","n5.lift.notice"),
+                Message("Could you check the lift from 1F? Press six and stay inside while it stops at each floor.","n5.lift.notice"),
                 Message("Still nothing from 503. Knock if you're up there, but don't let yourself in.","n5.yuri.notice")),
             Step("report","Submit the shift report","Use the desk report or Records in Apartment Management.",StoryEventKind.Signal,"report.submitted",
                 Action(NarrativeActionKind.SetTime,number:29*3600+45*60)),

@@ -62,6 +62,32 @@ MonoBehaviour:
       actions: []
     completionStatus: 2
     onCompletion: []
+  - id: n4.lift
+    time:
+    title: Check the elevator
+    location: 1F elevator
+    description: Board the elevator and select a residential floor. Check how it runs before starting your rounds.
+    status: 3
+    reportReference:
+    reportSource: Day crew handover
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal:
+    prerequisiteTasks:
+    - n4.leak
+    - n4.supply
+    requiredItems: []
+    requirements:
+    - id: n4.outage
+      interaction:
+        kind: 0
+        target: n4.outage
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
   - id: n4.patrol
     time: 
     title: Patrol the residential floors

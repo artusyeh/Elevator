@@ -28,7 +28,7 @@ public static partial class ApartmentBuilder
                 int floor=courier?4:6;
                 scenario.destinationFloor=floor;
                 scenario.queueAutomatically=true;
-                scenario.minimumCompletedJobs=courier?2:1;
+                scenario.minimumCompletedJobs=courier?(scenario.night==4?5:2):1;
                 var route=routes.Find(scenario.visit.id)??G(scenario.visit.id,routes);
                 var at=door.position;
                 float y=lift.Landing(floor).position.y+.04f;

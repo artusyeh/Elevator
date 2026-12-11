@@ -78,6 +78,9 @@ internal sealed partial class NightFiveScene
             story.SetManagementNotice("B1 water-pressure alarm","New authorized inspection: B1 water-pump room. Borrow the Maintenance key from the office.");
             Mark("basement.assigned");
         }
+        if(Has("basement.checked")&&Has("basement.inspected")&&story.Has("photo.evidence.n5.basement")&&
+           Feet.y>=-.15f&&!Has("basement.returned"))
+            Mark("basement.returned");
         if(Has("welfare.done")&&!Has("502.assigned"))
         {
             story.Send("Supervisor","There was another report from vacant 502. I authorize an inspection. Check inside for signs that someone has been staying there and document what you find.",messageId:"n5.502.assignment");

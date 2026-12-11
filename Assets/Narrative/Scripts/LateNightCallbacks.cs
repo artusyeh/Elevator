@@ -12,6 +12,10 @@ internal sealed partial class LateNightCallbacks : MonoBehaviour
     int night;
     string running;
     DeskNpcEncounter reception;
+    NarrativeActor restoredFalseIto;
+#if UNITY_EDITOR
+    bool previewFalseItoArrival;
+#endif
     InteractionScanner Player=>InteractionScanner.Active;
     Vector3 Feet=>Player.transform.position;
     internal bool Active=>running!=null;
@@ -29,6 +33,8 @@ internal sealed partial class LateNightCallbacks : MonoBehaviour
         callback.night=director.state.night;
         callback.reception=FindFirstObjectByType<DeskNpcEncounter>();
         callback.BindRoomPayoffs();
+        if(callback.night==6&&callback.Done(DeskNpcEncounter.FalseItoArrival)&&!callback.Done("n6.ito.false"))
+            callback.restoredFalseIto=callback.PlaceFalseItoAtLanding();
         if(callback.night==7&&callback.reception?.HomeOf("nakamura") is { } door)
             door.BindKnock(
                 ()=>callback.Available&&callback.Done("n7.601.request")&&!callback.Done("n7.room601.voice"),
@@ -50,14 +56,16 @@ internal sealed partial class LateNightCallbacks : MonoBehaviour
     void Update()
     {
 #if UNITY_EDITOR
-        if(story.IsDevelopmentPreview&&!story.DevelopmentContinuesStory)return;
+        if(story.IsDevelopmentPreview&&!story.DevelopmentContinuesStory&&!previewFalseItoArrival)return;
 #endif
-        if(!Available)return;
+        if(!Ready||Active||Player.documentOpen)return;
+        if(night==5&&!Player.cutscenePlaying&&BeginNightFivePhotoEncounter())return;
+        if(Player.phoneOpen)return;
         UpdateRoomPayoffs();
         if(Active)return;
-        if(night==6&&!Done("n6.ito.false")&&Done("n6.window.seen")&&
+        if(night==6&&!Done("n6.ito.false")&&FalseItoOnLanding!=null&&
            Feet.y is >8.46f and <9.13f&&Mathf.Abs(Feet.x)<1.35f&&Feet.z is >6.20f and <8.85f)
-            Begin("n6.ito.false",FalseIto());
+            Begin("n6.ito.false",FalseIto(FalseItoOnLanding));
         else if(night==7)
         {
             if(!Done("n7.occupancy.601"))
@@ -77,13 +85,14 @@ internal sealed partial class LateNightCallbacks : MonoBehaviour
     bool Near(Transform item,float radius)=>item!=null&&Mathf.Abs(item.position.y-Feet.y)<1.20f&&
         Vector3.ProjectOnPlane(item.position-Feet,Vector3.up).sqrMagnitude<radius*radius;
     Transform Room601()=>reception?.HomeOf("nakamura")?.transform;
+    NarrativeActor FalseItoOnLanding=>restoredFalseIto!=null?restoredFalseIto:reception?.FalseItoAtLanding;
 
     void BindVisitorInvestigation()
     {
         Interaction("Check for the unregistered visitor",new Vector3(.79f,9.88f,7.66f),new Vector3(.44f,.58f,.58f),
-            ()=>Player!=null&&story.Working&&Done("n6.window.seen")&&!Done("n6.ito.false")&&!Active&&
+            ()=>Player!=null&&story.Working&&FalseItoOnLanding!=null&&!Done("n6.ito.false")&&!Active&&
                 !story.FatalSequenceActive&&!story.RuleEncounterActive&&!story.Dialogue.HasMandatory,
-            ()=>Begin("n6.ito.false",FalseIto()));
+            ()=>Begin("n6.ito.false",FalseIto(FalseItoOnLanding)));
     }
 
     void BindVacancyChecks()
@@ -119,17 +128,24 @@ internal sealed partial class LateNightCallbacks : MonoBehaviour
         }
     }
 
-    IEnumerator FalseIto(int stage=0,bool review=false)
+    NarrativeActor PlaceFalseItoAtLanding()
     {
         var source=reception?.ModelOf("ito");
-        if(source==null)yield break;
-        Vector3 at=Ground(new Vector3(.34f,8.74f,8.51f));
-        var actor=Instantiate(source,at,Quaternion.LookRotation(Vector3.forward),transform);
+        if(source==null)return null;
+        var actor=Instantiate(source,Ground(DeskNpcEncounter.FalseItoLanding),Quaternion.LookRotation(Vector3.forward),transform);
         actor.name="False Ito";
         actor.arrivedSignal="";
-        actor.speed=.68f;
         actor.gameObject.SetActive(true);
         if(actor.model!=null)actor.model.SetActive(true);
+        return actor;
+    }
+
+    IEnumerator FalseIto(NarrativeActor actor,int stage=0,bool review=false)
+    {
+        var source=reception?.ModelOf("ito");
+        if(actor==null||source==null)yield break;
+        Vector3 at=actor.transform.position;
+        actor.speed=.68f;
         var neck=actor.gameObject.AddComponent<FalseItoNeck>();
         if(!neck.Bind(actor)){Destroy(actor.gameObject);yield break;}
         var light=new GameObject("Lift fluorescent spill").AddComponent<Light>();
@@ -325,8 +341,15 @@ internal sealed partial class LateNightCallbacks : MonoBehaviour
                 else reception?.PreviewFarewellAtDesk("ito");
                 break;
             case "N6-ITO-FALSE":
+                if(stage==0)
+                {
+                    previewFalseItoArrival=true;
+                    NightTwoScene.PreviewAim(new Vector3(-.45f,.05f,3.55f),new Vector3(0,1.40f,.5f));
+                    Mark("n6.window.seen");
+                    break;
+                }
                 NightTwoScene.PreviewAim(new Vector3(.20f,8.74f,stage==1?7.25f:6.34f),new Vector3(.34f,10.20f,8.51f));
-                Begin("n6.ito.false",FalseIto(stage,review:stage==1));break;
+                Begin("n6.ito.false",FalseIto(PlaceFalseItoAtLanding(),stage,review:stage==1));break;
             case "N6-NAKAMURA":
                 if(stage==0)reception?.Queue("nakamura");
                 else reception?.PreviewFarewellAtDesk("nakamura");

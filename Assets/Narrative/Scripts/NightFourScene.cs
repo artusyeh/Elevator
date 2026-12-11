@@ -11,6 +11,8 @@ internal sealed partial class NightFourScene : MonoBehaviour
     const string YuriMessage = "n4.yuri.message";
     const string OriginalProtection = "Leave the salt and papers at occupied rooms where they are.";
     const string AlteredProtection = "Remove the salt and papers from Room 503. It's an emergency cleaning request.";
+    const string LiftAssignment = "Check the elevator";
+    const string LiftGuidance = "Board the elevator and select a residential floor. Check how it runs before starting your rounds.";
     static readonly Vector3 Room201 = new(-1.76f, 2.93f, 2.25f);
     static readonly Vector3 Room503 = new(-1.76f, 11.63f, 5.05f);
     static readonly Vector3 OfficeLeak = new(-1.45f, .025f, 4.38f);
@@ -55,6 +57,12 @@ internal sealed partial class NightFourScene : MonoBehaviour
     bool Near(Vector3 point,float distance)=>Vector3.Distance(Feet,point)<distance;
     bool ApartmentWorkReady=>Done("402")&&Done("patrol")&&Done("welfare");
     bool EligibleForBlackout=>Done("leak")&&Done("supply")&&!Has("outage");
+    bool CanStartLiftOutage=>
+#if UNITY_EDITOR
+        !previewOwnsLiftTrip&&
+#endif
+        EligibleForBlackout&&sequence==null&&!story.RuleEncounterActive&&story.HorrorWindowAvailable&&
+        !scan.phoneOpen&&!scan.documentOpen&&!scan.menuOpen&&lift!=null&&lift.CanInterruptOccupiedTrip&&lift.IsInside(scan.transform);
 
     internal static NightFourScene Install(StoryDirector director,Scene scene)
     {
@@ -110,11 +118,7 @@ internal sealed partial class NightFourScene : MonoBehaviour
         }
         if(Has("yuri.missing")&&!Has("denial.done")&&InOffice&&Ready&&Time.time>=aftermathAt)
             StartEvent("N4-DENIAL",SupervisorDenial());
-        if(EligibleForBlackout&&Ready&&lift!=null&&lift.CanInterruptTrip&&lift.IsInside(scan.transform))
-            StartEvent("N4-07",MirrorFailure());
-        else if(EligibleForBlackout&&Ready&&Has("instability.done")&&Feet.y>2.55f&&
-            (lift==null||!lift.IsInside(scan.transform)))
-            StartEvent("N4-07",LandingPowerFailure());
+        if(CanStartLiftOutage)StartEvent("N4-07",MirrorFailure());
         else if(Ready)TickElectricalScares();
     }
 
@@ -138,7 +142,12 @@ internal sealed partial class NightFourScene : MonoBehaviour
         sato=Resident("Sato",new Vector3(-1.40f,2.94f,1.75f),1.55f);
         yuri=Resident("Yuri",new Vector3(-2.38f,11.62f,5.06f),1.61f);
         AddTarget("Check the leak",OfficeLeak+Vector3.up*.10f,new Vector3(.76f,.20f,.58f),()=>Working&&!Done("leak"),
-            ()=>{story.SetMaintenance("N4-LEAK","Report prepared");Mark("leak.reported");Mark("leak.done");Say("leak");Stage="Leak inspected";});
+            ()=>{
+                story.SetMaintenance("N4-LEAK","Report prepared");
+                Mark("leak.reported");Mark("leak.done");
+                Say("leak");Stage="Leak inspected";
+                GuideToLift();
+            });
         AddTarget("Check the water by the stairwell",CorridorLeak+Vector3.up*.08f,new Vector3(.65f,.24f,.53f),
             ()=>Working&&!Has("leak.corridor"),()=>
             {
@@ -240,7 +249,20 @@ internal sealed partial class NightFourScene : MonoBehaviour
         Mark("supply.done");
         story.SetMaintenance("N4-SUPPLY","Incoming supply unstable");
         story.SetManagementNotice("Residential rounds","The stairwell, B1 maintenance and Room 402 keys are on the office key board.");
+        GuideToLift();
         if(Ready)StartEvent("N4-06",Instability());
+    }
+
+    internal bool ShowLiftObjective()
+    {
+        if(alley||!Working||!EligibleForBlackout)return false;
+        story.Presentation.Objective(LiftAssignment,LiftGuidance);
+        return true;
+    }
+
+    void GuideToLift()
+    {
+        if(ShowLiftObjective())story.SetManagementNotice(LiftAssignment,LiftGuidance);
     }
 
     void TalkSato()

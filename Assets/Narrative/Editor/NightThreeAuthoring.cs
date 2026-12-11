@@ -119,6 +119,7 @@ public static partial class ApartmentBuilder
             id=id,test=test,target=target,penalty=penalty,effect=HorrorSensoryStyle.Distortion,intensity=.39f,effectSeconds=1.35f,
             onViolation=new[]{Action(NarrativeActionKind.SetFlag,cue,value:true)}};
         HorrorEncounter E(string id,params HorrorRule[] rules)=>new HorrorEncounter{night=3,id=id,step="work",requireAuthoredEnding=true,
+            retryOnTrigger=id is "n3.white" or "n3.officefeed",
             trigger=Condition(StoryEventKind.Signal,id+".arm"),completion=Condition(StoryEventKind.Signal,id+".end"),rules=rules};
         var time=Rule("check-phone",HorrorRuleTest.UsePhone,"",HorrorPenalty.Moderate,"n3.time.violation");
         time.phoneTime="02:13";

@@ -116,6 +116,7 @@ public static partial class ApartmentBuilder
         work.assignments = new[]{
             Task("leak","Inspect the leak","1F · Security office entrance","Check the pooled water and the ceiling above it.","n4.leak.done"),
             Task("supply","Check the electrical equipment","1F · Utility room","Inspect the incoming supply cabinet before visiting the residential floors.","n4.supply.done"),
+            Task("lift","Check the elevator","1F elevator","Board the elevator and select a residential floor. Check how it runs before starting your rounds.","n4.outage","leak","supply"),
             Task("patrol","Patrol the residential floors","2F–6F · Corridors","Walk through the corridor on each residential floor and check that the shared areas are clear.","n4.patrol.done","restore"),
             restore,room,welfare,
             new PhoneManagementData.Assignment{id="n4.clean",title="Emergency cleaning · 503",location="5F · Room 503",

@@ -26,6 +26,7 @@ internal sealed class HallwayEntity : MonoBehaviour
     internal Vector3 Floor => floor;
     internal HasshakuMove Movement {get;private set;}
     internal string CurrentMotion=>motion?.ClipName;
+    internal float MotionPhase=>motion?.Phase??0;
     internal bool StairEntryFinished=>stairEntryTime>=.58f;
 
     internal void SetCameraOnly(PhoneCameraSubject.Appearance appearance)
@@ -108,7 +109,7 @@ internal sealed class HallwayEntity : MonoBehaviour
     {
         placement.PlaceOnSurface(floor,Vector3.up);
         motion?.Sample(clip,dt,loop:loop,position:position);
-        if(clip=="ConfinedElevator")FitHeadroom();
+        if(clip!="WindowBend")FitHeadroom();
     }
 
     internal void BeginWindowTurn(Vector3 facing)
@@ -169,6 +170,12 @@ internal sealed class HallwayEntity : MonoBehaviour
         transform.rotation=Quaternion.LookRotation(facing);
         placement.PlaceOnSurface(ground,Vector3.up);
         motion?.ResetContacts();
+        clearanceRefresh=0;
+    }
+
+    internal void TrackSurfaceFloor(Vector3 ground)
+    {
+        floor=ground;
         clearanceRefresh=0;
     }
 
@@ -244,9 +251,7 @@ internal sealed class HallwayEntity : MonoBehaviour
         else
             motion?.Sample(clip,dt,distance*playbackSpeed,HasshakuMotion.Stride(move)*transform.lossyScale.x,
                 loop:move!=HasshakuMove.ElevatorEntry);
-        if(move is HasshakuMove.ElevatorEntry or HasshakuMove.FrenziedSprint or HasshakuMove.HunchedSprint or
-            HasshakuMove.StaircaseChase or HasshakuMove.StaircaseEnter or HasshakuMove.ConfinedElevator)
-            FitHeadroom();
+        FitHeadroom();
         motion?.GroundContacts(move,distance);
     }
 
@@ -257,10 +262,7 @@ internal sealed class HallwayEntity : MonoBehaviour
         clearanceRefresh=0;
     }
 
-    void FitHeadroom()
-    {
-        if(hat!=null)motion?.FitStandingBend(hat,floor.y+CeilingClearance()-.06f,transform.forward);
-    }
+    void FitHeadroom()=>motion?.FitGroundHeadroom(hat,floor.y,transform.forward);
 
     void PlayContact(Vector3 point,bool hand)
     {
@@ -290,17 +292,22 @@ internal sealed class HallwayEntity : MonoBehaviour
                     headAndSpine[i].localRotation=Quaternion.Slerp(standingTorso[i],headAndSpine[i].localRotation,.99f);
         }
         placement.Place(floor);
+        FitHeadroom();
     }
 
-    internal bool CanSee(InteractionScanner player,float range,float cone)
+    internal bool CanSee(InteractionScanner player,float range,float cone,bool fromSurface=false)
     {
-        bool low=Movement is HasshakuMove.SpiderCrawl or HasshakuMove.FastSpiderCrawl or HasshakuMove.StaircaseEnter or HasshakuMove.StaircaseChase;
-        var from=low&&head!=null?head.position:floor+Vector3.up*1.64f;
+        bool low=Movement is HasshakuMove.SpiderCrawl or HasshakuMove.FastSpiderCrawl or HasshakuMove.StaircaseEnter
+            or HasshakuMove.StaircaseChase;
+        var from=(low||fromSurface)&&head!=null?head.position:floor+Vector3.up*1.64f;
         return ClearView(player,from,range,cone);
     }
 
-    internal bool CanReachPlayer(InteractionScanner player,float reach=1.20f)
-        =>ClearView(player,floor+Vector3.up*.90f,reach,100);
+    internal bool CanReachPlayer(InteractionScanner player,float reach=1.20f,bool fromSurface=false)
+    {
+        var from=fromSurface&&head!=null?head.position:floor+Vector3.up*.90f;
+        return ClearView(player,from,reach,100);
+    }
 
     bool ClearView(InteractionScanner player,Vector3 from,float range,float cone)
     {

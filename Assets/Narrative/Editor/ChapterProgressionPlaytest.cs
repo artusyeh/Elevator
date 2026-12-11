@@ -1076,16 +1076,16 @@ public static partial class NightOnePlaytest
                 .OrderBy(door=>Mathf.Abs(door.transform.position.y-2.9f)).First();
             yield return ChapterUseObject(upstairs,"2F stairwell door");
             Position(new Vector3(0,2.95f,5.95f));
-            yield return Until(()=>Director.Has("n4.outage"),"The power fails on the residential floor",35);
-            Check(!Director.Has("n4.mirror.arm"),"The stairs route progresses without a cabin encounter");
+            yield return 2f;
+            Check(!Director.Has("n4.outage")&&BuildingPower.MainSupply,"The stairs cannot bypass the elevator check");
         }
-        else
         {
             Position(lift.cabin.TransformPoint(new Vector3(0,.05f,.85f)));
             var button=lift.cabin.GetComponentsInChildren<ElevatorButton>()
                 .First(b=>b.action==ElevatorButton.Action.Floor&&b.floor==4);
             Use(button,InteractionScanner.Active.transform.position);
             yield return Until(()=>Director.Has("n4.outage"),"Elevator power failure",35);
+            Check(Status("n4.lift")==PhoneManagementData.TaskStatus.Completed,"The real ride completes the elevator assignment");
             var player=InteractionScanner.Active.transform;
             var emergencyButton=lift.cabin.GetComponentsInChildren<ElevatorButton>()
                 .First(b=>b.action==ElevatorButton.Action.Floor&&b.floor==3);

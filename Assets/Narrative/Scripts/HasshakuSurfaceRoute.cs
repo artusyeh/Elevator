@@ -184,4 +184,143 @@ internal sealed class HasshakuSurfaceRoute
     static float SideWall(Vector3 from,Vector3 direction,float distance)
         =>Physics.Raycast(from,direction,out var hit,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&
             Vector3.Dot(hit.normal,-direction)>.84f?hit.distance:float.PositiveInfinity;
+
+    // The final-night patrol follows a live target while mounted. The short
+    // authored routes above remain available for individual apparitions.
+    internal sealed class Corridor
+    {
+        readonly struct Support
+        {
+            internal readonly Vector3 Point,Normal,Wall;
+            internal readonly Form Kind;
+            internal Support(Vector3 point,Vector3 normal,Vector3 wall,Form kind)
+            {Point=point;Normal=normal;Wall=wall;Kind=kind;}
+            internal Support Offset(Vector3 delta)=>new(Point+delta,Normal,Wall,Kind);
+            internal Vector3 Body=>Point+Normal*(Kind==Form.Ceiling?.49f:.72f);
+        }
+
+        enum Phase { Ground, Climb, Crawl, Descend }
+        Phase phase;
+        Support contact;
+        Vector3 facing=Vector3.forward;
+        float time;
+        internal bool AboveFloor=>phase!=Phase.Ground;
+        internal bool Transitioning=>phase is Phase.Climb or Phase.Descend;
+        internal string Stage=>phase switch
+        {
+            Phase.Climb=>"Climb to corridor surface",
+            Phase.Crawl=>contact.Kind==Form.Ceiling?"Ceiling crawl":"Wall straddle",
+            Phase.Descend=>"Climb down to ground",
+            _=>null
+        };
+        internal string CaptureMotion=>contact.Kind==Form.Ceiling?"CeilingDrop":"WallInterception";
+
+        internal void Rebase(Vector3 offset)=>contact=contact.Offset(offset);
+
+        internal bool Step(HallwayEntity entity,Vector3 target,float speed,float dt,bool allowSurface,out bool moved)
+        {
+            moved=false;
+            var ground=entity.Floor;
+            var offset=Vector3.ProjectOnPlane(target-ground,Vector3.up);
+            if(offset.sqrMagnitude>.0004f)facing=offset.normalized;
+            var ahead=ground+facing*Mathf.Min(.44f,offset.magnitude);
+            bool inside=allowSurface&&InsideCorridor(ground)&&InsideCorridor(ahead);
+            if(phase==Phase.Ground)
+            {
+                if(!inside||!ProbeSupport(ground,out contact))return false;
+                phase=Phase.Climb;
+                time=0;
+            }
+            if(phase==Phase.Climb&&!inside)
+            {
+                // Finish the mount before reversing it so the pose stays continuous.
+                facing=Vector3.ProjectOnPlane(entity.transform.forward,Vector3.up).normalized;
+            }
+            if(phase==Phase.Crawl&&!inside){phase=Phase.Descend;time=0;}
+
+            if(phase==Phase.Climb)
+            {
+                time+=dt;
+                float duration=contact.Kind==Form.Ceiling?1.45f:.82f;
+                Transfer(entity,ground,Mathf.Clamp01(time/duration),true,dt);
+                if(time>=duration){phase=Phase.Crawl;time=0;}
+                moved=true;
+                return true;
+            }
+            if(phase==Phase.Descend)
+            {
+                time+=dt;
+                float progress=Mathf.Clamp01(time/.91f);
+                Transfer(entity,ground,1-progress,false,dt);
+                if(progress>=1)
+                {
+                    phase=Phase.Ground;
+                    entity.FinishSurface(ground,facing);
+                }
+                moved=true;
+                return true;
+            }
+
+            float travel=Mathf.Min(offset.magnitude,speed*dt);
+            if(travel>.0001f&&GroundAt(ground+facing*travel,out var next)&&ProbeSupport(next,out var nextContact))
+            {
+                var delta=nextContact.Body-contact.Body;
+                if(delta.sqrMagnitude<.0001f||!Physics.SphereCast(contact.Body,.19f,delta.normalized,out _,
+                       delta.magnitude,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                {
+                    float change=dt*5.5f;
+                    contact=new Support(Vector3.MoveTowards(contact.Point,nextContact.Point,Mathf.Max(travel,delta.magnitude*change)),
+                        Vector3.Slerp(contact.Normal,nextContact.Normal,change),nextContact.Wall,nextContact.Kind);
+                    entity.TrackSurfaceFloor(next);
+                    moved=true;
+                }
+            }
+            if(!moved&&travel>.0001f&&ProbeSupport(ground,out var stationary)&&
+               (contact.Point-stationary.Point).sqrMagnitude>.0025f)
+                contact=new Support(Vector3.MoveTowards(contact.Point,stationary.Point,dt*2.4f),stationary.Normal,
+                    stationary.Wall,stationary.Kind);
+            bool roof=contact.Kind==Form.Ceiling;
+            entity.SurfacePose(roof?"CeilingCrawl":"WallStraddle",contact.Point,contact.Normal,facing,moved?travel:0,dt,
+                ceilingCrawl:roof,wallStraddle:!roof,progress:moved?null:entity.MotionPhase);
+            return true;
+        }
+
+        void Transfer(HallwayEntity entity,Vector3 ground,float amount,bool climbing,float dt)
+        {
+            bool roof=contact.Kind==Form.Ceiling;
+            const float corner=.55f;
+            bool lowerPart=!roof||amount<corner;
+            float t=roof?(lowerPart?amount/corner:(amount-corner)/(1-corner)):amount;
+            float blend=Mathf.SmoothStep(0,1,t);
+            var wallPoint=roof?ground+Vector3.up*1.18f-contact.Wall*.42f:contact.Point;
+            var wallNormal=roof?contact.Wall:Vector3.up;
+            var point=lowerPart?Vector3.Lerp(ground,wallPoint,blend):Vector3.Lerp(wallPoint,contact.Point,blend);
+            var normal=lowerPart?Vector3.Slerp(Vector3.up,wallNormal,blend):Vector3.Slerp(wallNormal,contact.Normal,blend);
+            string clip=climbing?(lowerPart?"GroundToWall":"WallToCeiling"):"CeilingToGround";
+            entity.SurfacePose(clip,point,normal,facing,0,dt,progress:climbing?t:1-amount);
+        }
+
+        static bool InsideCorridor(Vector3 at)=>at.x is >-1.55f and <1.32f&&
+            at.z> (at.y< -2.40f?3.70f:at.y<.50f?1.78f:2.03f)&&at.z<9.94f;
+
+        static bool ProbeSupport(Vector3 ground,out Support support)
+        {
+            var ray=ground+Vector3.up*.94f;
+            float left=SideWall(ray,Vector3.left,2.10f),right=SideWall(ray,Vector3.right,2.10f);
+            Vector3 wall=left<=right?Vector3.right:Vector3.left;
+            if(Physics.Raycast(ray,Vector3.up,out var roof,2.50f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&
+               roof.distance>1.17f&&roof.normal.y<-.80f)
+            {
+                support=new Support(roof.point+Vector3.down*.064f,Vector3.down,wall,Form.Ceiling);
+                return true;
+            }
+            if(left+right<2.90f&&left>.43f&&right>.43f)
+            {
+                support=new Support(ground+Vector3.up*.42f,Vector3.up,wall,Form.WallStraddle);
+                return true;
+            }
+            support=default;
+            return false;
+        }
+    }
 }
