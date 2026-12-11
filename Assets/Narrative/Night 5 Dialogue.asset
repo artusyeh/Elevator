@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8c01627ff263f9f449947774371c77d0, type: 3}
   m_Name: Night 5 Dialogue
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier:
   entries:
   - id: n5.passenger
     category: 2
@@ -20,13 +20,13 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker: 'Passenger'
-      text: 'B2, please.'
+    - speaker: Passenger
+      text: B2, please.
       seconds: 0
       pauseAfter: 0.28
       voice: {fileID: 0}
-    - speaker: 'Aki'
-      text: 'There is no B2.'
+    - speaker: Aki
+      text: There is no B2.
       seconds: 0
       pauseAfter: 0.28
       voice: {fileID: 0}
@@ -43,18 +43,18 @@ MonoBehaviour:
     oneTime: 0
     restrict: 0
     lines:
-    - speaker: ''
-      text: 'That thing fucking chased me. It knew where I was.'
+    - speaker:
+      text: That thing fucking chased me. It knew where I was.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: ''
-      text: 'And that voice in the hall... that wasn''t Yuri.'
+    - speaker:
+      text: And that voice in the hall... that wasn't Yuri.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: ''
-      text: 'Two more. I''ve come this far. Two more fucking nights.'
+    - speaker:
+      text: Two more. I've come this far. Two more fucking nights.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
@@ -71,18 +71,18 @@ MonoBehaviour:
     oneTime: 0
     restrict: 0
     lines:
-    - speaker: ''
-      text: 'That voice in the hall... that wasn''t Yuri.'
+    - speaker:
+      text: That voice in the hall... that wasn't Yuri.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: ''
-      text: 'Two more shifts.'
+    - speaker:
+      text: Two more shifts.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: ''
-      text: 'I''ve come this far. Two more fucking nights.'
+    - speaker:
+      text: I've come this far. Two more fucking nights.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
@@ -99,43 +99,45 @@ MonoBehaviour:
     oneTime: 0
     restrict: 0
     lines:
-    - speaker: 'Landlord (text)'
-      text: 'Aki, I still haven''t received the rent.'
+    - speaker: Landlord (text)
+      text: Aki, I still haven't received the rent.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: 'Aki (text)'
-      text: 'I''m sorry. I''ll have it soon.'
+    - speaker: Aki (text)
+      text: I'm sorry. I'll have it soon.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: 'Landlord (text)'
-      text: 'You''ve been saying that for weeks. Monday is the final deadline. After that we''ll need to talk about your tenancy.'
+    - speaker: Landlord (text)
+      text: You've been saying that for weeks. Monday is the final deadline. After
+        that we'll need to talk about your tenancy.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: 'Supervisor (text)'
-      text: 'Four shifts done. Three more and we release the full payment.'
+    - speaker: Supervisor (text)
+      text: Four shifts done. Three more and we release the full payment.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: 'Yuri · 02:13 AM'
-      text: 'Aki? Are you coming tonight?'
+    - speaker: "Yuri \xB7 02:13 AM"
+      text: Aki? Are you coming tonight?
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: ''
-      text: '...Yuri?'
+    - speaker:
+      text: ...Yuri?
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: ''
-      text: 'No. That''s impossible.'
+    - speaker:
+      text: No. That's impossible.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: ''
-      text: 'Three more nights. I''ll get paid, find out where she went, and never go back.'
+    - speaker:
+      text: Three more nights. I'll get paid, find out where she went, and never
+        go back.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
@@ -274,6 +276,11 @@ MonoBehaviour:
     lines:
     - speaker: From down the hall
       text: Aki? Over here.
+      seconds: 0
+      pauseAfter: 0
+      voice: {fileID: 0}
+    - speaker: Aki
+      text: There's no door here... I should get a picture of this.
       seconds: 0
       pauseAfter: 0
       voice: {fileID: 0}

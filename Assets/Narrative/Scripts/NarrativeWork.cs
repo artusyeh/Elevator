@@ -56,9 +56,12 @@ internal sealed class NarrativeWork
     public bool TaskAvailable(string id)
     {
         var task=Assignments.FirstOrDefault(item=>item.id==id);
-        return task!=null&&!Finished(State,id)&&Eligible(task)&&
-            (string.IsNullOrEmpty(task.revealSignal)||director.Has(task.revealSignal));
+        return task!=null&&!Finished(State,id)&&Eligible(task)&&Revealed(State,task);
     }
+
+    internal static bool Revealed(NightState state,PhoneManagementData.Assignment task)=>
+        Finished(state,task.id)||task.prerequisiteTasks.All(id=>Finished(state,id))&&
+        (string.IsNullOrEmpty(task.revealSignal)||state.signals.Contains(task.revealSignal));
 
     bool Eligible(PhoneManagementData.Assignment task) =>
         task.prerequisiteTasks.All(id=>Finished(State,id))&&task.requiredItems.All(BuildingKeys.IsCollected);

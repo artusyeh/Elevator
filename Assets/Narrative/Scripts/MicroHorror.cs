@@ -7,15 +7,17 @@ using UnityEngine.SceneManagement;
 public sealed class MicroHorror : MonoBehaviour
 {
     public enum Site { Alley, Lobby, Corridor, Stairs, Office }
-    public enum Effect { Metal, Shadow, Step, Channel, Phone, Ballast, FixtureDrop, SequentialFailure, BacklitShadow }
+    public enum Effect { Metal, Shadow, Step, Channel, Phone, Ballast, FixtureDrop, SequentialFailure, BacklitShadow, FollowingSteps, Knock }
+    public enum Phase { Any, Arrival, Work, AfterTask, Closeout, Return }
     public sealed class Cue
     {
         public readonly string id, title;
         public readonly int night;
         public readonly Site site;
         public readonly Effect effect;
-        internal Cue(int night,string id,string title,Site site,Effect effect)
-        {this.night=night;this.id=id;this.title=title;this.site=site;this.effect=effect;}
+        public readonly Phase phase;
+        internal Cue(int night,string id,string title,Site site,Effect effect,Phase phase=Phase.Any)
+        {this.night=night;this.id=id;this.title=title;this.site=site;this.effect=effect;this.phase=phase==Phase.Any&&site==Site.Alley?Phase.Arrival:phase;}
     }
 
     public static readonly Cue[] Cues={
@@ -50,7 +52,24 @@ public sealed class MicroHorror : MonoBehaviour
         new(7,"M7-02","An impact beyond the lobby",Site.Lobby,Effect.Metal),
         new(7,"M7-03","A shadow in the residential corridor",Site.Corridor,Effect.Shadow),
         new(7,"M7-04","The office monitor drops a frame",Site.Office,Effect.Channel),
-        new(7,"M7-05","Fluorescent lamps fail in sequence",Site.Corridor,Effect.SequentialFailure)
+        new(7,"M7-05","Fluorescent lamps fail in sequence",Site.Corridor,Effect.SequentialFailure),
+        new(5,"M5-04","A knock inside the empty lobby",Site.Lobby,Effect.Knock,Phase.Arrival),
+        new(5,"M5-05","A second set of steps follows the inspection",Site.Corridor,Effect.FollowingSteps,Phase.Work),
+        new(5,"M5-06","Someone answers a finished job from behind the wall",Site.Corridor,Effect.Knock,Phase.AfterTask),
+        new(5,"M5-07","The monitor drops out after the last job",Site.Office,Effect.Channel,Phase.Closeout),
+        new(5,"M5-08","A shadow crosses the lobby on departure",Site.Lobby,Effect.Shadow,Phase.Closeout),
+        new(5,"M5-09","Footsteps follow Aki away from the building",Site.Alley,Effect.FollowingSteps,Phase.Return),
+        new(6,"M6-05","Metal moves in the lobby before clock-in",Site.Lobby,Effect.Metal,Phase.Arrival),
+        new(6,"M6-06","Footsteps descend the next flight",Site.Stairs,Effect.FollowingSteps,Phase.Work),
+        new(6,"M6-07","A knock follows a completed corridor check",Site.Corridor,Effect.Knock,Phase.AfterTask),
+        new(6,"M6-08","Knocking outside the office after the work is done",Site.Office,Effect.Knock,Phase.Closeout),
+        new(6,"M6-09","The lobby light dims during departure",Site.Lobby,Effect.Ballast,Phase.Closeout),
+        new(6,"M6-10","The alley footsteps stop just behind Aki",Site.Alley,Effect.FollowingSteps,Phase.Return),
+        new(7,"M7-06","A knock from the empty security office",Site.Lobby,Effect.Knock,Phase.Arrival),
+        new(7,"M7-07","Heavy steps on the other side of the stair door",Site.Stairs,Effect.FollowingSteps,Phase.Work),
+        new(7,"M7-08","The corridor answers the completed inspection",Site.Corridor,Effect.Knock,Phase.AfterTask),
+        new(7,"M7-09","The office light sags before the final report",Site.Office,Effect.Ballast,Phase.Closeout),
+        new(7,"M7-10","Something follows toward the exit",Site.Lobby,Effect.FollowingSteps,Phase.Closeout)
     };
 
     // Cooldowns are shared by locations in the chapter. The available cues set its upper budget.
@@ -84,7 +103,7 @@ public sealed class MicroHorror : MonoBehaviour
         var outside=timer.alley?FindFirstObjectByType<AlleyAtmosphere>():null;
         timer.streetlamps=outside?.streetLights?.Select(fixture=>fixture.light).Where(item=>item!=null).ToArray()
             ??Array.Empty<Light>();
-        timer.quietUntil=Time.time+(director.state.night==7?15:36);
+        timer.quietUntil=Time.time+(director.state.night>=5?12:36);
         return timer;
     }
 
@@ -125,7 +144,8 @@ public sealed class MicroHorror : MonoBehaviour
             return;
         }
         if(!story.MicroHorrorAvailable||reception?.Current!=null||player.phoneOpen||player.documentOpen||
-            player.FocusedTarget!=null||!alley&&!story.Working)
+            player.FocusedTarget!=null||!alley&&!story.Working&&
+            !(story.state.night>=5&&story.CurrentId is "arrival" or "begin" or "report" or "leave"))
         {
             quietUntil=Mathf.Max(quietUntil,Time.time+7);
             return;
@@ -139,9 +159,21 @@ public sealed class MicroHorror : MonoBehaviour
         var site=alley?Site.Alley:story.IsInArea("office.zone")?Site.Office:
             feet.x< -2.4f&&feet.z>9.6f?Site.Stairs:feet.y>1.6f?Site.Corridor:Site.Lobby;
         if(alley&&(feet.z<5||feet.z>39))return;
-        foreach(var cue in candidates.Where(cue=>cue.site==site&&!story.Has(cue.id)).OrderBy(_=>UnityEngine.Random.value))
-            if((motion>.12f||cue.effect==Effect.Channel)&&Play(cue,player,false))return;
+        foreach(var cue in candidates.Where(cue=>cue.site==site&&!story.Has(cue.id)&&PhaseAvailable(cue))
+            .OrderBy(cue=>cue.phase==Phase.Any?1:0).ThenBy(_=>UnityEngine.Random.value))
+            if((motion>.12f||cue.effect==Effect.Channel||cue.phase==Phase.AfterTask)&&Play(cue,player,false))return;
     }
+
+    bool PhaseAvailable(Cue cue)=>cue.phase switch
+    {
+        Phase.Arrival=>story.CurrentId is "arrival" or "begin",
+        Phase.Work=>story.Working,
+        Phase.AfterTask=>story.WorkInteractionsAvailable&&story.definition.management.assignments.Any(task=>
+            task.requiredForCloseout&&NarrativeWork.Finished(story.state,task.id)),
+        Phase.Closeout=>story.CurrentId is "report" or "leave",
+        Phase.Return=>story.CurrentId=="home"&&!story.FinalEndingActive,
+        _=>true
+    };
 
     bool Play(Cue cue,InteractionScanner player,bool preview)
     {
@@ -182,6 +214,15 @@ public sealed class MicroHorror : MonoBehaviour
         else if(cue.effect==Effect.Phone)
             story.Presentation.NotifyTransientPhone("New message",
                 cue.night==3?"Did you hear that?":"Maintenance request updated.",PhoneIcon.Symbol.Chat,true);
+        else if(cue.effect==Effect.FollowingSteps)
+            StartCoroutine(FollowingSteps(point,direction));
+        else if(cue.effect==Effect.Knock)
+        {
+            // Keep the source in the scene; a knock never creates a new assignment or interaction.
+            Vector3 source=story.IsInArea("office.zone")&&story.Binding("office.door")!=null?
+                ProtectiveSalt.OutsideOffice(story.Binding("office.door").transform)+Vector3.up:point;
+            Sound("Audio/Door Knock",source,.37f);
+        }
         else
         {
             if(Physics.Linecast(eye.position,point,out var block,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
@@ -191,6 +232,19 @@ public sealed class MicroHorror : MonoBehaviour
         }
         Consume(cue);
         return true;
+    }
+
+    IEnumerator FollowingSteps(Vector3 start,Vector3 forward)
+    {
+        active=true;
+        for(int i=0;i<3;i++)
+        {
+            if(!story.HorrorWindowAvailable||story.RuleEncounterActive||story.FatalSequenceActive||
+                story.LateEncounterBusy||story.LateCallbackActive||story.Dialogue.HasAny)break;
+            Sound("Audio/Entity/Figure Footstep 0"+(i+1),start-forward*(1.4f-i*.45f),.34f+i*.05f);
+            yield return new WaitForSeconds(.64f);
+        }
+        active=false;
     }
 
     bool PlayFluorescent(Cue cue,Transform eye)

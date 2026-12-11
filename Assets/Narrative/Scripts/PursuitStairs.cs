@@ -8,6 +8,26 @@ internal sealed class PursuitStairs
     const float Storey=2.9f,LandingZ=9.56f,TurnZ=13.10f,Left=-4.68f,Right=-2.94f;
     readonly Vector3[] line=new Vector3[(Floors-1)*5+1];
     readonly StairAccessDoor[] doors=new StairAccessDoor[Floors];
+    Vector3 origin;
+    internal void Rebase(Vector3 offset)=>origin+=offset;
+    internal bool ContainsWorld(Vector3 at)=>Contains(at-origin);
+    internal Vector3 Local(Vector3 at)=>at-origin;
+
+#if UNITY_EDITOR
+    internal void DrawDevelopmentRoute()
+    {
+        Gizmos.color=new Color(.2f,.75f,1,.7f);
+        for(int i=1;i<line.Length;i++)Gizmos.DrawLine(line[i-1]+origin,line[i]+origin);
+        for(int i=0;i<doors.Length;i++)
+        {
+            var door=doors[i];
+            bool accessible=door==null||!door.locked&&!door.MaintenanceClosure&&
+                (door.basementAccess==null||door.basementAccess.CanEnter);
+            Gizmos.color=accessible?Color.cyan:Color.red;
+            Gizmos.DrawLine(Portal(i,true)+origin,HallCorner(i)+origin);
+        }
+    }
+#endif
 
     internal PursuitStairs()
     {
@@ -37,14 +57,37 @@ internal sealed class PursuitStairs
 
     internal bool TryGuide(Vector3 from,Vector3 target,out Vector3 next,out bool flight,out bool stairRoute)
     {
+        bool result=GuideLocal(from-origin,target-origin,out next,out flight,out stairRoute);
+        next+=origin;
+        return result;
+    }
+
+    bool GuideLocal(Vector3 from,Vector3 target,out Vector3 next,out bool flight,out bool stairRoute)
+    {
         int start=Level(from),destination=Level(target);
         bool inside=Contains(from),finishInside=Contains(target);
         stairRoute=inside||finishInside||start!=destination;
         next=target;
         flight=false;
+        // The office has one real opening in the lobby wall. Align with it
+        // on either side so a breach or retreat never cuts across that wall.
+        bool startInOffice=start==1&&from.x< -1.78f&&from.z is >2.1f and <6.58f;
+        bool targetInOffice=destination==1&&target.x< -2.23f&&target.z is >2.1f and <6.58f;
+        if(startInOffice&&!targetInOffice)
+        {
+            next=new Vector3(Mathf.Abs(from.z-5.77f)>.19f?-3.02f:-1.43f,0,5.77f);
+            stairRoute=false;
+            return true;
+        }
+        if(start==1&&targetInOffice&&!startInOffice&&!inside)
+        {
+            next=new Vector3(Mathf.Abs(from.z-5.77f)>.19f?-.84f:-2.66f,0,5.77f);
+            stairRoute=false;
+            return true;
+        }
         if(!stairRoute)
         {
-            if(from.x< -1.20f&&target.z<9.10f)next=HallCorner(start);
+            if(from.x< -1.20f&&from.z>8.80f&&target.z<9.10f)next=HallCorner(start);
             return true;
         }
         if(!inside)
@@ -60,6 +103,14 @@ internal sealed class PursuitStairs
             return true;
         }
 
+        // Crossing the shaft boundary is not yet enough clearance to turn onto
+        // a flight. First bring the whole body past the door jamb on the landing.
+        if((start!=destination||finishInside)&&from.x>Right+.10f&&
+           Mathf.Abs(from.y-Height(start))<.35f&&Mathf.Abs(from.z-LandingZ)<.65f)
+        {
+            next=line[start*5];
+            return true;
+        }
         float current=Project(from),goal=finishInside?Project(target):destination*5;
         if(!finishInside&&Mathf.Abs(current-goal)<.55f&&Mathf.Abs(from.y-Height(destination))<.32f&&
            from.x> -3.06f&&Mathf.Abs(from.z-LandingZ)<.25f)
@@ -94,6 +145,7 @@ internal sealed class PursuitStairs
 
     internal bool HearStairs(Vector3 from,Vector3 listenerTarget)
     {
+        from-=origin;listenerTarget-=origin;
         if(!Contains(listenerTarget))return false;
         if(Contains(from))
         {
@@ -110,9 +162,10 @@ internal sealed class PursuitStairs
 
     internal Vector3 ExitAlong(Vector3 heardAt,int direction)
     {
+        heardAt-=origin;
         float level=heardAt.y/Storey+1;
         int next=direction>0?Mathf.CeilToInt(level-.10f):Mathf.FloorToInt(level+.10f);
-        return Portal(Mathf.Clamp(next,0,Floors-1),false);
+        return Portal(Mathf.Clamp(next,0,Floors-1),false)+origin;
     }
 
     float Project(Vector3 at)

@@ -42,12 +42,16 @@ public sealed class PhoneManagement : MonoBehaviour
         detailTitle.text=task.title;
         detailBody.text=task.location+"\n\n"+StatusLabel(GetTaskStatus(task.id))+"\n\n"+task.description;
         foreach(var evidence in MaintenancePhotography.For(story).Where(item=>item.Task==task.id))
-            detailBody.text+="\n\n"+(story.Has(evidence.Signal)?"Photo attached: ":"Photo required: ")+evidence.Label+".";
+        {
+            bool attached=story.Has(evidence.Signal);
+            detailBody.text+="\n\n"+(attached?"Photo attached: ":"Photo required: ")+evidence.Label+".";
+            if(!attached&&!string.IsNullOrEmpty(evidence.Instructions))detailBody.text+="\n"+evidence.Instructions;
+        }
         var report=System.Array.Find(data.requests??System.Array.Empty<PhoneManagementData.Request>(),item=>item.reference==task.reportReference);
         if(report!=null)detailBody.text+="\n\n"+report.reference+"  ·  "+report.time+"\n"+task.reportSource+"\n"+report.title;
         if(story?.state!=null&&!NarrativeWork.Finished(story.state,task.id))
         {
-            if(task.id.EndsWith(".patrol"))
+            if(task.id.EndsWith(".patrol")&&story.state.night<=4)
             {
                 var itinerary=story.state.night==1?new[]{2,4}:Enumerable.Range(2,5);
                 var floors=itinerary.Where(floor=>!story.Has("n"+story.state.night+".patrol."+floor)).ToArray();
@@ -119,6 +123,8 @@ public sealed class PhoneManagement : MonoBehaviour
 
     static string CheckLabel(WorkRequirement check)=>check.interaction.target switch
     {
+        "n6.office.checked"=>"Inspect the salt and paper charms outside the security office",
+        "n6.window.seen"=>"Check the reception window after the upper-corridor inspection",
         "security.monitors"=>"Inspect the CCTV monitor",
         "CCTV Cameras"=>check.interaction.value=="off"?"Switch CCTV power off":"Restore CCTV power",
         "n2.latch.inspect"=>"Inspect the latch at Room 201",

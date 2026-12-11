@@ -4,7 +4,7 @@ internal sealed class EntityPatrol
 {
     internal enum Mode { Roaming, Suspicious, Investigating, Searching, Chasing, Returning }
     readonly HallwayEntity entity;
-    readonly Vector3[] route;
+    Vector3[] route;
     readonly int night;
     readonly PursuitStairs stairs=new();
     readonly ElevatorController lift;
@@ -18,16 +18,63 @@ internal sealed class EntityPatrol
     string lastSurfaceAttack;
     int nextPoint;
     float lostSight, stateTime, pace, captureTime;
-    Vector3 lastKnown,previousPlayer;
+    Vector3 lastKnown,previousPlayer,searchOrigin;
     bool sampledPlayer;
     int stairDirection;
+    int pursuitTransitions,lastPursuitLanding=int.MinValue;
+    bool departing;
+    Vector3 departureOrigin;
+    bool pursuitSession,usedPursuitFlight;
+    float patrolPause,pursuitSeconds,blockedPatrolSeconds;
+    internal bool FinalHunt {get;set;}
+    internal int TransitionLimit=>night==6?2:FinalHunt?int.MaxValue:4;
+    internal int CompletedFloorTransitions=>pursuitTransitions;
+    internal int RemainingFloorTransitions=>Mathf.Max(0,TransitionLimit-pursuitTransitions);
+    internal Vector3 LastKnownPosition=>lastKnown;
+    internal Vector3 PatrolDestination=>route[nextPoint];
+    internal float PursuitSeconds=>pursuitSeconds;
+    internal bool RidingElevator=>riding;
+    internal bool OnStairFlight=>wasOnFlight;
+    internal Vector3[] PatrolRoute=>route;
+#if UNITY_EDITOR
+    internal void DrawDevelopmentPerception()
+    {
+        if(entity==null)return;
+        stairs.DrawDevelopmentRoute();
+        Gizmos.color=Color.cyan;
+        foreach(var waypoint in route)Gizmos.DrawWireSphere(waypoint,.16f);
+        Gizmos.DrawLine(Position,PatrolDestination);
+        var eye=entity.transform.position+Vector3.up*1.2f;
+        Gizmos.color=SeesPlayer?Color.red:Color.yellow;
+        UnityEditor.Handles.color=Gizmos.color;
+        var left=Quaternion.AngleAxis(-67,Vector3.up)*entity.transform.forward;
+        UnityEditor.Handles.DrawWireArc(eye,Vector3.up,left,134,DetectionRange);
+        Gizmos.DrawLine(eye,eye+left*DetectionRange);
+        Gizmos.DrawLine(eye,eye+Quaternion.AngleAxis(67,Vector3.up)*entity.transform.forward*DetectionRange);
+        if(State is not Mode.Roaming and not Mode.Returning)
+        {
+            Gizmos.color=Color.magenta;
+            Gizmos.DrawWireSphere(lastKnown,.25f);
+            Gizmos.DrawLine(Position,lastKnown);
+        }
+        Gizmos.color=Color.red;Gizmos.DrawWireSphere(Position,CaptureReach);
+        string budget=TransitionLimit==int.MaxValue?"unlimited":TransitionLimit.ToString();
+        UnityEditor.Handles.Label(eye+Vector3.up,$"{Activity} · {Movement}\nTransitions {pursuitTransitions}/{budget} · sight {SeesPlayer}");
+    }
+#endif
+    internal string Activity=>Captured?"Capture":surface!=null?"SurfaceTraversal":riding?"ElevatorInteraction":
+        wasOnFlight?"StairTraversal":State==Mode.Roaming&&patrolPause>0?"Idle":
+        State==Mode.Chasing&&stateTime<Anticipation?"ChaseAnticipation":State.ToString();
+    internal float PatrolSpeed=>FinalHunt?2.05f:night==7?1.65f:1.45f;
+    internal float PursuitSpeed=>FinalHunt?5.45f:night==7?5.15f:5.0f;
+    float LoseSightAfter=>FinalHunt?6.5f:4f;
     internal Mode State { get; private set; }
     internal float DetectionRange { get; set; }=8f;
     internal float MovementScale { get; set; }=1f;
     internal float Acceleration { get; set; }=12f;
     internal float Anticipation { get; set; }=.37f;
     internal float CaptureReach { get; set; }=1.16f;
-    internal float SearchSeconds { get; set; }=6.2f;
+    internal float SearchSeconds { get; set; }=18f;
     internal float StairChaseSpeed { get; set; }=3.60f;
     internal bool Captured { get; private set; }
     internal bool SeesPlayer { get; private set; }
@@ -35,17 +82,19 @@ internal sealed class EntityPatrol
     internal HasshakuMove Movement=>entity.Movement;
     internal string ActiveTraversal=>surface?.Stage;
     internal bool SafeForRetry(InteractionScanner player) => !riding&&surface==null&&!wasOnFlight&&
-        (State is Mode.Roaming or Mode.Returning)&&Vector3.Distance(Position,player.transform.position)>6&&
+        (State is Mode.Roaming or Mode.Returning)&&Vector3.Distance(Position,player.transform.position)>10&&
         !entity.CanSee(player,11,67);
 
     internal RetryPatrolState CaptureRetry(int floor,float remaining)=>new(){floor=floor,remaining=remaining,
-        mode=(int)State,waypoint=nextPoint,position=entity.Floor,forward=entity.transform.forward,lastKnown=lastKnown};
+        mode=(int)State,waypoint=nextPoint,position=entity.Floor,forward=entity.transform.forward,lastKnown=lastKnown,
+        pause=patrolPause};
 
     internal void RestoreRetry(RetryPatrolState saved)
     {
         Set(saved.mode==(int)Mode.Returning?Mode.Returning:Mode.Roaming);
         nextPoint=Mathf.Clamp(saved.waypoint,0,route.Length-1);
         lastKnown=saved.lastKnown;
+        patrolPause=saved.pause;
     }
     internal string CaptureMotion=>recentTraversal>0?lastSurfaceAttack:
         Movement==HasshakuMove.ConfinedElevator?"ElevatorIntrusion":
@@ -53,6 +102,27 @@ internal sealed class EntityPatrol
             or HasshakuMove.StaircaseEnter?"CrawlLunge":"CaptureAttack";
     internal EntityPatrol(HallwayEntity entity,Vector3[] route,int night,ElevatorController lift=null,bool allowSurface=true)
     {this.entity=entity;this.route=route;this.night=night;this.lift=lift;this.allowSurface=allowSurface;}
+
+    internal void ChangeRoute(Vector3[] waypoints)
+    {
+        if(waypoints==null||waypoints.Length==0)return;
+        route=waypoints;
+        nextPoint=0;
+        patrolPause=0;
+        blockedPatrolSeconds=0;
+    }
+
+    internal void ContinueIntoAlley(Vector3 offset)
+    {
+        // A scene-origin conversion, shared with Aki and the retained collision geometry.
+        // Neither the actor nor its perception/pursuit history is recreated here.
+        departing=true;departureOrigin=offset;riding=false;
+        stairs.Rebase(offset);surface?.Rebase(offset);
+        entity.CarryWithLift(offset);
+        lastKnown+=offset;previousPlayer+=offset;liftPosition+=offset;
+        for(int i=0;i<route.Length;i++)route[i]+=offset;
+        ChangeRoute(new[]{new Vector3(22,.04f,58),new Vector3(0,.04f,58),new Vector3(0,.04f,0)});
+    }
 
     internal void Tick(InteractionScanner player,bool protectedArea,float seconds,bool liftUnlocked=false)
     {
@@ -73,7 +143,7 @@ internal sealed class EntityPatrol
         float horizontalTravel=Vector3.ProjectOnPlane(playerMotion,Vector3.up).magnitude;
         sampledPlayer=true;
         previousPlayer=feet;
-        bool stairArea=PursuitStairs.Contains(feet)||PursuitStairs.Contains(entity.Floor);
+        bool stairArea=stairs.ContainsWorld(feet)||stairs.ContainsWorld(entity.Floor);
         bool playerInLift=lift!=null&&lift.IsInside(player.transform);
         bool cabinChase=liftUnlocked&&carAvailable&&Mathf.Abs(feet.y-entity.Floor.y)<.50f;
         protectedArea|=playerInLift&&!cabinChase;
@@ -94,17 +164,18 @@ internal sealed class EntityPatrol
         bool running=walker!=null&&(walker.GroundVelocity.magnitude>2.65f||
             horizontalTravel>Mathf.Max(.014f,2.65f*seconds)&&horizontalTravel<.43f);
         bool stairSound=!protectedArea&&running&&stairs.HearStairs(Position,feet);
-        bool sound=stairSound||inRange&&running&&distance<5.1f;
+        bool sound=stairSound||inRange&&running&&distance<5.1f&&entity.CanSee(player,5.1f,180);
         if(sight||stairSound)
         {
-            if(!PursuitStairs.Contains(feet))stairDirection=0;
+            if(!stairs.ContainsWorld(feet))stairDirection=0;
             else if(Mathf.Abs(playerMotion.y)>.019f&&horizontalTravel>.018f&&Mathf.Abs(playerMotion.y)<.28f)
                 stairDirection=playerMotion.y>0?1:-1;
         }
         Vector3 target=lastKnown;
-        if(!sight&&!stairSound&&stairDirection!=0&&PursuitStairs.Contains(lastKnown))
+        if(!sight&&!stairSound&&stairDirection!=0&&stairs.ContainsWorld(lastKnown))
             target=stairs.ExitAlong(lastKnown,stairDirection);
         stateTime+=seconds;
+        if(pursuitSession)pursuitSeconds+=seconds;
         if(sight)
         {
             target=lastKnown=feet;
@@ -113,7 +184,7 @@ internal sealed class EntityPatrol
             if(State==Mode.Suspicious&&stateTime>.20f||State is Mode.Searching or Mode.Investigating)
                 Set(Mode.Chasing);
         }
-        else if(stairSound&&State is Mode.Chasing or Mode.Investigating or Mode.Searching)
+        else if(stairSound&&pursuitTransitions<TransitionLimit&&State is Mode.Chasing or Mode.Investigating or Mode.Searching)
         {
             target=lastKnown=feet;
             lostSight=0;
@@ -128,8 +199,17 @@ internal sealed class EntityPatrol
         {
             lostSight+=seconds;
             if(State==Mode.Suspicious&&stateTime>.75f)Set(Mode.Investigating);
-            if(State==Mode.Chasing&&lostSight>1.55f&&
-               (distanceToLastKnown()<.62f||lostSight>10f))Set(Mode.Investigating);
+            if(State==Mode.Chasing&&lostSight>LoseSightAfter&&
+               (distanceToLastKnown()<.62f||lostSight>LoseSightAfter+3))Set(Mode.Investigating);
+        }
+        if(pursuitSession&&pursuitTransitions>=TransitionLimit&&!sight&&lostSight>LoseSightAfter&&
+            State is Mode.Chasing or Mode.Investigating)Set(Mode.Searching);
+        if(pursuitSession&&pursuitTransitions>=TransitionLimit&&!sight&&
+            Mathf.Abs(target.y-Position.y)>1.4f)
+        {
+            // The budget is spent at a completed landing. Do not start a third flight
+            // during the loss-of-sight grace period, even if Aki doubles back.
+            target=new Vector3(-.73f,Mathf.Round(stairs.Local(Position).y/2.9f)*2.9f,9.56f)+departureOrigin;
         }
         if(protectedArea&&State==Mode.Chasing)Set(Mode.Searching);
         crawlAfterStairs=Mathf.Max(0,crawlAfterStairs-seconds);
@@ -142,12 +222,26 @@ internal sealed class EntityPatrol
                 {
                     nextPoint=(nextPoint+1)%route.Length;
                     Set(Mode.Roaming);
+                    blockedPatrolSeconds=0;
+                    patrolPause=UnityEngine.Random.Range(3f,8f);
                 }
-                var roam=entity.CeilingClearance()<(night>=6?2.50f:2.38f)?HasshakuMove.SpiderCrawl:HasshakuMove.Hunched;
-                if(!WalkToward(route[nextPoint],.94f*MovementScale,seconds,roam,false)&&stateTime>4)
+                if(patrolPause>0)
                 {
+                    patrolPause-=seconds;
+                    entity.PlayPose(entity.CeilingClearance()>3.1f?"UprightIdle":"SlowHeadTurn",seconds,loop:true);
+                    break;
+                }
+                float patrolClearance=entity.CeilingClearance();
+                var roam=departing&&patrolClearance>3.1f?HasshakuMove.Upright:
+                    patrolClearance<2.50f?HasshakuMove.SpiderCrawl:HasshakuMove.Hunched;
+                if(WalkToward(route[nextPoint],PatrolSpeed*MovementScale,seconds,roam,false))
+                    blockedPatrolSeconds=0;
+                else if((blockedPatrolSeconds+=seconds)>4f)
+                {
+                    // Wait for a real obstruction before skipping a waypoint.
+                    // Turning at a landing or waiting for a leaf to clear is routine.
                     nextPoint=(nextPoint+1)%route.Length;
-                    stateTime=0;
+                    blockedPatrolSeconds=0;
                 }
                 break;
             case Mode.Suspicious:
@@ -157,14 +251,31 @@ internal sealed class EntityPatrol
                 break;
             case Mode.Searching:
                 pace=Mathf.MoveTowards(pace,0,seconds*Acceleration);
+                var localSearch=stairs.Local(searchOrigin);
+                if(!protectedArea&&!stairs.ContainsWorld(searchOrigin)&&!departing&&
+                   Mathf.Abs(localSearch.x)<1.1f&&localSearch.z is >2.4f and <8.75f)
+                {
+                    float offset=stateTime switch
+                    {
+                        >3f and <7f=>1.20f,
+                        >10f and <14f=>-1.05f,
+                        >20f and <25f=>.65f,
+                        _=>0
+                    };
+                    if(offset!=0)
+                    {
+                        var sweep=searchOrigin+Vector3.forward*offset;
+                        if(WalkToward(sweep,.88f,seconds,HasshakuMove.SpiderCrawl,false))break;
+                    }
+                }
                 Face(lastKnown+entity.transform.right*Mathf.Sin(stateTime*1.6f),seconds);
                 entity.PlayPose("SlowHeadTurn",seconds,loop:true);
-                if(stateTime>SearchSeconds+(night==7?2.4f:0))Set(Mode.Returning);
+                if(stateTime>(FinalHunt?34:SearchSeconds))Set(Mode.Returning);
                 break;
             case Mode.Investigating:
             case Mode.Chasing:
                 bool chase=State==Mode.Chasing;
-                if(allowSurface&&chase&&stateTime>Anticipation&&night>=6&&sight&&!stairArea&&!(feet.z>8.8f&&feet.x<.35f)&&
+                if(allowSurface&&!departing&&chase&&stateTime>Anticipation&&night>=6&&sight&&!stairArea&&!(feet.z>8.8f&&feet.x<.35f)&&
                     !playerInLift&&!riding&&distance>2.2f&&distance<6.4f&&Time.time>=nextSurfaceProbe)
                 {
                     nextSurfaceProbe=Time.time+.29f;
@@ -173,9 +284,8 @@ internal sealed class EntityPatrol
                     if(!usedRoof&&HasshakuSurfaceRoute.FindNear(entity.Floor,feet,HasshakuSurfaceRoute.Form.Ceiling,1.74f,out surface))
                     {usedRoof=true;break;}
                 }
-                float top=night>=7?5.08f:night==6?4.82f:4.55f;
-                float burst=chase&&night>=6&&sight&&stateTime is >.38f and <.88f&&distance>2.6f?.36f:0;
-                pace=Mathf.MoveTowards(pace,(chase?top+burst:1.53f)*MovementScale,Acceleration*seconds);
+                float burst=chase&&night>=6&&sight&&stateTime is >.38f and <.88f&&distance>2.6f?.75f:0;
+                pace=Mathf.MoveTowards(pace,(chase?PursuitSpeed+burst:2.3f)*MovementScale,Acceleration*seconds);
                 float speed=pace;
                 float clearance=entity.CeilingClearance();
                 var move=chase?clearance<2.70f&&night>=6?HasshakuMove.FastSpiderCrawl:
@@ -206,8 +316,22 @@ internal sealed class EntityPatrol
 
     bool WalkToward(Vector3 target,float speed,float dt,HasshakuMove ground,bool chase,float anticipation=-1)
     {
+        if(departing)target=AlleyGuide(target);
         if(!stairs.TryGuide(entity.Floor,target,out var next,out bool flight,out bool stairRoute))return false;
-        bool inStairs=PursuitStairs.Contains(entity.Floor);
+        bool inStairs=stairs.ContainsWorld(entity.Floor);
+        var local=stairs.Local(entity.Floor);
+        if(pursuitSession&&inStairs)
+        {
+            if(flight)usedPursuitFlight=true;
+            if(!flight&&usedPursuitFlight&&Mathf.Abs(local.z-9.56f)<.45f&&
+                Mathf.Abs(local.y-Mathf.Round(local.y/2.9f)*2.9f)<.25f)
+            {
+                int landing=Mathf.RoundToInt(local.y/2.9f);
+                if(lastPursuitLanding!=int.MinValue&&landing!=lastPursuitLanding)pursuitTransitions++;
+                lastPursuitLanding=landing;
+                usedPursuitFlight=false;
+            }
+        }
         HasshakuMove move=ground;
         if(flight&&inStairs)
         {
@@ -229,6 +353,19 @@ internal sealed class EntityPatrol
             anticipation:!stairRoute&&!inStairs&&move!=HasshakuMove.ConfinedElevator?anticipation:-1);
     }
 
+    Vector3 AlleyGuide(Vector3 target)
+    {
+        var from=entity.Floor;
+        // Entrance at (22,64), west along the existing side street at z=58,
+        // then south down the original alley. Guide around the solid corner houses.
+        if(from.z>departureOrigin.z-.8f&&target.z<departureOrigin.z-.8f)
+            return departureOrigin+new Vector3(0,.04f,-1.5f);
+        if(from.z>59&&target.z<59)return new Vector3(22,.04f,58);
+        if(from.x>1&&target.z<55)return new Vector3(0,.04f,58);
+        if(from.z<55&&target.x>3)return new Vector3(0,.04f,58);
+        return target;
+    }
+
     void Face(Vector3 at,float seconds)
     {
         var heading=Vector3.ProjectOnPlane(at-Position,Vector3.up);
@@ -239,6 +376,15 @@ internal sealed class EntityPatrol
     void Set(Mode next)
     {
         if(State==next)return;
+        if(next==Mode.Chasing&&!pursuitSession)
+        {
+            pursuitSession=true;pursuitTransitions=0;pursuitSeconds=0;usedPursuitFlight=false;
+            float height=stairs.Local(Position).y;
+            lastPursuitLanding=Mathf.Abs(height-Mathf.Round(height/2.9f)*2.9f)<.25f?
+                Mathf.RoundToInt(height/2.9f):int.MinValue;
+        }
+        if(next==Mode.Returning){pursuitSession=false;stairDirection=0;}
+        if(next==Mode.Searching)searchOrigin=Position;
         State=next;
         stateTime=0;
         captureTime=0;

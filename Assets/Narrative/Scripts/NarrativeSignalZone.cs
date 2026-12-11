@@ -9,7 +9,11 @@ public sealed class NarrativeSignalZone : MonoBehaviour
     {
         if(player==null||!isActiveAndEnabled)return false;
         var box=GetComponent<BoxCollider>();
-        var p=transform.InverseTransformPoint(player.position)-box.center;
+        var at=player.position;
+        // The office chair lowers the controller origin below the floor.
+        if(signal=="office.zone"&&player.GetComponent<AlleyStudy.AlleyWalker>()?.seated==true)
+            at+=Vector3.up*.5f;
+        var p=transform.InverseTransformPoint(at)-box.center;
         var h=box.size*.5f;
         return Mathf.Abs(p.x)<=h.x&&Mathf.Abs(p.y)<=h.y&&Mathf.Abs(p.z)<=h.z;
     }

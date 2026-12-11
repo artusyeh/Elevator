@@ -5,6 +5,11 @@ internal sealed class ProtectiveSalt : MonoBehaviour
 {
     Mesh mesh;
 
+    internal const string OfficeLineName="Security office protection line";
+    // Management Door faces into the office; the opposite side opens onto the lobby.
+    internal static Vector3 OutsideOffice(Transform door)
+        =>door.position+door.right*.52f-door.forward*.46f;
+
     internal static GameObject Place(Transform parent,Vector3 centre,float length,Material material,int seed)
     {
         if(Physics.Raycast(centre+Vector3.up*.14f,Vector3.down,out var floor,.28f,~0,QueryTriggerInteraction.Ignore)&&floor.normal.y>.90f)

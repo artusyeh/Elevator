@@ -7,14 +7,14 @@ internal static class MaintenancePhotography
 {
     internal sealed class Evidence
     {
-        internal readonly string Task,Label,After;
+        internal readonly string Task,Label,After,Instructions;
         internal readonly Func<Transform> Target;
         internal readonly Vector3 Offset;
         internal readonly float Reach,Tolerance;
         internal readonly bool Required;
         internal Evidence(string task,string label,Func<Transform> target,Vector3 offset,
-            float reach=3.6f,float tolerance=.53f,string after=null,bool required=true)
-        {Task=task;Label=label;Target=target;Offset=offset;Reach=reach;Tolerance=tolerance;After=after;Required=required;}
+            float reach=3.6f,float tolerance=.53f,string after=null,bool required=true,string instructions=null)
+        {Task=task;Label=label;Target=target;Offset=offset;Reach=reach;Tolerance=tolerance;After=after;Required=required;Instructions=instructions;}
         internal string Signal => "photo.evidence."+Task;
         internal Vector3 Point => Target().position+Offset;
     }
@@ -33,30 +33,52 @@ internal static class MaintenancePhotography
 
     static readonly Evidence[][] Schedule={
         new Evidence[]{
-            new("door.203","203 latch",()=>Interaction("inspect.door.203"),Vector3.up*.90f),
-            new("light.4","buzzing 4F light",()=>Binding("light.fault"),Vector3.zero,4.5f)},
+            new("door.203","Room 203 door latch on 2F",()=>Interaction("inspect.door.203"),Vector3.up*.90f,
+                instructions:"Stand in the 2F corridor outside Room 203. Photograph the latch beside the door handle, before or after inspecting it."),
+            new("light.4","buzzing corridor light on 4F",()=>Binding("light.fault"),Vector3.zero,4.5f,
+                instructions:"On 4F, look up at the faulty buzzing corridor light. Frame the light fitting itself; you can take the photo before or after repairing it.")},
         new Evidence[]{
-            new("n2.laundry","306 washing machine",Washer,Vector3.up*.43f),
-            new("n2.protection","salt and paper at 201",()=>Room("201"),Vector3.up*.38f)},
+            new("n2.laundry","washing machine inside Room 306",Washer,Vector3.up*.43f,
+                instructions:"Enter Room 306 on 3F and photograph the front of the washing machine, including its drum. Either before or after unplugging it counts."),
+            new("n2.protection","salt and paper at Room 201",()=>Room("201"),Vector3.up*.38f,
+                instructions:"From the 2F corridor outside Room 201, frame the lower doorway and the salt at its base. Include the paper charm beside the entrance.")},
         new Evidence[]{
-            new("n3.yuri","corridor outside 502",()=>Room("502")??Named("502 Doorway - Vacant"),Vector3.up*1.12f),
+            new("n3.yuri","Room 502 doorway on 5F",()=>Room("502")??Named("502 Doorway - Vacant"),Vector3.up*1.12f,
+                instructions:"Remain in the 5F corridor and photograph the closed doorway of Room 502. Do not enter the vacant flat. This photo can be taken before or after speaking with Yuri."),
             new("n3.cctv","CCTV monitor bank",()=>Binding("security.monitors")??
-                UnityEngine.Object.FindFirstObjectByType<CctvMonitor>()?.transform,Vector3.zero,3f)},
+                UnityEngine.Object.FindFirstObjectByType<CctvMonitor>()?.transform,Vector3.zero,3f,
+                instructions:"At the security office desk, photograph the physical CCTV monitor bank with the phone camera. Watching a CCTV feed alone does not take this photo.")},
         new Evidence[]{
-            new("n4.leak","leak below the office ceiling",()=>Named("Check the leak"),Vector3.zero,3.8f),
+            new("n4.leak","leak below the office ceiling",()=>Named("Check the leak"),Vector3.zero,3.8f,
+                instructions:"Inside the security office, frame the leak at the 'Check the leak' interaction. Take the photo before or after inspecting the water damage."),
             new("n4.402","open circuit panel in 402",()=>UnityEngine.Object.FindFirstObjectByType<RoomCircuitPanel>()?.transform,
-                Vector3.zero,2.8f,.53f,"n4.402.inspected")},
+                Vector3.zero,2.8f,.53f,"n4.402.inspected",
+                instructions:"Enter Room 402, open and inspect its circuit panel, then photograph the open panel itself. Inspecting it first is required.")},
         new Evidence[]{
-            new("n5.lift","closed 3F stair access",()=>Stair(3),Vector3.up*.92f),
-            new("n5.protection","salt and paper at the office entrance",()=>Binding("office.door"),Vector3.up*.32f),
-            new("n5.404","ceiling damage in Room 404",()=>Named("Room 404 damage"),Vector3.zero,required:false),
-            new("n5.306","disconnected washer in Room 306",()=>Named("Washer photographic anomaly"),Vector3.zero,required:false)},
+            new("n5.basement","twin booster pumps in B1",()=>Named("Twin Booster Pumps"),Vector3.up*.45f,after:"n5.basement.inspected",
+                instructions:"Use the Maintenance key to reach B1. Enter the water-pump room, inspect the twin booster pumps, then photograph both pump housings and the connecting pipes."),
+            new("n5.anomaly","blank wall between Rooms 503 and 505",()=>Named("Room 000"),Vector3.up*1.08f,after:"n5.502.payoff",
+                instructions:"After investigating 502, return to the 5F corridor. Face the blank wall between 503 and 505, raise the phone Camera, and take a photo of the doorway that appears. Lower the phone afterward. A photo of the physical doorway also counts."),
+            new("n5.lift","3F stairwell door",()=>Stair(3),Vector3.up*.92f,
+                instructions:"On 3F, stand in the corridor facing the stairwell doorway. Frame the door and its frame. This photo can be taken before or after the elevator-stop check."),
+            new("n5.protection","salt line outside the 1F security office",()=>Named(ProtectiveSalt.OfficeLineName),Vector3.up*.025f,after:"n5.office.protected",
+                instructions:"Install Mrs. Sato's salt and paper charm first. From the lobby side of the office doorway, aim down and photograph the salt line on the floor."),
+            new("n5.404","ceiling scratches inside Room 404",()=>Named("Room 404 damage"),Vector3.zero,required:false,
+                instructions:"After management authorizes access, enter Room 404 and aim up at the scratched ceiling. Photograph the damage before leaving."),
+            new("n5.306","running washer drum inside Room 306",()=>Named("Washer photographic anomaly"),Vector3.zero,required:false,
+                instructions:"Enter Room 306 and frame the front of the disconnected washing machine, including its drum, while it is running. Take the photo before inspecting the stopped machine.")},
         new Evidence[]{
-            new("n6.patrol","upper corridor doorway at 503",()=>Room("503"),Vector3.up*.9f),
-            new("n6.office","security office entrance",()=>Binding("office.door"),Vector3.up*.9f)},
+            new("n6.patrol","Room 503 entrance gate on 5F",()=>Room("503"),Vector3.up*.9f,
+                instructions:"On 5F, stand in the corridor opposite Room 503. Photograph its closed entrance gate and doorway. You can take this before or after the corridor inspection; leave the gate closed."),
+            new("n6.office","salt line outside the 1F security office",()=>Named(ProtectiveSalt.OfficeLineName),Vector3.up*.025f,
+                instructions:"From the lobby side of the security office doorway, aim down at the salt line on the floor. Photograph the intact line; also inspect the salt and paper charms for the assignment.")},
         new Evidence[]{
-            new("n7.landing","3F stair landing",()=>Stair(3),Vector3.up*.92f),
-            new("n7.record","salt line inside the office doorway",()=>Named("Security office protection line"),Vector3.up*.025f)}
+            new("n7.vacant","scratched ceiling inside Room 404",()=>Named("Room 404 damage"),Vector3.zero,
+                instructions:"Borrow the 404 key from the office key board and unlock the outer gate on 4F. Inside 404, aim up at the cluster of ceiling scratches and photograph it, before or after inspecting the damage."),
+            new("n7.landing","3F stairwell door",()=>Stair(3),Vector3.up*.92f,
+                instructions:"On 3F, stand in the corridor facing the stairwell doorway. Photograph the door and its frame, before or after inspecting the landing."),
+            new("n7.record","salt line outside the 1F security office",()=>Named(ProtectiveSalt.OfficeLineName),Vector3.up*.025f,
+                instructions:"Before submitting the final report, stand on the lobby side of the office doorway and aim down at the intact salt line. Photograph the salt on the floor; a CCTV image does not replace this photo.")}
     };
 
     internal static IReadOnlyList<Evidence> For(StoryDirector story)

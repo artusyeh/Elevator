@@ -19,8 +19,20 @@ public sealed class OfficeDeskDuty : MonoBehaviour
     public bool CanSignIn => WorkingHere && Story.OfficeEncounterAvailable && Waiting!=null&&Waiting.answered&&Waiting.RequiresSignIn;
     public bool CanSignOut => !string.IsNullOrEmpty(State?.returningVisit)&&
         (WorkingHere&&Story.OfficeEncounterAvailable||Story!=null&&Story.AcceptsVisitorHandover&&
-            (Story.CurrentId is "return" or "closeout" or "report")&&Story.IsInArea("office.zone"));
-    bool WorkingHere => Story!=null&&Story.Working&&Story.IsInArea("office.zone");
+            (Story.CurrentId is "return" or "closeout" or "report")&&AtOfficeDesk);
+    bool WorkingHere => Story!=null&&Story.WorkInteractionsAvailable&&AtOfficeDesk;
+    bool AtOfficeDesk
+    {
+        get
+        {
+            if(Story.IsInArea("office.zone"))return true;
+            var player=InteractionScanner.Active;
+            var zone=Story.Binding("office.zone")?.GetComponent<BoxCollider>();
+            // A seated controller's origin is below the floor. Report submission
+            // already uses the body centre; reception must recognize it too.
+            return player!=null&&zone!=null&&zone.bounds.Contains(player.transform.position+Vector3.up*.5f);
+        }
+    }
     public bool CanAcceptArrival => Story?.OfficeEncounterAvailable==true&&Waiting==null;
 
     void Update()
@@ -31,6 +43,8 @@ public sealed class OfficeDeskDuty : MonoBehaviour
             talking=false;
             register.Refresh(boundState?.signedIn);
         }
+        if(Story?.FatalSequenceActive==true)return;
+        if(talking&&Story?.Dialogue.HasAny==false)talking=false;
         var returning=string.IsNullOrEmpty(State?.returningVisit)?null:State.signedIn.Find(row=>row.id==State.returningVisit);
         var receptionText=returning!=null&&!returning.left?returning.name+" is back at reception to sign out.":
             Waiting!=null?"Someone's waiting at the security office window.":null;
@@ -42,7 +56,7 @@ public sealed class OfficeDeskDuty : MonoBehaviour
     // Authored events and a future actor can use the same entry point.
     public bool Arrive(OfficeVisit scenario,bool ring=true)
     {
-        if(Story?.Working!=true||State==null||scenario==null||string.IsNullOrWhiteSpace(scenario.id)||
+        if(Story?.WorkInteractionsAvailable!=true||State==null||scenario==null||string.IsNullOrWhiteSpace(scenario.id)||
             Waiting!=null||State.handled.Contains(scenario.id))return false;
         State.waiting=new OfficeVisit
         {

@@ -93,6 +93,7 @@ public static partial class ApartmentBuilder
             Talk("basement.retreat",Line("Aki","I'm not going back down there.")),
             Talk("basement.escape",Line("Aki","What the hell was that?"))
         }.Concat(narrativeUpdates).ToArray();
+        LateCampaignCorrections.ApplyNight(night);
         foreach(var asset in new UnityEngine.Object[]{night,work,environment,horror,board,dialogue})
         {
             EditorUtility.SetDirty(asset);

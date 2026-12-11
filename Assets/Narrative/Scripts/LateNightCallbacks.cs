@@ -16,7 +16,7 @@ internal sealed partial class LateNightCallbacks : MonoBehaviour
     Vector3 Feet=>Player.transform.position;
     internal bool Active=>running!=null;
     internal bool BlocksOtherEncounters=>running is "n6.ito.false" or "n6.404.reveal" or "n7.room601.voice";
-    bool Ready=>Player!=null&&(story.Working||night==7&&story.CurrentId=="emergency")&&
+    bool Ready=>Player!=null&&(story.WorkInteractionsAvailable||night==7&&story.CurrentId=="emergency")&&
         !story.FatalSequenceActive&&!story.RuleEncounterActive&&
         !story.LateEncounterBusy&&!story.Dialogue.HasMandatory&&!GameShell.Paused&&!GameTransitions.Busy;
     bool Available=>Ready&&!Active&&!Player.phoneOpen&&!Player.documentOpen;
@@ -29,6 +29,10 @@ internal sealed partial class LateNightCallbacks : MonoBehaviour
         callback.night=director.state.night;
         callback.reception=FindFirstObjectByType<DeskNpcEncounter>();
         callback.BindRoomPayoffs();
+        if(callback.night==7&&callback.reception?.HomeOf("nakamura") is { } door)
+            door.BindKnock(
+                ()=>callback.Available&&callback.Done("n7.601.request")&&!callback.Done("n7.room601.voice"),
+                ()=>callback.Begin("n7.room601.voice",callback.Room601Voice()));
         return callback;
     }
 
@@ -63,8 +67,6 @@ internal sealed partial class LateNightCallbacks : MonoBehaviour
                 PostRoom601Request();
             if(!Done("n7.yuri.final")&&!Done("n7.escape.started")&&story.FinishedWorkCount>=1)
                 Begin("n7.yuri.final",YuriMessages());
-            else if(Done("n7.601.request")&&!Done("n7.room601.voice")&&!Done("n7.escape.started")&&Near(Room601(),1.95f))
-                Begin("n7.room601.voice",Room601Voice());
             else if(!Done("n7.sato.echo")&&Done("n7.escape.started")&&Done("n7.sato.done"))
                 Begin("n7.sato.echo",SatoEcho());
         }
@@ -140,42 +142,55 @@ internal sealed partial class LateNightCallbacks : MonoBehaviour
             for(float t=0;t<.40f;t+=Time.deltaTime)
             {
                 neck.SideTilt=t<.17f?
-                    Mathf.Lerp(0,76,Mathf.SmoothStep(0,1,t/.17f)):
-                    Mathf.Lerp(76,68,Mathf.SmoothStep(0,1,(t-.17f)/.23f));
+                    Mathf.Lerp(0,28,Mathf.SmoothStep(0,1,t/.17f)):
+                    Mathf.Lerp(28,24,Mathf.SmoothStep(0,1,(t-.17f)/.23f));
                 yield return null;
             }
         }
-        neck.SideTilt=68;
-        if(Visible(actor))PlayerFearAudio.React(PlayerFearAudio.Reaction.Terror,PlayerFearAudio.Context.Ito);
-        story.CloseScare(CloseRangeScares.Shot.Ito,at+Vector3.up*1.48f,source.gameObject);
+        neck.SideTilt=24;
+        yield return new WaitForSeconds(.6f);
         story.PlayOfficeDialogue(LateNpcDialogue.Scene("n6.ito.ask",("Ito","Could you show me the way?")),null,actor.transform);
-        if(stage>=3)actor.Follow(new[]{at+Vector3.forward*.87f});
-        float hold=stage==4?12f:3.8f;
-        for(float t=0;t<hold;t+=Time.deltaTime)
+        while(story.Dialogue.Has("n6.ito.ask"))yield return null;
+        actor.speed=14;
+        actor.Follow(new[]{Feet});
+        NightTwoScene.PlayClip(actor.gameObject,"Run","Walk");
+        for(float t=0;t<.22f;t+=Time.deltaTime)
         {
-            if(Player!=null&&t>.75f&&Vector3.Distance(Feet,actor.transform.position)<1.6f)
-            {
-                if(t>1.4f&&Vector3.Distance(Feet,actor.transform.position)<.86f&&
-                    Visible(actor))
-                {
-                    var attackPoint=actor.transform.position;
-                    Destroy(actor.gameObject);
-                    Destroy(light.gameObject);
-                    story.LethalViolation("H01",retry,"CaptureAttack",attackPoint);
-                    yield break;
-                }
-            }
+            var toward=Vector3.ProjectOnPlane(Feet-actor.transform.position,Vector3.up);
+            if(toward.sqrMagnitude>.01f)actor.transform.rotation=Quaternion.RotateTowards(actor.transform.rotation,Quaternion.LookRotation(toward),1100*Time.deltaTime);
+            neck.Angle=Mathf.Lerp(180,0,t/.22f);
+            neck.SideTilt=Mathf.Lerp(24,0,t/.22f);
             yield return null;
         }
-        if(stage<3)actor.Follow(new[]{at+Vector3.forward*.87f});
-        yield return new WaitForSeconds(1.14f);
-        if(practical!=null)practical.SetSceneLevel(GameOptions.Current.reducedFlashing?.32f:0);
-        light.enabled=false;
-        Sound("Audio/Entity/Window Pressure",at+Vector3.up*1.5f,.41f,6f);
-        yield return new WaitForSeconds(.34f);
-        Destroy(actor.gameObject);
-        if(practical!=null)practical.SetSceneLevel(1);
-        Destroy(light.gameObject);
+        actor.StopWalking();
+        var impact=gameObject.AddComponent<CloseScareView>();
+        impact.Play(CloseRangeScares.Entries[(int)CloseRangeScares.Shot.Ito],Player.eyes,
+            6,true,true,null,null,false,.34f,1.2f,2,source.gameObject);
+        PlayerFearAudio.React(PlayerFearAudio.Reaction.Terror,PlayerFearAudio.Context.Ito);
+        story.PlayLegacyDialogue("Aki","FUCK!",1);
+        yield return new WaitForSeconds(.31f);
+        bool wasCinematic=Player.cutscenePlaying;
+        Player.cutscenePlaying=true;
+        try
+        {
+            yield return story.Presentation.Fade(1,.06f);
+            impact.Clear(stopSound:false);
+            Destroy(actor.gameObject);
+            Destroy(light.gameObject);
+            if(practical!=null)practical.SetSceneLevel(1);
+            yield return new WaitForSeconds(.55f);
+            yield return story.Presentation.Fade(0,.22f);
+        }
+        finally
+        {
+            if(Player!=null)Player.cutscenePlaying=wasCinematic;
+            if(actor!=null)Destroy(actor.gameObject);
+            if(light!=null)Destroy(light.gameObject);
+            if(practical!=null)practical.SetSceneLevel(1);
+            Destroy(impact);
+        }
+        story.PlayOfficeDialogue(LateNpcDialogue.Scene("n6.ito.after",
+            ("Aki","...What the fuck was that?"),("Aki","He wasn't even here...")),null);
         Mark("n6.ito.false");
     }
 
@@ -205,10 +220,12 @@ internal sealed partial class LateNightCallbacks : MonoBehaviour
         }
         Sound(Metal,point+Vector3.up*.75f,.28f,6f);
         yield return new WaitForSeconds(.85f);
+        bool heard=false;
         story.PlayOfficeDialogue(LateNpcDialogue.Scene("n7.601.voice",
             ("Behind 601","Aki? Thank God."),("Behind 601","Could you open the door?"),
-            ("Behind 601","I've been stuck in here since yesterday."),("Behind 601",LateNpcDialogue.NakamuraWarning)),null,door);
+            ("Behind 601","I've been stuck in here since yesterday."),("Behind 601",LateNpcDialogue.NakamuraWarning)),()=>heard=true,door);
         while(story.Dialogue.Has("n7.601.voice"))yield return null;
+        if(!heard){if(image!=null)Destroy(image);yield break;}
         Sound("Audio/Entity/Window Pressure",point+Vector3.up*.95f,.96f,13);
         var leaf=reception.HomeOf("nakamura")?.door;
         if(leaf!=null)

@@ -4,7 +4,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-internal sealed class NightFiveScene : MonoBehaviour
+internal sealed partial class NightFiveScene : MonoBehaviour
 {
     // B1's main corridor is x=0, between its electrical and pump rooms.
     static readonly Vector3 BasementBend=new(0,-2.88f,9.54f);
@@ -61,11 +61,12 @@ internal sealed class NightFiveScene : MonoBehaviour
         var rooms=FindObjectsByType<RoomAccessLock>(FindObjectsSortMode.None);
         yuriDoor=rooms.FirstOrDefault(door=>door.roomNumber=="503");
         FindRoomZeroWall();
+        ClearDoorwayFurniture();
         satoDoor=rooms.FirstOrDefault(door=>door.roomNumber=="201");
         if(yuriDoor!=null)
         {
             var yuriTarget=Target("Listen at Yuri's door",InsideHall(yuriDoor.transform.position)+Vector3.up*1.08f,
-                ()=>story.Working&&!Has("welfare.done"),WelfareReport);
+                ()=>story.WorkInteractionsAvailable&&!Has("welfare.done"),WelfareReport);
             yuriDoor.BindKnock(yuriTarget);
         }
         if(satoDoor!=null)
@@ -88,26 +89,31 @@ internal sealed class NightFiveScene : MonoBehaviour
                 sato=resident.transform;
             }
             var satoTarget=Target("Knock for Mrs. Sato",InsideHall(satoDoor.transform.position)+Vector3.up*1.08f,
-                ()=>story.Working&&Has("welfare.done")&&!Has("sato.done")&&routine==null,
+                ()=>story.WorkInteractionsAvailable&&Has("welfare.done")&&!Has("sato.done")&&routine==null,
                 ()=>BeginEncounter("sato",sato==null?SpeakToSato():ResidentDoorway.Answer(satoDoor,sato,SpeakToSato)));
             satoDoor.BindKnock(satoTarget);
         }
         var office=story.Binding("office.door")?.transform;
         if(office!=null)
         {
-            var site=office.position+Vector3.ProjectOnPlane(office.right,Vector3.up)*.52f;
+            var site=ProtectiveSalt.OutsideOffice(office);
             Physics.Raycast(site+Vector3.up*.31f,Vector3.down,out var floor,.72f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
             if(floor.collider!=null)site.y=floor.point.y;
             var saltMaterial=new Material(Shader.Find("Universal Render Pipeline/Lit")){color=new Color(.79f,.76f,.70f)};
             saltMaterial.name="Office protective salt";
             officeSalt=ProtectiveSalt.Place(transform,site,.52f,saltMaterial,505);
-            var officeCharm=ProtectivePaper.Mount(transform,site+Vector3.up*1.36f,true).gameObject;
-            bool installed=Has("office.protected");
-            officeSalt.SetActive(installed);
-            officeCharm.SetActive(installed);
-            Target("Lay the protective salt",site+Vector3.up*.11f,()=>story.Working&&Has("sato.done")&&!Has("office.protected"),
-                ()=>{officeSalt.SetActive(true);officeCharm.SetActive(true);Mark("office.protected");story.PlayDialogue("n5.protected");});
+            officeSalt.name=ProtectiveSalt.OfficeLineName;
+            var officeCharm=ProtectivePaper.OfficeEntrance(transform,office).gameObject;
+            officeSalt.SetActive(Has("salt.placed")||Has("office.protected"));
+            officeCharm.SetActive(Has("charm.placed")||Has("office.protected"));
+            Target("Lay Mrs. Sato's salt outside the office",site+Vector3.up*.11f,
+                ()=>story.WorkInteractionsAvailable&&Has("sato.done")&&!officeSalt.activeSelf,
+                ()=>{officeSalt.SetActive(true);Mark("salt.placed");FinishProtection();});
+            Target("Attach Mrs. Sato's paper charm",officeCharm.transform.position,
+                ()=>story.WorkInteractionsAvailable&&Has("sato.done")&&!officeCharm.activeSelf,
+                ()=>{officeCharm.SetActive(true);Mark("charm.placed");FinishProtection();});
         }
+        BindAdditionalWork();
         if(lift!=null)
         {
             lift.CabinFloorRequested=OnFloorRequested;
@@ -120,15 +126,21 @@ internal sealed class NightFiveScene : MonoBehaviour
     {
         float y=11.64f;
         float z=yuriDoor!=null?yuriDoor.transform.position.z:5.05f;
-        // Find a continuous wall beyond 503. Keep the false opening clear of real doorways.
-        for(float offset=1.05f;offset<3.6f;offset+=.17f)
+        var neighbours=FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(item=>
+            item.name=="Apartment Door"&&item.position.x< -1.4f&&Mathf.Abs(item.position.y-y)<.25f&&item.position.z>z+.6f)
+            .OrderBy(item=>item.position.z).ToArray();
+        float centreZ=neighbours.Length>0?(z+neighbours[0].position.z)*.5f:z+1.575f;
+        Doorway=new Vector3(-1.57f,y,centreZ);
+        // Centre the supernatural door in the blank bay, clear of both existing entrances.
+        foreach(float offset in new[]{0f,.08f,-.08f,.16f,-.16f})
         {
-            Vector3 centre=new(0,y+1.15f,z+offset);
+            Vector3 centre=new(0,y+1.15f,centreZ+offset);
             if(!Wall(centre,out var middle)||!Wall(centre+Vector3.forward*.53f,out var right)||
                !Wall(centre-Vector3.forward*.53f,out var left)||
                Mathf.Abs(right.distance-middle.distance)>.06f||Mathf.Abs(left.distance-middle.distance)>.06f)
                 continue;
-            Doorway=new Vector3(middle.point.x,y,middle.point.z)+middle.normal*.49f;
+            if(Mathf.Abs(centre.z-z)<1.28f||neighbours.Any(item=>Mathf.Abs(item.position.z-centre.z)<1.28f))continue;
+            Doorway=new Vector3(middle.point.x,y,middle.point.z)+middle.normal*.43f;
             doorwayInto=-middle.normal;
             return;
         }
@@ -170,7 +182,7 @@ internal sealed class NightFiveScene : MonoBehaviour
             }
             return;
         }
-        bool closing=story.Working&&lift!=null&&lift.HasPower&&!lift.EmergencyHold&&!Has("lift.walked");
+        bool closing=story.WorkInteractionsAvailable&&lift!=null&&lift.HasPower&&!lift.EmergencyHold&&!Has("lift.walked");
         if(stormDoor!=null&&closing!=stormDoorHeld)
         {
             stormDoorHeld=closing;
@@ -178,7 +190,8 @@ internal sealed class NightFiveScene : MonoBehaviour
         }
         if(closing&&stormDoor!=null&&stormDoor.open&&Vector3.Distance(Feet,stormDoor.transform.position)>1.25f)
             stormDoor.open=false;
-        if(!story.Working||routine!=null||story.LateCallbackActive)return;
+        UpdateAdditionalWork();
+        if(!story.WorkInteractionsAvailable||routine!=null||story.LateCallbackActive)return;
         if(Has("b2.ended")&&!Has("rotation.ended")&&lift!=null&&lift.CanInterruptOccupiedTrip&&lift.IsInside(player.transform))
         {
             BeginEncounter("rotation",CabinStop());
@@ -188,9 +201,10 @@ internal sealed class NightFiveScene : MonoBehaviour
         if(player.documentOpen||player.cutscenePlaying||player.phoneOpen||story.Dialogue.HasMandatory)return;
 
         if(Feet.y< -2.45f&&Mathf.Abs(Feet.x)<1.1f&&Feet.z is >5.10f and <7.95f&&
-           !Has("basement.ended")&&(lift==null||!lift.IsInside(player.transform)))
+           !Has("basement.ended")&&(!Has("basement.assigned")||Has("basement.inspected"))&&
+           (lift==null||!lift.IsInside(player.transform)))
             BeginEncounter("basement",BasementChase());
-        else if(Has("welfare.done")&&!Has("doorway.done")&&Mathf.Abs(Feet.y-Doorway.y)<.48f&&
+        else if(Has("502.payoff")&&!Has("doorway.done")&&Mathf.Abs(Feet.y-Doorway.y)<.48f&&
                 Mathf.Abs(Feet.x)<1.25f&&Mathf.Abs(Feet.z-Doorway.z)<1.85f)
             BeginEncounter("000",RoomZero());
         else if(Has("lift.walked")&&!Has("landing.ended")&&Feet.x< -2.4f&&Feet.z>10.1f&&Feet.y is >7.1f and <9.4f)
@@ -201,7 +215,7 @@ internal sealed class NightFiveScene : MonoBehaviour
 
     bool OnFloorRequested(int floor)
     {
-        if(!story.Working||player==null||!lift.IsInside(player.transform))return false;
+        if(!story.WorkInteractionsAvailable||player==null||!lift.IsInside(player.transform))return false;
         if(lift.EmergencyHold&&activeId=="b2")return true;
         if(activeId=="entries")return true;
         if(!Has("lift.walked")&&floor>lift.currentFloor&&lift.currentFloor>0)
@@ -222,7 +236,7 @@ internal sealed class NightFiveScene : MonoBehaviour
 
     void OnLiftArrived(int floor)
     {
-        if(!story.Working||player==null||!lift.IsInside(player.transform))return;
+        if(!story.WorkInteractionsAvailable||player==null||!lift.IsInside(player.transform))return;
         if(cabinRouteArmed&&!Has("lift.walked")&&floor==Math.Max(1,lastStop)+1)
         {
             cabinRouteArmed=false;
@@ -428,9 +442,9 @@ internal sealed class NightFiveScene : MonoBehaviour
     IEnumerator BasementChase(bool insidePursuit=false)
     {
         var start=Feet;
-        float z=start.z>6.2f?1.9f:10.9f;
-        var at=new Vector3(0,-2.87f,z);
-        if(z>8&&Mathf.Abs(start.z-BasementBend.z)<2.9f)at.z=2f;
+        // Both valid approaches escape north. Keep the attacker south of the
+        // pump-room exit so the first chase cannot block its only escape route.
+        var at=new Vector3(0,-2.87f,1.9f);
         Vector3 source=at+Vector3.up*1.32f;
         Vector3 sight=Eyes.position-source;
         if(Physics.Raycast(source,sight.normalized,Mathf.Max(0,sight.magnitude-.45f),
@@ -439,15 +453,14 @@ internal sealed class NightFiveScene : MonoBehaviour
             quietUntil=Time.time+.85f;
             yield break;
         }
-        Vector3 entrance=start.z>6.2f?BasementStair+Vector3.left*.55f:
-            new Vector3(0,start.y,3.28f);
+        Vector3 entrance=BasementStair+Vector3.left*.55f;
         string checkpoint=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before entering the basement chase",entrance,start);
         var direction=Vector3.ProjectOnPlane(start-at,Vector3.up).normalized;
         Stage="Something in the basement";
         score.Prepare(.18f);
         yield return new WaitForSeconds(insidePursuit?.08f:.19f);
         threat=HallwayEntity.Spawn(transform,at,direction);
-        if(threat==null){score.Release();Mark("basement.ended");yield break;}
+        if(threat==null){score.Release();yield break;}
         score.Begin(Cue(.64f,.11f,false));
         story.CloseScare(CloseRangeScares.Shot.Crawl,threat.Floor+Vector3.up*1.31f,impactAlreadyPlaying:true);
         var spill=new GameObject("Basement maintenance spill").AddComponent<Light>();
@@ -456,9 +469,9 @@ internal sealed class NightFiveScene : MonoBehaviour
         spill.range=3.3f;
         if(basementDoor!=null){basementDoor.SetLocked(false);basementDoor.open=true;}
         float started=Time.time;
-        float chargeAt=.38f, captureTime=0;
+        float chargeAt=1.10f, captureTime=0;
         bool chasing=false;
-        for(float t=0;t<18.5f&&Feet.y< -1.72f&&!story.FatalSequenceActive;t+=Time.deltaTime)
+        for(float t=0;Feet.y< -1.72f&&!story.FatalSequenceActive;t+=Time.deltaTime)
         {
             if(lift!=null&&lift.IsInside(player.transform))break;
             if(Feet.x< -2.48f&&Mathf.Abs(Feet.z-BasementStair.z)<1.2f)break;
@@ -485,7 +498,7 @@ internal sealed class NightFiveScene : MonoBehaviour
                 var target=Feet;
                 if(!threat.CanSee(player,8,100)&&Mathf.Abs(Feet.x)>.70f)
                     target=new Vector3(.02f,threat.Floor.y,Feet.z);
-                float speed=Mathf.Lerp(1.65f,4.90f,Mathf.Clamp01((t-.08f)/.58f));
+                float speed=Mathf.Lerp(1.15f,3.85f,Mathf.Clamp01((t-chargeAt)/.65f));
                 var sprint=threat.CeilingClearance()<2.13f?HasshakuMove.HunchedSprint:HasshakuMove.FrenziedSprint;
                 threat.Step(target,speed,Time.deltaTime,move:sprint,anticipation:chasing?-1:t/chargeAt);
             }
@@ -518,9 +531,11 @@ internal sealed class NightFiveScene : MonoBehaviour
 
     void WelfareReport()
     {
-        story.PlayDialogue("n5.welfare");
-        story.AddRecord("Room 503 welfare check","Yuri's gate was closed. Nobody answered. Mrs. Sato may know when Yuri was last seen.");
-        Mark("welfare.done");
+        story.PlayDialogue("n5.welfare",()=>
+        {
+            story.AddRecord("Room 503 welfare check","Yuri's gate was closed. Nobody answered. Mrs. Sato may know when Yuri was last seen.");
+            Mark("welfare.done");
+        });
     }
 
     IEnumerator SpeakToSato()
@@ -528,12 +543,13 @@ internal sealed class NightFiveScene : MonoBehaviour
         Stage="Mrs. Sato explains the protection";
         if(sato!=null)
         {
-            yield return ResidentDoorway.Talk(story,"n5.sato",sato,finished:()=>Mark("sato.done"));
+            yield return ResidentDoorway.Talk(story,"n5.sato",sato,finished:ReceiveProtection);
             yield break;
         }
-        if(!story.PlayDialogue("n5.sato"))yield break;
+        bool finished=false;
+        if(!story.PlayDialogue("n5.sato",()=>finished=true))yield break;
         while(story.Dialogue.Has("n5.sato")&&!story.FatalSequenceActive)yield return null;
-        Mark("sato.done");
+        if(finished)ReceiveProtection();
     }
 
     IEnumerator RoomZero(bool physicalPreview=false)
@@ -552,17 +568,12 @@ internal sealed class NightFiveScene : MonoBehaviour
         var dark=Panel("Back of the recess",new Vector3(0,1.09f,.28f),new Vector3(1.1f,2.18f,.02f));
         var black=new Material(doorMaterial){color=new Color(.011f,.012f,.012f)};
         dark.GetComponent<MeshRenderer>().sharedMaterial=black;
-        var label=new GameObject("000",typeof(TextMesh)).GetComponent<TextMesh>();
-        label.transform.SetParent(image.transform,false);
-        label.transform.localPosition=new Vector3(0,2.16f,-.062f);
-        label.text="000";
-        label.anchor=TextAnchor.MiddleCenter;
-        label.characterSize=.030f;
-        label.fontSize=52;
-        label.color=new Color(.83f,.76f,.62f);
+        RoomZeroNumber(image.transform);
         var physical=Instantiate(image,world.transform,false);
         physical.name="Room 000 physical doorway";
         physical.SetActive(false);
+        foreach(var frame in physical.GetComponentsInChildren<BoxCollider>(true))
+            if(frame.name!="Back of the recess")frame.enabled=true;
         var hinge=new GameObject("Room 000 hinge").transform;
         hinge.SetParent(physical.transform,false);
         hinge.localPosition=new Vector3(-.48f,0,-.015f);
@@ -572,6 +583,8 @@ internal sealed class NightFiveScene : MonoBehaviour
         leaf.transform.localPosition=new Vector3(.48f,1.04f,0);
         leaf.transform.localScale=new Vector3(.97f,2.09f,.055f);
         leaf.GetComponent<MeshRenderer>().sharedMaterial=doorMaterial;
+        foreach(Transform number in physical.transform.Cast<Transform>().Where(item=>item.name.StartsWith("Painted 000")).ToArray())
+            number.SetParent(leaf.transform,true);
         var control=leaf.AddComponent<NightTwoInteraction>();
         bool opened=false;
         control.ContextPrompt=()=>opened?"Close Room 000":"Open Room 000";
@@ -592,22 +605,23 @@ internal sealed class NightFiveScene : MonoBehaviour
         story.PlayDialogue("n5.room");
         Emit("Audio/Faint Breathing",Doorway+Vector3.up*1.20f+doorwayInto*.25f,.56f,5);
         var previous=Feet;
-        float seenAt=physicalPreview?-2f:float.PositiveInfinity;
-        for(float time=0;time<32&&Vector3.Distance(Feet,Doorway)<5.4f;time+=Time.deltaTime)
+        float seenAt=physicalPreview||Has("doorway.seen")?-2f:float.PositiveInfinity;
+        for(float time=0;Vector3.Distance(Feet,Doorway)<5.4f&&!story.FatalSequenceActive;time+=Time.deltaTime)
         {
             var camera=player.GetComponentInChildren<PhoneControls>(true)?.applications;
             var doorwaySight=Doorway+Vector3.up*1.02f-Eyes.position;
             bool seeing=player.phoneOpen&&camera!=null&&camera.CurrentPage==PhoneApplications.Page.Camera&&
                 Vector3.Angle(Eyes.forward,doorwaySight)<42&&!Physics.Raycast(Eyes.position,doorwaySight.normalized,
                     doorwaySight.magnitude,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
-            if(seeing&&float.IsPositiveInfinity(seenAt))seenAt=time;
-            if(!physical.activeSelf&&time-seenAt>1.2f&&(!seeing||physicalPreview))
+            if(seeing&&float.IsPositiveInfinity(seenAt)){seenAt=time;Mark("doorway.seen");}
+            if(!physical.activeSelf&&time-seenAt>1.2f&&(!player.phoneOpen||physicalPreview))
             {
                 image.SetActive(false);
                 physical.SetActive(true);
+                Mark("doorway.physical");
                 Stage="Room 000 is physically present";
             }
-            hinge.localRotation=Quaternion.RotateTowards(hinge.localRotation,Quaternion.Euler(0,opened?102:0,0),95*Time.deltaTime);
+            SwingRoomZero(hinge,leaf.GetComponent<BoxCollider>(),opened);
             var last=world.transform.InverseTransformPoint(previous+Vector3.up*.80f);
             var point=world.transform.InverseTransformPoint(Feet+Vector3.up*.80f);
             if(physical.activeSelf&&opened&&Quaternion.Angle(hinge.localRotation,Quaternion.identity)>62f&&
@@ -623,7 +637,7 @@ internal sealed class NightFiveScene : MonoBehaviour
         }
         Destroy(world);
         Destroy(black);
-        Mark("doorway.done");
+        if(Has("doorway.physical")&&story.Has("photo.evidence.n5.anomaly"))Mark("doorway.done");
 
         GameObject Panel(string title,Vector3 local,Vector3 scale)
         {
@@ -726,6 +740,7 @@ internal sealed class NightFiveScene : MonoBehaviour
 
     void OnDisable()
     {
+        if(doorwayHousehold!=null)doorwayHousehold.position=doorwayHouseholdOriginal;
         if(lift!=null)
         {
             lift.CabinFloorRequested=null;
@@ -745,6 +760,7 @@ internal sealed class NightFiveScene : MonoBehaviour
             if(renderer!=null)Destroy(renderer.sharedMaterial);
         }
         if(doorMaterial!=null)Destroy(doorMaterial);
+        if(numberPaint!=null)Destroy(numberPaint);
     }
 
 #if UNITY_EDITOR
@@ -798,7 +814,8 @@ internal sealed class NightFiveScene : MonoBehaviour
                 break;
             case "N5-000":
                 Mark("welfare.done");
-                Aim(Doorway-doorwayInto*1.32f,Doorway+Vector3.up*1.18f);
+                Mark("502.payoff");
+                Aim(Doorway-doorwayInto*2.32f,Doorway+Vector3.up*1.18f);
                 if(stage==1)BeginEncounter("000",RoomZero(physicalPreview:true));
                 break;
             case "N5-WELFARE" when yuriDoor!=null:

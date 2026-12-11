@@ -29,7 +29,9 @@ internal sealed class HasshakuSurfaceRoute
     internal Form Kind=>form;
     internal string Stage {get;private set;}="Approach";
     internal bool AboveFloor {get;private set;}
-    readonly Vector3 start,end,forward,wallNormal,topStart,topEnd;
+    Vector3 start,end,topStart,topEnd;
+    readonly Vector3 forward,wallNormal;
+    internal void Rebase(Vector3 offset){start+=offset;end+=offset;topStart+=offset;topEnd+=offset;}
     readonly float duration;
     readonly Form form;
     float time;

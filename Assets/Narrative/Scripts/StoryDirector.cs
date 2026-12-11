@@ -48,6 +48,18 @@ public sealed partial class StoryDirector : MonoBehaviour
     public void SetDevelopmentThreat(string mode,float range,float speed)=>lateNightScene?.SetPreviewThreat(mode,range,speed);
     EntityPatrol DevelopmentPatrol=>lateNightScene?.DevelopmentPatrol??
         FindFirstObjectByType<HasshakuDevelopmentPreview>()?.Pursuit;
+    public string DevelopmentMonsterInspection=>DevelopmentPatrol is { } ai?
+        $"Night {state.night} · {(ai.FinalHunt?"Final hunt":"Ordinary roaming")}\n"+
+        $"State: {ai.Activity} · Locomotion: {ai.Movement}\n"+
+        $"Floor: {Mathf.RoundToInt(ai.Position.y/2.9f)+1} · Position: {ai.Position:F2}\n"+
+        $"Patrol destination: {ai.PatrolDestination:F2} · Route points: {ai.PatrolRoute.Length}\n"+
+        $"Sees Aki: {ai.SeesPlayer} · Last known: {ai.LastKnownPosition:F2}\n"+
+        $"Pursuit: {ai.PursuitSeconds:F1}s · Completed stair transitions: {ai.CompletedFloorTransitions}\n"+
+        $"Remaining transitions: {(ai.TransitionLimit==int.MaxValue?"Unlimited":ai.RemainingFloorTransitions.ToString())}\n"+
+        $"Patrol / pursuit: {ai.PatrolSpeed:F2} / {ai.PursuitSpeed:F2} m/s\n"+
+        $"Elevator passenger: {ai.RidingElevator} · Stair flight: {ai.OnStairFlight}\n"+
+        $"Surface route: {ai.ActiveTraversal??"None"} · Capture reach: {ai.CaptureReach:F2} m":
+        "No persistent physical monster in this phase.";
     public float[] GetDevelopmentPursuitTuning()=>IsDevelopmentPreview&&DevelopmentPatrol is { } active?
         new[]{active.DetectionRange,active.MovementScale,active.Acceleration,active.Anticipation,
               active.CaptureReach,active.SearchSeconds,active.StairChaseSpeed}:null;
@@ -64,11 +76,18 @@ public sealed partial class StoryDirector : MonoBehaviour
     public bool Running=>state!=null&&!state.completed;
     public string CurrentId=>Running&&state.index<definition.beats.Length?definition.beats[state.index].id:"complete";
     public bool Working=>Running&&!Opening&&CurrentId==definition.workBeatId;
+    public bool WorkInteractionsAvailable=>Working||Running&&!Opening&&state.night>=5&&CurrentId=="report";
+    internal void PrepareFinalPursuitDeparture(string destination,Vector3 offset)
+    {
+        if(state?.night==7&&destination=="Alley"&&Has("n7.escape.ready"))
+            lateNightScene?.PrepareDeparture(offset);
+    }
     public bool OrdinaryElevatorAvailable=>Running&&!Opening&&runningSequences.Count==0&&
         state.pendingWorkEncounters.Count==0&&horror?.Active!=true&&!FatalSequenceActive;
-    public bool OfficeEncounterAvailable=>Working&&OrdinaryElevatorAvailable&&!Dialogue.HasMandatory;
+    public bool OfficeEncounterAvailable=>WorkInteractionsAvailable&&OrdinaryElevatorAvailable&&!Dialogue.HasMandatory;
     internal bool LateEncounterBusy=>nightFiveScene?.SequenceActive==true||lateNightScene?.SequenceActive==true;
     internal bool LateCallbackActive=>lateCallbacks?.BlocksOtherEncounters==true;
+    internal bool CanStagePhysicalApparition=>lateNightScene?.CanStagePhysicalApparition!=false;
     public int FinishedWorkCount => definition?.management?.assignments?.Count(task=>
         task.requirements.Length>0&&state!=null&&NarrativeWork.Finished(state,task.id))??0;
     public bool WorkTaskAvailable(string id)=>Working&&work.TaskAvailable(id);
@@ -112,6 +131,12 @@ public sealed partial class StoryDirector : MonoBehaviour
     internal void CloseScarePhoto(){if(closeScares!=null)closeScares.Photo();}
     internal void MonsterLighting(Vector3 presence)=>microHorror?.MonsterProximity(presence);
     LateNightAlley lateNightAlley;
+    DepartureHorror departureHorror;
+    internal enum CampaignPhase { Arriving, Working, Departing, Emergency, Ending }
+    internal CampaignPhase TravelPhase=>FinalEndingActive?CampaignPhase.Ending:
+        state?.night==7&&Has("n7.escape.started")?CampaignPhase.Emergency:
+        CurrentId is "leave" or "home"?CampaignPhase.Departing:
+        CurrentId is "arrival" or "begin"?CampaignPhase.Arriving:CampaignPhase.Working;
     NightThreeScene nightThreeScene;
     internal string ActiveRuleId=>horror?.ActiveId;
     internal static bool CutCctvFeed(CctvMonitor monitor,bool execute)=>
@@ -124,16 +149,24 @@ public sealed partial class StoryDirector : MonoBehaviour
     public bool FileDisappearanceIncident()=>nightFourScene?.FileDisappearanceIncident()==true;
     internal bool RuleEncounterActive=>horror?.Active==true;
     public bool FatalSequenceActive=>horror?.Dying==true;
+    internal bool FinalEndingActive=>state?.night==7&&CurrentId=="home"&&Has("n7.outdoor.escaped");
+    internal void StopLateEncountersForDeath()
+    {
+        if(nightFiveScene!=null)nightFiveScene.gameObject.SetActive(false);
+        if(lateNightScene!=null)lateNightScene.gameObject.SetActive(false);
+        if(lateCallbacks!=null)lateCallbacks.gameObject.SetActive(false);
+    }
     internal void LethalViolation(string variantId,string returnPoint=null,string attackMotion=null,Vector3? attacker=null)
         =>horror.LethalViolation(variantId,returnPoint,attackMotion,attacker);
     internal void MinorViolation()=>horror.MinorViolation();
     internal bool HorrorEffectsSuspended=>Dialogue.HasMandatory||Presentation.Busy||
         runningSequences.Count>0||officeLift.InProgress||DialogueSuspended||
         InteractionScanner.Active?.cutscenePlaying==true;
-    internal bool HorrorWindowAvailable=>Running&&!Opening&&!restoring&&!GameTransitions.Busy&&
+    internal bool HorrorWindowAvailable=>Running&&!Opening&&!restoring&&!FinalEndingActive&&!GameTransitions.Busy&&
         !GameShell.Paused&&!HorrorEffectsSuspended&&state.pendingWorkEncounters.Count==0&&
         nightTwoScene?.ScarePlaying!=true&&nightThreeScene?.RunningSequence!=true;
     internal bool MicroHorrorAvailable=>HorrorWindowAvailable&&!RuleEncounterActive&&!FatalSequenceActive&&
+        departureHorror?.Active!=true&&!(state.night==7&&Has("n7.escape.started"))&&
         !LateCallbackActive&&Dialogue.CurrentId==null&&nightFourScene?.RunningSequence!=true&&nightFiveScene?.SequenceActive!=true&&lateNightScene?.SequenceActive!=true;
     string temporaryCheckpoint;
     float nextUiClock;
@@ -377,6 +410,8 @@ public sealed partial class StoryDirector : MonoBehaviour
         environmentalStory=EnvironmentalStorytelling.Install(this,scene);
         if(lateNightAlley!=null){lateNightAlley.gameObject.SetActive(false);Destroy(lateNightAlley.gameObject);}
         lateNightAlley=null;
+        if(departureHorror!=null){departureHorror.gameObject.SetActive(false);Destroy(departureHorror.gameObject);}
+        departureHorror=null;
         if(microHorror!=null){microHorror.gameObject.SetActive(false);Destroy(microHorror.gameObject);}
         microHorror=scene.name is "Apartment" or "Alley"?MicroHorror.Install(this,scene):null;
         if(closeScares!=null){closeScares.gameObject.SetActive(false);Destroy(closeScares.gameObject);}
@@ -392,6 +427,7 @@ public sealed partial class StoryDirector : MonoBehaviour
             FindFirstObjectByType<AlleyAtmosphere>()?.ApplyNight(state.night);
             AlleySoundscape.Install(scene,state.night);
             if(state.night>=5)lateNightAlley=LateNightAlley.Install(this,scene);
+            if(state.night is >=3 and <=6)departureHorror=DepartureHorror.Install(this,scene);
         }
         if(nightTwoScene!=null)
         {
@@ -873,6 +909,12 @@ public sealed partial class StoryDirector : MonoBehaviour
     }
     public bool CanTravel(string destination)
     {
+        if(destination=="Alley"&&state?.night==7&&Has("n7.protection.failed")&&!Has("n7.escape.ready"))
+        {
+            Presentation.Notify(Has("n7.escape.key")?"Use the mechanical release beside the front gate.":
+                "The entrance release has no power. Its override key is in the former guard's box in Room 602.");
+            return false;
+        }
         if(destination=="Alley"&&!AllowLeave)
         {
             Publish(StoryEventKind.IncorrectInteraction,"shift.exit","working");
@@ -914,7 +956,7 @@ public sealed partial class StoryDirector : MonoBehaviour
         var jobs=definition.management.assignments.Where(task=>task.requiredForCloseout&&!NarrativeWork.Finished(state,task.id)).ToArray();
         if(jobs.Length>0)
         {
-            var visible=jobs.Where(task=>string.IsNullOrEmpty(task.revealSignal)||Has(task.revealSignal)).Select(task=>task.title).ToArray();
+            var visible=jobs.Where(task=>NarrativeWork.Revealed(state,task)).Select(task=>task.title).ToArray();
             if(visible.Length>0)return "Remaining work: "+string.Join(", ",visible)+".";
         }
         if(NeedsMaintenanceEvidence)return "Photograph: "+string.Join(", ",MaintenancePhotography.Pending(this).Select(item=>item.Label))+".";

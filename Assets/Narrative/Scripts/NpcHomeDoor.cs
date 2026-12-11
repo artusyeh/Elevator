@@ -4,14 +4,24 @@ public sealed class NpcHomeDoor : MonoBehaviour,IInteractionTarget
 {
     public Transform door,gate;
     internal string RoomNumber {get;set;}
+    System.Func<bool> chapterKnockAvailable;
+    System.Action chapterKnock;
     string ResidentDialogue=>"resident.knock."+RoomNumber;
     public string InteractionPrompt=>"Knock";
     public float InteractionRange=>2.2f;
+    internal void BindKnock(System.Func<bool> available,System.Action action)
+    {
+        chapterKnockAvailable=available;
+        chapterKnock=action;
+    }
     public bool CanInteract(InteractionScanner source)=>isActiveAndEnabled&&IsShut&&
-        !string.IsNullOrEmpty(RoomNumber)&&StoryDirector.Active?.CanStartDialogue(ResidentDialogue)==true;
+        (chapterKnock!=null?chapterKnockAvailable():
+         !string.IsNullOrEmpty(RoomNumber)&&StoryDirector.Active?.CanStartDialogue(ResidentDialogue)==true);
     public void Interact(InteractionScanner source)
     {
-        if(CanInteract(source))StoryDirector.Active.PlayConversation(ResidentDialogue,transform);
+        if(!CanInteract(source))return;
+        if(chapterKnock!=null)chapterKnock();
+        else StoryDirector.Active.PlayConversation(ResidentDialogue,transform);
     }
     public bool Open {get;set;}
     bool wasOpen;

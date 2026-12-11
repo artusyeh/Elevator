@@ -85,9 +85,12 @@ public sealed class ShiftWhiteboard : MonoBehaviour, IInteractionTarget
                 var line=new ShiftBoardContent.Entry {text=$"{index+1}. {rule.text}",
                     area=new Rect(45,170+index*43,1100,60),letteringSize=34,
                     crossedOut=replacement!=null};
+                if(NightRegulations.DifferentHand(night,index))DifferentHand(line);
                 if(replacement==null)return new[]{line};
-                return new[]{line,new ShiftBoardContent.Entry {text=$"{index+1}. {replacement}",
-                    area=line.area,letteringSize=33,ink=ShiftBoardContent.Ink.Red}};
+                var addition=new ShiftBoardContent.Entry {text=$"{index+1}. {replacement}",
+                    area=line.area,letteringSize=33};
+                DifferentHand(addition);
+                return new[]{line,addition};
             })).ToArray();
             string note=night switch{
                 6=>"It has learned to knock three times.",
@@ -111,7 +114,7 @@ public sealed class ShiftWhiteboard : MonoBehaviour, IInteractionTarget
                 int size = Mathf.Max(1, Mathf.RoundToInt(entry.letteringSize * scale));
                 var settings = new TextGenerationSettings
                 {
-                    font = handwriting, fontSize = size, scaleFactor = 1, lineSpacing = LineSpacing,
+                    font = handwriting, fontSize = size, fontStyle=entry.letteringStyle, scaleFactor = 1, lineSpacing = LineSpacing,
                     color = Color.white, textAnchor = TextAnchor.UpperLeft,
                     horizontalOverflow = HorizontalWrapMode.Wrap, verticalOverflow = VerticalWrapMode.Overflow,
                     generationExtents = new Vector2(width - (entry.paper ? 40 : 0), 0)
@@ -130,6 +133,15 @@ public sealed class ShiftWhiteboard : MonoBehaviour, IInteractionTarget
     }
 
     static bool IsNumberedRule(string text)=>text.Length>1&&char.IsDigit(text[0])&&(text[1]=='.'||char.IsDigit(text[1]));
+
+    static void DifferentHand(ShiftBoardContent.Entry entry)
+    {
+        entry.ink=ShiftBoardContent.Ink.Red;
+        entry.letteringStyle=FontStyle.BoldAndItalic;
+        entry.tilt=-.8f;
+        entry.area.x+=9;
+        entry.area.width-=9;
+    }
 
     void RefreshLighting()
     {
@@ -165,6 +177,7 @@ public sealed class ShiftWhiteboard : MonoBehaviour, IInteractionTarget
         var text = letters.gameObject.AddComponent<Text>();
         text.font = handwriting;
         text.fontSize = letteringSize;
+        text.fontStyle=entry.letteringStyle;
         text.text = entry.text;
         text.color = InkColor(entry.ink);
         text.alignment = TextAnchor.UpperLeft;

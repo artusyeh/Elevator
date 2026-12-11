@@ -82,7 +82,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
 
     public bool Queue(string id)
     {
-        if(Story?.Working!=true||DeskState==null||Current!=null||!string.IsNullOrEmpty(QueuedId)||
+        if(Story?.WorkInteractionsAvailable!=true||DeskState==null||Current!=null||!string.IsNullOrEmpty(QueuedId)||
             DeskState.handled.Contains(id)||FindScenario(id)==null)return false;
         DeskState.queuedEncounter=id;
         Story.SaveCheckpoint();
@@ -91,7 +91,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
 
     void Update()
     {
-        if(GameShell.Paused)return;
+        if(GameShell.Paused||Story?.FatalSequenceActive==true)return;
         if(DeskState!=appliedState)
         {
             appliedState=DeskState;
@@ -116,7 +116,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         if(UpdateCatchUpConversation())return;
         if(Current.phase==OfficeNpcPhase.ExitingHome&&active.home.IsOpen&&!Actor.Walking)
             FollowOutOfHome();
-        if(!Story.Working&&(Current.phase==OfficeNpcPhase.Entering||Current.phase==OfficeNpcPhase.Attention||
+        if(!Story.WorkInteractionsAvailable&&(Current.phase==OfficeNpcPhase.Entering||Current.phase==OfficeNpcPhase.Attention||
             Current.phase==OfficeNpcPhase.Waiting||Current.phase==OfficeNpcPhase.ToElevator||
             Current.phase==OfficeNpcPhase.WaitingForPower))
         {
@@ -156,7 +156,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
             }
             var visit=DeskState.signedIn.Find(row=>row.id==Current.id);
             if(visit?.left==true)Leave();
-            else if(!Story.Working&&(!Story.AcceptsVisitorHandover||Story.CurrentId=="leave"))
+            else if(!Story.WorkInteractionsAvailable&&(!Story.AcceptsVisitorHandover||Story.CurrentId=="leave"))
             {desk.Depart(Current.id);Leave();}
         }
     }
@@ -218,7 +218,8 @@ public sealed class DeskNpcEncounter : MonoBehaviour
     bool Eligible(Scenario scenario,bool scheduled=true)
     {
         if(Night==7&&scenario.visit.id=="nakamura"||Night is 5 or 6&&Story.LateEncounterBusy||
-            Night!=scenario.night||(!string.IsNullOrEmpty(scenario.workStep)&&Story.CurrentId!=scenario.workStep)||
+            Night!=scenario.night||(!string.IsNullOrEmpty(scenario.workStep)&&Story.CurrentId!=scenario.workStep&&
+                !(Night>=5&&scenario.workStep=="work"&&Story.WorkInteractionsAvailable))||
             scheduled&&Story.FinishedWorkCount<scenario.minimumCompletedJobs||
             DeskState.handled.Contains(scenario.visit.id)||elevator==null||!elevator.GetComponent<ElevatorController>().HasPower)return false;
         var player=InteractionScanner.Active;
@@ -475,10 +476,10 @@ public sealed class DeskNpcEncounter : MonoBehaviour
             if(Story.PlayOfficeDialogue(entry,()=>{if(Current!=null)Current.finalConversationFinished=true;},Actor.transform))
                 return;
         }
-        if(!Current.finalConversationFinished&&Story.Working&&phaseTime<(ItoFarewell?24f:38f))return;
+        if(!Current.finalConversationFinished&&Story.WorkInteractionsAvailable)return;
         if(NakamuraFarewell){Leave();return;}
         var row=DeskState.signedIn.Find(visit=>visit.id==Current.id);
-        if(row?.left==true||!Story.Working){Leave();return;}
+        if(row?.left==true||!Story.WorkInteractionsAvailable){Leave();return;}
         if(DeskState.returningVisit!=Current.id&&!desk.OfferSignOut(Current.id))Leave();
     }
 

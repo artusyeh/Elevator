@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4f4d3c9536362f04d9111f257588a5ad, type: 3}
   m_Name: Night 6
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier:
   nightNumber: 6
   title: The Face at the Window
   protagonist: Aki
@@ -19,29 +19,33 @@ MonoBehaviour:
   startSeconds: 78600
   startingBattery: 100
   openingLines:
-  - 'I haven''t slept properly in days.'
-  - 'Every time I close my eyes, I hear that fucking sound.'
-  - 'Your final two shifts are confirmed. Please finish the remaining checks before the contract ends.'
-  - 'I''ll finish it. Then I''m going to the police. Someone needs to know what happened here.'
+  - I haven't slept properly in days.
+  - Every time I close my eyes, I hear that fucking sound.
+  - Your final two shifts are confirmed. Please finish the remaining checks before
+    the contract ends.
+  - I'll finish it. Then I'm going to the police. Someone needs to know what happened
+    here.
   openingLineSeconds: 3.1
   fadeSeconds: 1.4
   history:
-  - contact: 'Supervisor'
-    time: '2017-11-18 20:02'
-    body: 'Your final two shifts are confirmed. Please finish the remaining checks before the contract ends.'
+  - contact: Supervisor
+    time: 2017-11-18 20:02
+    body: Your final two shifts are confirmed. Please finish the remaining checks
+      before the contract ends.
     id: n6.contract.return
     outgoing: 0
     read: 0
   closingMessages:
-  - contact: 'Supervisor'
-    time: ''
-    body: 'Tomorrow''s my last shift. I''m done after that.'
+  - contact: Supervisor
+    time:
+    body: Tomorrow's my last shift. I'm done after that.
     id: n6.contract.last
     outgoing: 1
     read: 1
-  - contact: 'Supervisor'
-    time: ''
-    body: 'Of course. Your replacement is already arranged. Please be there to greet her.'
+  - contact: Supervisor
+    time:
+    body: Of course. Your replacement is already arranged. Please be there to greet
+      her.
     id: n6.contract.replacement
     outgoing: 0
     read: 1
@@ -54,6 +58,9 @@ MonoBehaviour:
   workEncounters: []
   unattendedOfficeLift: 0
   horror: {fileID: 11400000, guid: 9d26b1f55f897304885b45af4457ee78, type: 2}
+  closeScareBudget: -1
+  closeScareChance: -1
+  closeScareCooldown: {x: 0, y: 0}
   shiftLabel: Overnight security
   staffPortalName: Aoba Property Management
   managementNoticeTitle: Security handover
@@ -63,14 +70,14 @@ MonoBehaviour:
   - id: arrival
     title: Return to Aoba Apartments
     objective: Return to Aoba Apartments
-    guidance: 
-    supervisorMessage: 
-    protagonistDialogue: 
+    guidance:
+    supervisorMessage:
+    protagonistDialogue:
     nextStepId: begin
     conditions:
     - kind: 1
       target: Apartment
-      value: 
+      value:
       checkCurrentStateOnEnter: 1
     completionPause: 0
     holdForContinuation: 0
@@ -87,13 +94,13 @@ MonoBehaviour:
     title: Start your shift
     objective: Start your shift
     guidance: Sign in through Apartment Management.
-    supervisorMessage: 
-    protagonistDialogue: 
+    supervisorMessage:
+    protagonistDialogue:
     nextStepId: work
     conditions:
     - kind: 0
       target: shift.begin
-      value: 
+      value:
       checkCurrentStateOnEnter: 0
     completionPause: 0
     holdForContinuation: 0
@@ -119,13 +126,13 @@ MonoBehaviour:
     title: Patrol the building
     objective: Patrol the building
     guidance: Check the upper corridor and the office protection.
-    supervisorMessage: 
-    protagonistDialogue: 
+    supervisorMessage:
+    protagonistDialogue:
     nextStepId: report
     conditions:
     - kind: 0
       target: work.complete
-      value: 
+      value:
       checkCurrentStateOnEnter: 0
     completionPause: 0
     holdForContinuation: 0
@@ -152,13 +159,13 @@ MonoBehaviour:
     title: Submit the shift report
     objective: Submit the shift report
     guidance: Use the desk report or Records in Apartment Management.
-    supervisorMessage: 
-    protagonistDialogue: 
+    supervisorMessage:
+    protagonistDialogue:
     nextStepId: leave
     conditions:
     - kind: 0
       target: report.submitted
-      value: 
+      value:
       checkCurrentStateOnEnter: 0
     completionPause: 0
     holdForContinuation: 0
@@ -181,16 +188,16 @@ MonoBehaviour:
       sequence: {fileID: 0}
     exit: []
   - id: leave
-    title: 
-    objective: 
-    guidance: 
-    supervisorMessage: 
-    protagonistDialogue: 
+    title:
+    objective:
+    guidance:
+    supervisorMessage:
+    protagonistDialogue:
     nextStepId: home
     conditions:
     - kind: 1
       target: Alley
-      value: 
+      value:
       checkCurrentStateOnEnter: 1
     completionPause: 0
     holdForContinuation: 0
@@ -204,8 +211,8 @@ MonoBehaviour:
     enter:
     - kind: 6
       target: leave.allowed
-      completionId: 
-      text: 
+      completionId:
+      text:
       number: 0
       value: 1
       circuit: {fileID: 0}
@@ -222,16 +229,16 @@ MonoBehaviour:
       sequence: {fileID: 0}
     exit: []
   - id: home
-    title: 
-    objective: 
-    guidance: 
-    supervisorMessage: 
-    protagonistDialogue: 
-    nextStepId: 
+    title:
+    objective:
+    guidance:
+    supervisorMessage:
+    protagonistDialogue:
+    nextStepId:
     conditions:
     - kind: 1
       target: alley.exit
-      value: 
+      value:
       checkCurrentStateOnEnter: 1
     completionPause: 0
     holdForContinuation: 0

@@ -38,7 +38,7 @@ internal sealed partial class LateNightCallbacks
             if(door!=null)MakeWasherDoorHinge(door).localRotation=Quaternion.Euler(0,-66,0);
             BindStoppedWasher(drum!=null?drum.position+washer.forward*.17f:washer.position+Vector3.up*.45f);
         }
-        if(night is 5 or 6&&room404Door!=null)
+        if(night is 5 or 6 or 7&&room404Door!=null)
         {
             var room=GameObject.Find("Room 404")?.transform;
             var chair=room?.GetComponentsInChildren<Transform>(true)
@@ -50,14 +50,24 @@ internal sealed partial class LateNightCallbacks
             }
             ScratchMarks();
         }
-        if(night==6||night==5&&Done("n5.404.report"))Authorize404Access();
+        if(night>=6||night==5&&Done("n5.404.report"))Authorize404Access();
+        if(night==7)
+            Interaction("Inspect the ceiling damage in 404",Ceiling404-Vector3.up*.05f,new Vector3(.65f,.18f,.65f),
+                ()=>Available&&In404()&&!Done("n7.404.checked"),()=>
+                {
+                    story.AddRecord("Room 404 · Final inspection","The apartment is vacant. Scratches and impact damage remain on the ceiling.");
+                    Mark("n7.404.checked");
+                });
         if(night==5&&Room502Mark!=null)
         {
+            // A retry can resume after the bag inspection while Aki is still in
+            // the room. Rebuild the same open doorway before restoring movement.
+            if(Done("n5.502.bag.checked"))Open502();
             var point=Room502Mark.position;
             point.x=Mathf.Clamp(point.x,-1.83f,1.83f);
             point.y=12.74f;
             Interaction("Open vacant Room 502",point,new Vector3(.36f,.65f,.83f),
-                ()=>Available&&!vacantOpened,()=>Begin("n5.502.payoff",Room502Evidence(point)));
+                ()=>Available&&Done("n5.502.assigned")&&!vacantOpened,()=>Begin("n5.502.payoff",Room502Evidence(point)));
         }
     }
 
@@ -67,6 +77,12 @@ internal sealed partial class LateNightCallbacks
             Begin("n4.404.overhead",Room404DuringOutage());
         else if(night==5)
         {
+            if(Done("n5.502.bag.checked")&&!Done("n5.502.payoff")&&Near(Room502Mark,4.5f))
+            {
+                var point=Room502Mark.position;point.y=12.74f;
+                Begin("n5.502.payoff",Room502Evidence(point));
+                return;
+            }
             if(!report404&&story.FinishedWorkCount>=1&&!Done("n5.404.report"))
             {
                 report404=true;
@@ -87,7 +103,7 @@ internal sealed partial class LateNightCallbacks
                 washerKnock=true;
                 Sound(Metal,washer.position+Vector3.up*.4f,.36f,6);
             }
-            if(night==6&&In404()&&Done("n6.window.seen")&&!Done("n6.404.reveal"))
+            if(night==6&&In404()&&Done("n6.window.seen")&&!Done("n6.404.reveal")&&story.CanStagePhysicalApparition)
                 Begin("n6.404.reveal",Ceiling404Encounter());
         }
     }
@@ -197,8 +213,6 @@ internal sealed partial class LateNightCallbacks
         }
         if(practical!=null)practical.intensity=brightness;
         if(figure!=null)Destroy(figure.gameObject);
-        Mark("n6.404.reveal");
-
         IEnumerator DropFrame(float t)
         {
             float blend=Mathf.SmoothStep(0,1,t/.76f);
@@ -227,44 +241,31 @@ internal sealed partial class LateNightCallbacks
                 belongings.transform.position+=Vector3.up*(belongings.transform.position.y-bounds.Min(item=>item.bounds.min.y));
             }
         }
+        var inspection=belongings!=null?belongings.transform.position+Vector3.up*.20f:new Vector3(3.47f,11.90f,point.z-.65f);
+        Interaction("Inspect Yuri's bag",inspection,new Vector3(.42f,.42f,.42f),
+            ()=>Ready&&!Done("n5.502.bag.checked"),()=>
+            {
+                story.AddRecord("Yuri's belongings in 502","Yuri's bag is inside the vacant apartment.");
+                Mark("n5.502.bag.checked");
+            });
+        while(!Done("n5.502.bag.checked")&&!story.FatalSequenceActive)yield return null;
+        if(story.FatalSequenceActive)yield break;
         Sound("Audio/Faint Breathing",point,.40f,7f);
-        story.PlayOfficeDialogue(LateNpcDialogue.Scene("n5.502.voices",
-            ("Behind 502","Yuri? Are you still awake, sweetheart?"),
-            ("Behind 502","Aki? It's me. Just open it.")),null,Room502Mark);
-        var marker=new GameObject("Camera connection from 502 to Room 000");
-        marker.transform.SetParent(transform);
-        marker.transform.SetPositionAndRotation(new Vector3(5.06f,11.64f,point.z),Quaternion.LookRotation(Vector3.right));
-        Frame("Impossible passage",new Vector3(0,1.07f,0),new Vector3(.86f,2.14f,.042f),new Color(.023f,.020f,.019f));
-        Frame("Left jamb",new Vector3(-.45f,1.08f,-.018f),new Vector3(.087f,2.18f,.062f),new Color(.15f,.10f,.065f));
-        Frame("Right jamb",new Vector3(.45f,1.08f,-.018f),new Vector3(.087f,2.18f,.062f),new Color(.15f,.10f,.065f));
-        Frame("Head jamb",new Vector3(0,2.17f,-.018f),new Vector3(1.00f,.075f,.062f),new Color(.15f,.10f,.065f));
-        var label=new GameObject("000 beyond the threshold",typeof(TextMesh)).GetComponent<TextMesh>();
-        label.transform.SetParent(marker.transform,false);
-        label.transform.localPosition=new Vector3(0,1.94f,-.033f);
-        label.text="000";
-        label.anchor=TextAnchor.MiddleCenter;
-        label.fontSize=64;
-        label.characterSize=.045f;
-        label.color=new Color(.75f,.73f,.60f);
-        marker.AddComponent<PhoneCameraSubject>();
-        float clear=0;
-        for(float t=0;t<45f&&clear<5;t+=Time.deltaTime)
+        while(!Done("n5.502.voice.heard")&&!story.FatalSequenceActive)
         {
-            if(Player!=null&&Mathf.Abs(Feet.y-11.64f)<.65f&&Mathf.Abs(Feet.z-point.z)<2.5f)clear=0;
-            else clear+=Time.deltaTime;
-            yield return null;
+            if(!Near(Room502Mark,4.5f)){yield return null;continue;}
+            story.PlayOfficeDialogue(LateNpcDialogue.Scene("n5.502.voices",
+                ("Behind 502","Yuri? Are you still awake, sweetheart?"),
+                ("Behind 502","Aki? It's me. Just open it.")),()=>Mark("n5.502.voice.heard"),Room502Mark);
+            while(story.Dialogue.Has("n5.502.voices"))yield return null;
+            yield return new WaitForSeconds(.5f);
         }
-        Destroy(marker);
+        while(Feet.x>1.4f&&!story.FatalSequenceActive)yield return null;
+        if(story.FatalSequenceActive)yield break;
         Mark("n5.502.payoff");
-
-        void Frame(string name,Vector3 local,Vector3 scale,Color color)
-        {
-            var panel=Solid(name,marker.transform.TransformPoint(local),scale,color);
-            panel.transform.SetPositionAndRotation(marker.transform.TransformPoint(local),marker.transform.rotation);
-            panel.transform.SetParent(marker.transform,true);
-        }
+        story.AddRecord("Voice beside Room 503","A familiar voice is calling from the blank wall between the doors beside 503. Photograph that wall with the phone camera.");
+        story.Presentation.Notify("Photograph the blank wall beside Room 503.");
     }
-
     void Open502()
     {
         if(vacantOpened||Room502Mark==null)return;
@@ -501,11 +502,21 @@ internal sealed partial class LateNightCallbacks
 
     void ScratchMarks()
     {
+        Transform photoSubject=null;
+        if(night==7)
+        {
+            // Credit the actual scratches in the final shift, even though
+            // the earlier 404 apparition and its temporary marker are gone.
+            photoSubject=new GameObject("Room 404 damage").transform;
+            photoSubject.SetParent(transform,false);
+            photoSubject.position=Ceiling404+Vector3.forward*.10f;
+        }
         for(int i=0;i<6;i++)
         {
             var mark=Solid("404 ceiling scratch",Ceiling404+new Vector3((i-2.5f)*.071f,0,i*.043f),
                 new Vector3(.012f+(i%3)*.002f,.013f,.29f+(i%3)*.14f),new Color(.078f,.067f,.061f));
             mark.transform.Rotate(0,-24+i*2,0);
+            if(photoSubject!=null)mark.transform.SetParent(photoSubject,true);
         }
     }
 

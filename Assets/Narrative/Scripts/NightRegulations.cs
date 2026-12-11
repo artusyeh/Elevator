@@ -1,5 +1,13 @@
 public static class NightRegulations
 {
+    // Presentation provenance only: never exposed as a correct-answer label.
+    public static bool DifferentHand(int night,int index)=>night switch
+    {
+        5=>index==0,
+        6=>index is 4 or 7,
+        7=>index is 2 or 3,
+        _=>false
+    };
     internal const string Rotation = "If the elevator suddenly stops between floors, press the button for Floor 3 and turn around three full times.";
     internal const string Protection = "Check the protective salt and paper charms in designated rooms. Replace them if they are missing.";
 

@@ -11,7 +11,7 @@ using UnityEngine;
 {
     public int floor,waypoint,mode;
     public Vector3 position,forward,lastKnown;
-    public float remaining;
+    public float remaining,pause;
 }
 [Serializable]public class NightState
 {

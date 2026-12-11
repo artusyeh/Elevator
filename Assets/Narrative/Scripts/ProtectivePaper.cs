@@ -5,6 +5,9 @@ internal sealed class ProtectivePaper : MonoBehaviour
     Mesh surface;
     Material ink;
 
+    internal static Transform OfficeEntrance(Transform parent,Transform door)
+        =>Mount(parent,door.position+door.right*.52f+Vector3.up*1.36f,true);
+
     internal static Transform BesideRoom201Note(Transform parent)
         =>Mount(parent,new Vector3(-1.94f,4.36f,3.04f),true);
 

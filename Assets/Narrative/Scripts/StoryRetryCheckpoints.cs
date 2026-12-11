@@ -20,7 +20,7 @@ public sealed partial class StoryDirector
     readonly List<RetryRecord> retryHistory=new();
     int retryPhase,observedSafeFloor=int.MinValue;
     bool observedSafeOffice;
-    string requestedRetryReason,lastRetryResult;
+    string requestedRetryReason,lastRetryResult,finalDescentRestart;
     float nextSafeRetryProbe;
 
     int CurrentRetryPhase => state?.night!=7?0:
@@ -33,6 +33,7 @@ public sealed partial class StoryDirector
         temporaryCheckpoint=null;
         requestedRetryReason=null;
         lastRetryResult=null;
+        finalDescentRestart=null;
         retryPhase=0;
         observedSafeFloor=int.MinValue;
         observedSafeOffice=false;
@@ -72,18 +73,18 @@ public sealed partial class StoryDirector
 
     bool CanSaveSafeRetry(InteractionScanner player)
     {
+        if(state?.night==7&&player.gameObject.scene.name=="Alley"&&!Has("n7.outdoor.escaped"))return false;
         if(RuleEncounterActive||runningSequences.Count!=0||Dialogue.HasMandatory||lateCallbacks?.Active==true||LateEncounterBusy||
            officeLift.InProgress||nightTwoScene?.ScarePlaying==true||nightThreeScene?.RunningSequence==true||
            nightFourScene?.RunningSequence==true||player.documentOpen||player.cutscenePlaying||player.menuOpen)return false;
         if(player.transform.position.y<-.45f&&player.gameObject.scene.name=="Apartment")return false;
-        if(CurrentRetryPhase==1)return false;
         var lift=Binding("lift")?.elevator;
         if(lift!=null&&(lift.EmergencyHold||lift.Moving&&lift.IsInside(player.transform)))return false;
         return lateNightScene?.RetryPatrolSafe(player)!=false;
     }
 
     string RecordRetry(string reason,bool encounter,Vector3? position=null,Vector3? look=null,
-        string[] objects=null,string spawn=null)
+        string[] objects=null,string spawn=null,RetryPatrolState savedPatrol=null,int? liftFloor=null)
     {
         if(!Running||Opening||restoring||FatalSequenceActive||IsApartmentShowcase)return null;
         var player=InteractionScanner.Active;
@@ -124,13 +125,18 @@ public sealed partial class StoryDirector
                 copy.eyeRotation=Vector3.zero;
             }
         }
+        if(liftFloor is int resetFloor)
+        {
+            copy.elevatorFloor=resetFloor;
+            copy.retryElevatorDoors=1;
+        }
         if(!ValidRetryGround(player,copy.playerPosition))return null;
         copy.validateRetryArrival=true;
         CaptureRetryConditions(copy,objects??Array.Empty<string>());
         var phone=player.GetComponentInChildren<PhoneControls>(true);
         copy.retryPhonePage=phone?.applications?.CurrentPage??PhoneApplications.Page.Home;
         copy.retryFlashlight=phone?.flashlight?.IsOn==true;
-        copy.retryPatrol=lateNightScene?.CaptureRetryPatrol(player);
+        copy.retryPatrol=savedPatrol??lateNightScene?.CaptureRetryPatrol(player);
         int phase=CurrentRetryPhase;
         var last=retryHistory.LastOrDefault();
         if(!encounter&&last!=null&&!last.encounter&&last.phase==phase&&last.reason==reason&&
@@ -146,8 +152,9 @@ public sealed partial class StoryDirector
             photos=new PhonePhotoAlbum.RetryState(PhonePhotos)});
         while(retryHistory.Count>RetryHistoryLimit)
         {
-            int firstEncounter=retryHistory.FindIndex(0,retryHistory.Count-1,item=>item.encounter);
-            ForgetRetry(firstEncounter<0?0:firstEncounter);
+            int oldest=retryHistory.FindIndex(0,retryHistory.Count-1,item=>item.encounter&&item.json!=finalDescentRestart);
+            if(oldest<0)oldest=retryHistory.FindIndex(0,retryHistory.Count-1,item=>item.json!=finalDescentRestart);
+            ForgetRetry(oldest);
         }
         if(!encounter)
         {
@@ -181,6 +188,7 @@ public sealed partial class StoryDirector
     {
         var entry=retryHistory[index];
         if(temporaryCheckpoint==entry.json)temporaryCheckpoint=null;
+        if(finalDescentRestart==entry.json)finalDescentRestart=null;
         entry.photos.Dispose();
         retryHistory.RemoveAt(index);
     }
@@ -202,7 +210,50 @@ public sealed partial class StoryDirector
 
     internal void MarkEscapeRetry(string reason)
     {
-        if(RecordRetry(reason,false)!=null)requestedRetryReason=null;
+        var player=InteractionScanner.Active;
+        if(player!=null&&CanSaveSafeRetry(player)&&RecordRetry(reason,false)!=null)requestedRetryReason=null;
+        else RequestSafeRetry(reason);
+    }
+
+    internal string CapturePursuitRetry()
+    {
+        if(state.night==7&&Has("n7.escape.key")&&!Has("n7.escape.ready")&&finalDescentRestart!=null)
+            return finalDescentRestart;
+        var player=InteractionScanner.Active;
+        if(player==null||player.gameObject.scene.name!="Apartment")return null;
+        for(int index=retryHistory.Count-1;index>=0;index--)
+        {
+            var anchor=retryHistory[index];
+            var saved=anchor.snapshot;
+            if(anchor.encounter||saved.scene!="Apartment"||saved.playerInElevator||
+               saved.retryPatrol==null||Vector3.Distance(saved.playerPosition,saved.retryPatrol.position)<10)
+                continue;
+            // Keep work and escape milestones from this attempt while restoring
+            // Aki and the patrol to a previously verified separation.
+            var facing=Quaternion.Euler(saved.playerRotation)*Vector3.forward;
+            var checkpoint=RecordRetry(anchor.reason,true,saved.playerPosition,saved.playerPosition+facing,
+                savedPatrol:saved.retryPatrol);
+            if(checkpoint!=null)return checkpoint;
+        }
+        return null;
+    }
+
+    internal void RememberFinalDescentStart(Vector3 roomPosition,Vector3 keyPosition)
+    {
+        var player=InteractionScanner.Active;
+        if(player==null||state.night!=7||Has("n7.escape.key"))return;
+        var patrol=lateNightScene?.CaptureRetryPatrol(player);
+        if(patrol==null||Vector3.Distance(patrol.position,roomPosition)<10)
+        {
+            patrol=retryHistory.LastOrDefault(entry=>entry.snapshot.scene=="Apartment"&&
+                entry.snapshot.retryPatrol is { } nearby&&Vector3.Distance(nearby.position,roomPosition)>=10)
+                ?.snapshot.retryPatrol;
+        }
+        // Capture before mutating any pickup or descent flags. A capture on
+        // the way down repeats the pickup and the 6F-to-3F lift interruption.
+        string checkpoint=RecordRetry("Room 602 · before the override key",true,
+            roomPosition,keyPosition,savedPatrol:patrol,liftFloor:6);
+        if(checkpoint!=null)finalDescentRestart=checkpoint;
     }
 
     internal void MarkOfficeCctvRetry()

@@ -14,6 +14,7 @@ public sealed class ShiftBoardContent : ScriptableObject
         public Rect area;
         [Min(12)] public int letteringSize = 46;
         public float tilt;
+        public FontStyle letteringStyle;
         public Ink ink;
         public bool paper;
         public bool crossedOut;

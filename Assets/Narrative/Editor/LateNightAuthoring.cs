@@ -51,13 +51,20 @@ public static partial class ApartmentBuilder
                 new[]{CheckWork(prefix+signal,Condition(StoryEventKind.Signal,prefix+signal))},Array.Empty<NarrativeAction>());
 
         work.assignments=last?new[]{
-            JobFor("landing","Check the stair landing","3F","Check the landing by the stair door. The elevator and lower stairs are both open.","landing.checked"),
-            JobFor("record","Check the remote feed","1F · Security office","Check a camera on your phone or at the CCTV desk. Take a photo of the salt line from inside the office.","cctv.checked"),
+            JobFor("landing","Check the stair landing","3F","Inspect the landing by the stair door. The elevator and lower stairs are both open.","landing.checked"),
+            JobFor("record","Check the remote feed","1F · Security office","Check a live camera on your phone or at the CCTV desk. Before submitting the final report, photograph the intact salt line on the floor outside the security office, from the lobby side.","cctv.checked"),
             JobFor("sato","Check on Mrs. Sato","2F / Room 201","Knock at Room 201 and make sure Mrs. Sato is all right.","sato.done")
         }:new[]{
-            JobFor("patrol","Check the upper corridor","5F · Room 503","Check the hall outside 503. There is no need to open the gate.","patrol.checked"),
-            JobFor("office","Check the office protection","1F · Security office","Return to the office to check that the protection is intact.","window.seen")
+            JobFor("patrol","Check the upper corridor","5F · Room 503","Inspect the corridor outside 503. There is no need to open the gate.","patrol.checked"),
+            JobFor("office","Check the office protection","1F · Security office","Inspect the salt and paper charms at the office entrance, then check the reception window.","window.seen")
         };
+        if(!last)
+        {
+            var office=work.assignments.First(task=>task.id=="n6.office");
+            office.checksInAnyOrder=true;
+            office.requirements=new[]{CheckWork("n6.office.checked",Condition(StoryEventKind.Signal,"n6.office.checked"))}
+                .Concat(office.requirements).ToArray();
+        }
         work.requests=last?new[]{new PhoneManagementData.Request{
             reference="601-119",title="Someone outside the door",location="6F · Room 601",status="New",
             description="Someone is standing outside my door. Please come upstairs."
@@ -110,6 +117,7 @@ public static partial class ApartmentBuilder
             Talk("radio","From the radio","Don't turn around."),
             Talk("phone","Caller","You left the door open.")
         }).Concat(narrativeUpdates).ToArray();
+        LateCampaignCorrections.ApplyNight(night);
         foreach(var asset in new UnityEngine.Object[]{night,work,environment,horror,board,dialogue})
         {
             EditorUtility.SetDirty(asset);

@@ -316,7 +316,9 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
 
     void DrawPursuitTools()
     {
-        EditorGUILayout.LabelField("Chases and monster behavior",EditorStyles.boldLabel);
+        EditorGUILayout.LabelField("Monster AI and Chase",EditorStyles.boldLabel);
+        if(Application.isPlaying&&StoryDirector.Active!=null)
+            EditorGUILayout.HelpBox(StoryDirector.Active.DevelopmentMonsterInspection,MessageType.None);
         using(new EditorGUI.DisabledScope(Application.isPlaying&&GameTransitions.Busy))
         {
             if(GUILayout.Button("Night 5 · basement approach"))StartPreview(5,"N5-BASEMENT",0,"work");
@@ -330,7 +332,10 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
             if(GUILayout.Button("Multi-floor pursuit · descending"))StartPursuit(1);
             if(GUILayout.Button("Night 7 · office protection failure"))StartPreview(7,"N7-FAILURE",0,"emergency");
             if(GUILayout.Button("Night 7 · active escape"))StartPreview(7,"N7-ESCAPE",1,"emergency");
-            if(GUILayout.Button("Night 7 · lobby escape stage"))StartPreview(7,"N7-ESCAPE",2,"emergency");
+            if(GUILayout.Button("Night 7 · Room 602 key retrieval"))StartPreview(7,"N7-ESCAPE",2,"emergency");
+            if(GUILayout.Button("Night 7 · 6F lift interruption"))StartPreview(7,"N7-ESCAPE",3,"emergency");
+            if(GUILayout.Button("Night 7 · 3F stair descent"))StartPreview(7,"N7-ESCAPE",4,"emergency");
+            if(GUILayout.Button("Night 7 · entrance release and outdoor pursuit"))StartPreview(7,"N7-ESCAPE",5,"emergency");
         }
         if(StoryDirector.Active?.IsDevelopmentPreview==true&&FindFirstObjectByType<AlleyStudy.AlleyWalker>() is { } walker)
         {
@@ -348,7 +353,7 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
                 float acceleration=EditorGUILayout.Slider("Acceleration",options[2],3,20);
                 float anticipation=EditorGUILayout.Slider("Anticipation (seconds)",options[3],.1f,.8f);
                 float reach=EditorGUILayout.Slider("Capture reach",options[4],.7f,1.5f);
-                float search=EditorGUILayout.Slider("Search time (seconds)",options[5],3,16);
+                float search=EditorGUILayout.Slider("Search time (seconds)",options[5],15,45);
                 float stairs=EditorGUILayout.Slider("Stair chase speed",options[6],2,5);
                 StoryDirector.Active.SetDevelopmentPursuitTuning(range,speed,acceleration,anticipation,reach,search,stairs);
             }

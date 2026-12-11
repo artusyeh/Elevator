@@ -21,6 +21,7 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
     PhoneStoryMessage[] renderedMessages;
     PhoneStoryMessage firstUnreadMessage;
     PhoneManagementData lastTaskData;
+    string taskMembership;
     int rulesChapter;
     readonly System.Collections.Generic.List<GameObject> nightRuleRows=new();
     PhoneManagementData.Request transientRequest;
@@ -143,10 +144,11 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
         {
             var director=StoryDirector.Active;var data=director.definition.management;manager.data=data;
             var tasks=data.assignments.Select((task,index)=>(task,index))
-                .Where(entry=>string.IsNullOrEmpty(entry.task.revealSignal)||director.Has(entry.task.revealSignal)).ToArray();
-            if(lastTaskData!=data||taskCount!=tasks.Length)
+                .Where(entry=>NarrativeWork.Revealed(director.state,entry.task)).ToArray();
+            string membership=string.Join("|",tasks.Select(entry=>entry.index));
+            if(lastTaskData!=data||taskMembership!=membership)
             {
-                lastTaskData=data;Clear(taskContent);taskCount=tasks.Length;manager.taskStatuses=new Text[data.assignments.Length];taskContent.sizeDelta=new Vector2(720,taskCount*230+25);
+                lastTaskData=data;taskMembership=membership;Clear(taskContent);taskCount=tasks.Length;manager.taskStatuses=new Text[data.assignments.Length];taskContent.sizeDelta=new Vector2(720,taskCount*230+25);
                 for(int i=0;i<taskCount;i++){var (task,index)=tasks[i];var row=Row(taskTemplate,taskContent,-110-i*230,index);row.name="Assignment · "+task.id;row.time.gameObject.SetActive(false);row.title.text=task.title;row.location.text=task.location;manager.taskStatuses[index]=row.status;}
             }
             var evidence=MaintenancePhotography.Pending(director).Select(item=>item.Task).ToHashSet();

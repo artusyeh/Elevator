@@ -128,7 +128,7 @@ public sealed partial class NightDevelopmentWindow
             "Face the mirror during the stoppage.",-1),
         new("N6-ROAM","Corridor patrol and pursuit","Watch the figure roam. Move into or out of its sightline.","",0,"work","Roaming","The figure notices movement","The figure is chasing Aki"),
         new("N6-ITO-FALSE","False Ito","Inspect the delivery worker at the lift. The neck and head move on his existing rig.","",0,"work",
-            "Full encounter","Lit neck review","Head snap and side tilt","Backward-facing walk","Optional capture"),
+            "Full encounter","Lit neck review","Head snap and slight side tilt","Fast approach","Nonfatal face impact and blackout"),
         new("N6-NAKAMURA","Nakamura leaves Room 601","Follow his exit from Room 601 to the reception farewell and the lobby doors.",
             "",0,"work","Leaves Room 601","Farewell at reception"),
         new("N6-404","Room 404 ceiling encounter","Find the figure above the room using Camera."),
@@ -163,7 +163,7 @@ public sealed partial class NightDevelopmentWindow
         new("N7-YURI","Yuri's final messages","Wait for both messages, then open WhatsApp."),
         new("N7-SATO-VOICE","A voice calling from upstairs","Listen for Mrs. Sato's voice during escape."),
         new("N7-FAILURE","Office protection failure","Watch the threshold while the water breaks the line.","",0,"emergency"),
-        new("N7-ESCAPE","Final pursuit and lobby escape","Take whichever clear route reaches the lobby doors.","Reach the exit.",-1,"emergency","Before the protection breaks","After the protection breaks","Lobby escape and retry"),
+        new("N7-ESCAPE","Final hunt · 602, descent and outdoor escape","Retrieve the key from the box in 602, descend, use the entrance release and follow the alley to the street.","The office is no longer protected.",-1,"emergency","Before the protection breaks","Office breach","Room 602 key","6F lift descent","3F stair continuation","Entrance release and outdoor pursuit"),
         new("N7-END","Payment, replacement, and final call","Watch the handover from the alley side.","",0,"home",
             "Bank payment arrives","Replacement approaches","Call from Aki's number")
     };

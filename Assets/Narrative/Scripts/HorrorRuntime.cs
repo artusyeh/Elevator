@@ -175,7 +175,7 @@ internal sealed class HorrorRuntime
     {
         var profile = Profile;
         if (profile==null || Dying) return;
-        if(!story.Running || story.Opening || GameTransitions.Busy || GameShell.Paused)
+        if(!story.Running || story.Opening || story.FinalEndingActive || GameTransitions.Busy || GameShell.Paused)
         {
             effects.UpdateSuspension(true);
             effects.SuspendFollowing(true);
@@ -336,6 +336,7 @@ internal sealed class HorrorRuntime
     {
         if (Dying) return;
         Dying = true;
+        story.StopLateEncountersForDeath();
         story.Dialogue.Clear();
         var profile=Profile;
         if(profile==null)profile=fallbackDeathProfile??=ScriptableObject.CreateInstance<HorrorProfile>();

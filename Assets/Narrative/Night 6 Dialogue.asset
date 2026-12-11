@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8c01627ff263f9f449947774371c77d0, type: 3}
   m_Name: Night 6 Dialogue
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier:
   entries:
   - id: n6.steps
     category: 2
@@ -20,8 +20,8 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker: ''
-      text: 'It stopped when I stopped.'
+    - speaker:
+      text: It stopped when I stopped.
       seconds: 2.5
       pauseAfter: 0.25
       voice: {fileID: 0}
@@ -38,8 +38,8 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker: ''
-      text: 'What''s in there?'
+    - speaker:
+      text: What's in there?
       seconds: 2.5
       pauseAfter: 0.25
       voice: {fileID: 0}
@@ -56,8 +56,8 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker: ''
-      text: 'There''s someone on the other flight.'
+    - speaker:
+      text: There's someone on the other flight.
       seconds: 2.5
       pauseAfter: 0.25
       voice: {fileID: 0}
@@ -75,12 +75,12 @@ MonoBehaviour:
     restrict: 0
     lines:
     - speaker: Yuri
-      text: "Aki? It's me. Open the door."
+      text: Aki? It's me. Open the door.
       seconds: 3.2
       pauseAfter: 0.45
       voice: {fileID: 0}
     - speaker: Yuri
-      text: "Don't leave me out here."
+      text: Don't leave me out here.
       seconds: 2.8
       pauseAfter: 0.25
       voice: {fileID: 0}
@@ -97,8 +97,9 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker: ''
-      text: 'They put everything in here. His jacket, his mug... Did he ever come back for it?'
+    - speaker:
+      text: They put everything in here. His jacket, his mug... Did he ever come
+        back for it?
       seconds: 0
       pauseAfter: 0.22
       voice: {fileID: 0}
@@ -115,13 +116,13 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker: 'From the door'
-      text: 'It’s Aki. Open up.'
+    - speaker: From the door
+      text: "It\u2019s Aki. Open up."
       seconds: 0
       pauseAfter: 0.22
       voice: {fileID: 0}
-    - speaker: ''
-      text: 'That’s my voice.'
+    - speaker:
+      text: "That\u2019s my voice."
       seconds: 0
       pauseAfter: 0.22
       voice: {fileID: 0}
@@ -138,13 +139,13 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker: 'From the passage'
-      text: 'Aki? It’s me.'
+    - speaker: From the passage
+      text: "Aki? It\u2019s me."
       seconds: 0
       pauseAfter: 0.28
       voice: {fileID: 0}
-    - speaker: ''
-      text: 'That sounded like me.'
+    - speaker:
+      text: That sounded like me.
       seconds: 0
       pauseAfter: 0.28
       voice: {fileID: 0}
@@ -161,23 +162,24 @@ MonoBehaviour:
     oneTime: 0
     restrict: 0
     lines:
-    - speaker: ''
-      text: 'It knows my name. It knows what I sound like.'
+    - speaker:
+      text: It knows my name. It knows what I sound like.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: 'Aki (text)'
-      text: 'Tomorrow''s my last shift. I''m done after that.'
+    - speaker: Aki (text)
+      text: Tomorrow's my last shift. I'm done after that.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: 'Supervisor (text)'
-      text: 'Of course. Your replacement is already arranged. Please be there to greet her.'
+    - speaker: Supervisor (text)
+      text: Of course. Your replacement is already arranged. Please be there to greet
+        her.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: ''
-      text: 'Good. One more night. Then I''m fucking done.'
+    - speaker:
+      text: Good. One more night. Then I'm fucking done.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
@@ -194,23 +196,25 @@ MonoBehaviour:
     oneTime: 0
     restrict: 0
     lines:
-    - speaker: ''
-      text: 'I haven''t slept properly in days.'
+    - speaker:
+      text: I haven't slept properly in days.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: ''
-      text: 'Every time I close my eyes, I hear that fucking sound.'
+    - speaker:
+      text: Every time I close my eyes, I hear that fucking sound.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: 'Supervisor (text)'
-      text: 'Your final two shifts are confirmed. Please finish the remaining checks before the contract ends.'
+    - speaker: Supervisor (text)
+      text: Your final two shifts are confirmed. Please finish the remaining checks
+        before the contract ends.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: ''
-      text: 'I''ll finish it. Then I''m going to the police. Someone needs to know what happened here.'
+    - speaker:
+      text: I'll finish it. Then I'm going to the police. Someone needs to know what
+        happened here.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}

@@ -45,6 +45,7 @@ public sealed class DialoguePlayer : MonoBehaviour
     internal bool ConsumesNumberKeys => waitingForResponse||responseInputFrame==Time.frameCount;
     public DialogueControls Restrictions => current?.entry.restrict ?? DialogueControls.None;
     public bool HasMandatory => current?.entry.mandatory==true || pending.Exists(request=>request.entry.mandatory);
+    public bool HasAny=>current!=null||pending.Count>0;
     public bool Has(string id) => !string.IsNullOrEmpty(id) &&
         (CurrentId == id || pending.Exists(request => request.entry.id == id));
     internal bool AllowsFearReaction=>!suspended&&current==null&&pending.Count==0;
@@ -212,7 +213,7 @@ public sealed class DialoguePlayer : MonoBehaviour
         float dt=Mathf.Min(Time.unscaledDeltaTime,.10f);
         playbackTime += dt;
         if(fearCaptionUntil>0&&playbackTime>=fearCaptionUntil)ClearFearCaption();
-        pending.RemoveAll(request => (!request.entry.mandatory && request.expires < playbackTime) || OutOfRange(request));
+        pending.RemoveAll(request => (!RetainNarrative(request) && request.expires < playbackTime) || OutOfRange(request));
         if(current!=null&&OutOfRange(current))
         {
             string id=CurrentId;
@@ -224,7 +225,7 @@ public sealed class DialoguePlayer : MonoBehaviour
             if (pending[i].readyAt<=playbackTime &&
                 (next < 0 || pending[i].entry.priority > pending[next].entry.priority)) next = i;
         if (next >= 0 && (current == null ||
-            (!current.entry.mandatory && pending[next].entry.priority > current.entry.priority)))
+            (!RetainNarrative(current) && pending[next].entry.priority > current.entry.priority)))
         {
             StopCurrent();
             current = pending[next];
@@ -259,6 +260,9 @@ public sealed class DialoguePlayer : MonoBehaviour
         }
         else NextLine();
     }
+
+    static bool RetainNarrative(Request request)=>request.entry.mandatory||request.trackSpeaker||
+        request.entry.category==DialogueCategory.Narrative;
 
     static bool OutOfRange(Request request)
     {

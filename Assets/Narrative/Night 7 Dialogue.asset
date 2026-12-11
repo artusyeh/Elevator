@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8c01627ff263f9f449947774371c77d0, type: 3}
   m_Name: Night 7 Dialogue
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier:
   entries:
   - id: n7.sato
     category: 2
@@ -20,33 +20,33 @@ MonoBehaviour:
     oneTime: 1
     restrict: 0
     lines:
-    - speaker: 'Aki'
-      text: 'We need to get out of here.'
+    - speaker: Aki
+      text: We need to get out of here.
       seconds: 0
       pauseAfter: 0.28
       voice: {fileID: 0}
-    - speaker: 'Mrs. Sato'
-      text: 'You still can.'
+    - speaker: Mrs. Sato
+      text: You still can.
       seconds: 0
       pauseAfter: 0.28
       voice: {fileID: 0}
-    - speaker: 'Aki'
-      text: 'What about you?'
+    - speaker: Aki
+      text: What about you?
       seconds: 0
       pauseAfter: 0.28
       voice: {fileID: 0}
-    - speaker: 'Mrs. Sato'
-      text: 'I''ve lived here long enough, dear.'
+    - speaker: Mrs. Sato
+      text: I've lived here long enough, dear.
       seconds: 0
       pauseAfter: 0.28
       voice: {fileID: 0}
-    - speaker: 'Mrs. Sato'
-      text: 'When the time comes, don''t wait for anyone. Just leave.'
+    - speaker: Mrs. Sato
+      text: When the time comes, don't wait for anyone. Just leave.
       seconds: 0
       pauseAfter: 0.28
       voice: {fileID: 0}
-    - speaker: 'Mrs. Sato'
-      text: 'And if you hear my voice calling for you, don''t come back.'
+    - speaker: Mrs. Sato
+      text: And if you hear my voice calling for you, don't come back.
       seconds: 0
       pauseAfter: 0.28
       voice: {fileID: 0}
@@ -63,13 +63,13 @@ MonoBehaviour:
     oneTime: 0
     restrict: 0
     lines:
-    - speaker: 'Caller'
-      text: 'Seven nights for that much money?'
+    - speaker: Caller
+      text: Seven nights for that much money?
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: 'Caller'
-      text: 'There has to be a catch.'
+    - speaker: Caller
+      text: There has to be a catch.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
@@ -86,8 +86,8 @@ MonoBehaviour:
     oneTime: 0
     restrict: 0
     lines:
-    - speaker: ''
-      text: '...What?'
+    - speaker:
+      text: ...What?
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
@@ -104,13 +104,13 @@ MonoBehaviour:
     oneTime: 0
     restrict: 0
     lines:
-    - speaker: ''
-      text: 'It''s over...'
+    - speaker:
+      text: It's over...
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: ''
-      text: 'It''s actually fucking over.'
+    - speaker:
+      text: It's actually fucking over.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
@@ -127,28 +127,30 @@ MonoBehaviour:
     oneTime: 0
     restrict: 0
     lines:
-    - speaker: 'Landlord (text)'
-      text: 'Will you have the rent tomorrow?'
+    - speaker: Landlord (text)
+      text: Will you have the rent tomorrow?
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: 'Aki (text)'
-      text: 'Yes. Tonight''s my last shift.'
+    - speaker: Aki (text)
+      text: Yes. Tonight's my last shift.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: 'Supervisor (text)'
-      text: 'Final shift tonight. Payment goes through after handover. You can check the building cameras from your phone. Please stay until your replacement arrives.'
+    - speaker: Supervisor (text)
+      text: Final shift tonight. Payment goes through after handover. You can check
+        the building cameras from your phone. Please stay until your replacement
+        arrives.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: ''
-      text: 'One last fucking night. Get in, do the job, get paid, get out.'
+    - speaker:
+      text: One last fucking night. Get in, do the job, get paid, get out.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}
-    - speaker: ''
-      text: 'That''s it.'
+    - speaker:
+      text: That's it.
       seconds: 0
       pauseAfter: 0.24
       voice: {fileID: 0}

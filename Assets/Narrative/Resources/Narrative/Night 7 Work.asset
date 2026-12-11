@@ -11,20 +11,20 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c7b77c3a8ce00bf40b613b127286bd67, type: 3}
   m_Name: Night 7 Work
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier:
   assignments:
   - id: n7.landing
     time:
     title: Check the stair landing
     location: 3F
-    description: Check the landing by the stair door. The elevator and lower stairs
+    description: Inspect the landing by the stair door. The elevator and lower stairs
       are both open.
     status: 3
-    reportReference: 
+    reportReference:
     reportSource: Shift handover
     requiredForCloseout: 1
     checksInAnyOrder: 0
-    revealSignal: 
+    revealSignal:
     prerequisiteTasks: []
     requiredItems: []
     requirements:
@@ -32,47 +32,65 @@ MonoBehaviour:
       interaction:
         kind: 0
         target: n7.landing.checked
-        value: 
+        value:
         checkCurrentStateOnEnter: 0
       requiredSignals: []
       actions: []
     completionStatus: 2
     onCompletion: []
   - id: n7.record
-    time: 
+    time:
     title: Check the remote feed
     location: "1F \xB7 Security office"
-    description: Check a camera on your phone or at the CCTV desk. Take a photo of the salt line from inside the office.
+    description: Operate a monitor at the security office desk and verify a live
+      feed in the phone's Surveillance app. Photograph the deteriorating salt line
+      outside the office before submitting your final report.
     status: 3
-    reportReference: 
+    reportReference:
     reportSource: Shift handover
     requiredForCloseout: 1
-    checksInAnyOrder: 0
-    revealSignal: 
+    checksInAnyOrder: 1
+    revealSignal:
     prerequisiteTasks: []
     requiredItems: []
     requirements:
+    - id: n7.desk.checked
+      interaction:
+        kind: 0
+        target: n7.desk.checked
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    - id: n7.remote.checked
+      interaction:
+        kind: 0
+        target: n7.remote.checked
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
     - id: n7.cctv.checked
       interaction:
         kind: 0
         target: n7.cctv.checked
-        value: 
+        value:
         checkCurrentStateOnEnter: 0
       requiredSignals: []
       actions: []
     completionStatus: 2
     onCompletion: []
   - id: n7.sato
-    time: 
+    time:
     title: Check on Mrs. Sato
     location: 2F / Room 201
     description: Knock at Room 201 and make sure Mrs. Sato is all right.
     status: 3
-    reportReference: 
+    reportReference:
     reportSource: Shift handover
     requiredForCloseout: 1
     checksInAnyOrder: 0
-    revealSignal: 
+    revealSignal:
     prerequisiteTasks: []
     requiredItems: []
     requirements:
@@ -80,7 +98,58 @@ MonoBehaviour:
       interaction:
         kind: 0
         target: n7.sato.done
-        value: 
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n7.request601
+    time:
+    title: Investigate the request from 601
+    location: "6F \xB7 Room 601"
+    description: Check the unauthorized request at Room 601. Knock and listen from
+      the corridor, then record what answers.
+    status: 3
+    reportReference:
+    reportSource: Supervisor
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal: n7.601.request
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n7.room601.voice
+      interaction:
+        kind: 0
+        target: n7.room601.voice
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
+  - id: n7.vacant
+    time:
+    title: Document vacant Room 404
+    location: "4F \xB7 Room 404"
+    description: Borrow the 404 key from the office key board. Unlock the outer gate,
+      enter vacant Room 404, then inspect and photograph the ceiling scratches.
+      Return the key before submitting the report.
+    status: 3
+    reportReference:
+    reportSource: Supervisor
+    requiredForCloseout: 1
+    checksInAnyOrder: 0
+    revealSignal:
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: n7.404.checked
+      interaction:
+        kind: 0
+        target: n7.404.checked
+        value:
         checkCurrentStateOnEnter: 0
       requiredSignals: []
       actions: []
@@ -88,10 +157,10 @@ MonoBehaviour:
     onCompletion: []
   requests:
   - reference: 601-119
-    time: 
-    title: Someone outside the door
+    time:
     location: "6F \xB7 Room 601"
-    description: Someone is standing outside my door. Please come upstairs.
+    title: Someone outside the door
     status: New
     postedAtHandover: 0
+    description: Someone is standing outside my door. Please come upstairs.
   records: []

@@ -11,19 +11,19 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c7b77c3a8ce00bf40b613b127286bd67, type: 3}
   m_Name: Night 6 Work
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier:
   assignments:
   - id: n6.patrol
-    time: 
+    time:
     title: Check the upper corridor
     location: "5F \xB7 Room 503"
-    description: Check the hall outside 503. There is no need to open the gate.
+    description: Inspect the corridor outside 503. There is no need to open the gate.
     status: 3
-    reportReference: 
+    reportReference:
     reportSource: Shift handover
     requiredForCloseout: 1
     checksInAnyOrder: 0
-    revealSignal: 
+    revealSignal:
     prerequisiteTasks: []
     requiredItems: []
     requirements:
@@ -31,31 +31,41 @@ MonoBehaviour:
       interaction:
         kind: 0
         target: n6.patrol.checked
-        value: 
+        value:
         checkCurrentStateOnEnter: 0
       requiredSignals: []
       actions: []
     completionStatus: 2
     onCompletion: []
   - id: n6.office
-    time: 
+    time:
     title: Check the office protection
     location: "1F \xB7 Security office"
-    description: Return to the office to check that the protection is intact.
+    description: Inspect the salt and paper charms outside the security office. After
+      checking the corridor outside 503, return inside the office and check its reception
+      window. Photograph the salt line from the lobby side.
     status: 3
-    reportReference: 
+    reportReference:
     reportSource: Shift handover
     requiredForCloseout: 1
-    checksInAnyOrder: 0
-    revealSignal: 
+    checksInAnyOrder: 1
+    revealSignal:
     prerequisiteTasks: []
     requiredItems: []
     requirements:
+    - id: n6.office.checked
+      interaction:
+        kind: 0
+        target: n6.office.checked
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
     - id: n6.window.seen
       interaction:
         kind: 0
         target: n6.window.seen
-        value: 
+        value:
         checkCurrentStateOnEnter: 0
       requiredSignals: []
       actions: []

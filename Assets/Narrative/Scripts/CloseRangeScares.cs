@@ -234,7 +234,7 @@ public sealed class CloseRangeScares : MonoBehaviour
         return false;
     }
 
-    bool Playable()=>story.Running&&!story.Opening&&!story.FatalSequenceActive&&!GameShell.Paused&&
+    bool Playable()=>story.Running&&!story.Opening&&!story.FatalSequenceActive&&!story.FinalEndingActive&&!GameShell.Paused&&
         !GameTransitions.Busy&&Time.timeScale>0&&InteractionScanner.Active?.menuOpen!=true;
     bool EstablishedFace=>story.state.night>=7||story.state.night==6&&story.Has("n6.window.seen");
     bool IsolatedPreview

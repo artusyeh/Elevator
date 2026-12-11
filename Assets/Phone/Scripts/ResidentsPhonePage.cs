@@ -56,7 +56,7 @@ internal sealed class ResidentsPhonePage : MonoBehaviour
         rect.sizeDelta=new Vector2(640,450);
         listing.alignment=TextAnchor.UpperLeft;
         listing.fontSize=38;
-        listing.text="AOBA APARTMENTS\n\nROOM 503\nVacant\n\nROOM 000\nYuri\nAki";
+        listing.text="AOBA APARTMENTS\n\nROOM 503\nVacant\n\nROOM 000\nYuri — Inside\nAki — Expected";
         apps.pages=apps.pages.Append(new PhoneApplications.ScreenPage{
             page=PhoneApplications.Page.Residents,root=panel
         }).ToArray();
