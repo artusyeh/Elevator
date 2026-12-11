@@ -1754,11 +1754,19 @@ internal sealed partial class LateNightScene : MonoBehaviour
                     BeginNightSixPatrol();
                     break;
                 }
+                if(id is "N6-SEARCH" or "N6-HIDE")
+                {
+                    var lastSeen=new Vector3(0,11.64f,7.30f);
+                    var stairLanding=new Vector3(-3.55f,11.64f,9.56f);
+                    NightTwoScene.PreviewAim(stairLanding,new Vector3(-.72f,12.75f,9.56f));
+                    Mark("patrol.checked");
+                    BeginPatrol(5,36,preview:true);
+                    patrol?.PreviewState(id=="N6-SEARCH"?EntityPatrol.Mode.Searching:EntityPatrol.Mode.Investigating,lastSeen);
+                    break;
+                }
                 NightTwoScene.PreviewAim(corridor,corridor+Vector3.forward+Vector3.up);
                 Mark("patrol.checked");
                 BeginPatrol(5,36,preview:true);
-                if(id=="N6-SEARCH")patrol?.PreviewState(EntityPatrol.Mode.Searching,Feet+Vector3.forward);
-                if(id=="N6-HIDE")patrol?.PreviewState(EntityPatrol.Mode.Investigating,Feet+Vector3.forward);
                 if(id=="N6-ROAM"&&stage==1)patrol?.PreviewState(EntityPatrol.Mode.Suspicious,Feet);
                 if(id=="N6-ROAM"&&stage==2)patrol?.PreviewState(EntityPatrol.Mode.Chasing,Feet);
                 break;

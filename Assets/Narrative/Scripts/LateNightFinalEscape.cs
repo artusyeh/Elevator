@@ -9,6 +9,7 @@ internal sealed partial class LateNightScene
     Material releaseInk,releaseHousing,releasePlate;
     bool descentAnnounced;
     FinalPursuitTransfer departure;
+    NarrativeSignalZone outdoorExit;
     readonly System.Collections.Generic.HashSet<Light> failedStreetLights=new();
     float nextOutdoorImpact;
 
@@ -23,6 +24,8 @@ internal sealed partial class LateNightScene
     void AdoptDeparture()
     {
         if(night!=7)return;
+        outdoorExit=FindObjectsByType<NarrativeSignalZone>(FindObjectsSortMode.None)
+            .FirstOrDefault(zone=>zone.gameObject.scene==gameObject.scene&&zone.signal=="alley.exit");
         departure=FinalPursuitTransfer.Adopt(transform);
         if(departure!=null)
         {
@@ -48,7 +51,7 @@ internal sealed partial class LateNightScene
             return;
         }
         // This is the existing walk-home exit at the south end of the Alley.
-        if(story.IsInArea("alley.exit")&&Feet.z<1.5f&&Mathf.Abs(Feet.x)<3.5f)
+        if(outdoorExit!=null&&outdoorExit.Contains(scan.transform)&&Feet.z<1.5f&&Mathf.Abs(Feet.x)<3.5f)
         {
             ClearPatrol();
             if(departure!=null)Destroy(departure.gameObject);
