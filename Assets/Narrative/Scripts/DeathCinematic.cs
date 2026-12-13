@@ -38,7 +38,11 @@ internal sealed class DeathCinematic : IDisposable
     readonly Quaternion stillHead,stillChest,stillArm,stillElbow;
     readonly Transform shadow;
     readonly Material shadowMaterial;
-    readonly AnimationClip skeletalClip;
+    readonly AnimationClip skeletalClip,releaseClip;
+    readonly Vector3 contactHeading;
+    readonly Transform rail;
+    readonly AudioSource breath;
+    bool gasped,exhaled,landed;
     readonly Vector3 stairDirection,officeImpact;
     readonly Light silhouetteLight;
     Transform rushShadow,upperPresence;
@@ -48,10 +52,12 @@ internal sealed class DeathCinematic : IDisposable
     HasshakuPlacement entityPlacement;
     Animator entityAnimator;
     HasshakuMotion entityMotion;
+    HallwayEntity cabinAttacker;
     AnimationClip entityBend,entityStep;
     Vector3 entityArrival;
     (Renderer renderer,bool hidden)[] replacedEntity;
     Transform entityHead,entityChest;
+    Renderer entityHat;
     Transform[] entityJoints;
     Quaternion[] entityApproachPose;
     float groundHeight;
@@ -78,7 +84,7 @@ internal sealed class DeathCinematic : IDisposable
         initialLook=eye.rotation;
         initialFov=player.eyes.fieldOfView;
         origin=actor?.CinematicRig!=null?actor.CinematicRig.position:player.transform.position;
-        if(!string.IsNullOrEmpty(variant.skeletalClip))skeletalClip=Resources.Load<AnimationClip>(variant.skeletalClip);
+
         elevator=story.Binding("lift")?.elevator;
         bool inLift=elevator!=null&&elevator.IsInside(player.transform);
         if(!inLift)elevator=null;
@@ -95,6 +101,39 @@ internal sealed class DeathCinematic : IDisposable
         right=Vector3.Cross(Vector3.up,forward);
         stairDirection=variant.id=="S01"?FindStairDirection():forward;
         officeImpact=variant.id=="O02"?FindOfficeImpact():Vector3.zero;
+        var landing=DeathVariants.FallClip(variant.id,this.attackMotion);
+        contactHeading=player.transform.forward;
+        if(inLift&&variant.id is "E01" or "E03" or "E04")
+        {
+            contactHeading=-elevator.cabin.forward;
+            rail=Array.Find(elevator.cabin.GetComponentsInChildren<Transform>(),t=>t.name=="Rear Handrail");
+        }
+        else
+        {
+            // A tucked fall travels to the actor's right, a full fall along the spine.
+            bool longFall=landing is "Hit Back" or "Low Lunge" or "Dragged" or "From Behind" or "Overhead";
+            var check=origin+Vector3.up*.35f;
+            if(longFall&&(Space(forward)<.84f||Space(-forward)<.78f))
+            {
+                landing="Fold";
+                longFall=false;
+            }
+            if(!longFall)
+            {
+                float best=-1;
+                foreach(var aim in new[]{forward,right,-right,-forward})
+                {
+                    var side=Vector3.Cross(Vector3.up,aim);
+                    var room=Mathf.Min(.89f,Space(side))+Mathf.Min(.61f,Space(aim));
+                    if(room>best+.04f){contactHeading=aim;best=room;}
+                }
+            }
+            float Space(Vector3 d)=>Vector3.Distance(check,Clear(check,check+d,.18f));
+        }
+        var fall=Resources.Load<AnimationClip>("Narrative/Deaths/Aki "+landing);
+        if(!string.IsNullOrEmpty(variant.skeletalClip))skeletalClip=Resources.Load<AnimationClip>(variant.skeletalClip);
+        if(skeletalClip!=null)releaseClip=fall;
+        else if(!variant.reserved&&!variant.needsReview)skeletalClip=fall;
         root=new GameObject("Death sequence · "+variant.id).transform;
         root.position=origin;
         bodyPosition=origin;
@@ -108,6 +147,7 @@ internal sealed class DeathCinematic : IDisposable
 
         effects=NewSound("Impact",true,"Effects");
         texture=NewSound("Pressure",false,"Effects");
+        breath=NewSound("Interrupted breath",false,"Dialogue");
         texture.clip=variant.texture!=null?variant.texture:Load(variant.textureResource);
         if(texture.clip!=null){texture.loop=true;texture.volume=.21f;texture.Play();}
         if(variant.entityScore)
@@ -121,7 +161,15 @@ internal sealed class DeathCinematic : IDisposable
             });
             score.SetProximity(1);
         }
-        if(variant.id is "A01" or "C02" or "H01"||attackMotion!=null)StageEntity();
+        if(inLift&&variant.id=="E01"&&attackMotion=="ElevatorIntrusion")
+        {
+            cabinAttacker=UnityEngine.Object.FindObjectsByType<HallwayEntity>(FindObjectsSortMode.None)
+                .FirstOrDefault(e=>e.CabinCapture);
+            if(cabinAttacker==null)
+                cabinAttacker=HallwayEntity.Spawn(root,elevator.cabin.TransformPoint(new Vector3(0,.04f,.22f)),elevator.cabin.forward);
+            else cabinAttacker.transform.SetParent(root,true);
+        }
+        else if(variant.id is "A01" or "C02" or "H01"||attackMotion!=null)StageEntity();
         if(variant.id is "C01" or "C03" or "C04" or "C05" or "E02" or "G05" or "O03")StageShadowShape();
         if(variant.id is "A01" or "A02" or "E01" or "E02" or "E03" or "E04" or "S01" or "S02" or "S03" or "C01" or "C02" or "C03" or "C05" or "G04" or "G05" or "O01" or "O02" or "O03" or "O04")
         {
@@ -283,6 +331,7 @@ internal sealed class DeathCinematic : IDisposable
             if(entityBend!=null)entityBend.SampleAnimation(entityAnimator.gameObject,entityBend.length*(outdoors?.27f:.91f));
             var joints=entityAnimator.GetComponentsInChildren<Transform>(true);
             entityHead=Array.Find(joints,joint=>joint.name=="DEF_Head");
+            entityHat=Array.Find(entity.GetComponentsInChildren<Renderer>(true),item=>item.name=="Hat");
             entityChest=Array.Find(joints,joint=>joint.name=="DEF_Chest");
             entityJoints=Array.FindAll(joints,joint=>joint.name.StartsWith("DEF_",StringComparison.Ordinal));
         }
@@ -340,14 +389,24 @@ internal sealed class DeathCinematic : IDisposable
         progress=time;
         var frame=variant.Sample(time);
         var displacement=right*frame.offset.x+forward*frame.offset.z;
-        if(variant.id=="S01")displacement=stairDirection*Mathf.Max(0,frame.offset.z);
-        if(variant.id=="E03")displacement=Vector3.ClampMagnitude(displacement,.13f);
-        if(elevator!=null&&variant.id=="E01")
+        if(variant.id=="S01")
         {
-            var mark=elevator.cabin.InverseTransformPoint(origin);
-            mark.z=Mathf.Clamp(mark.z,.53f,1.03f)+.15f*Mathf.InverseLerp(.54f,.91f,time);
-            displacement=Vector3.ProjectOnPlane(elevator.cabin.TransformPoint(mark)-origin,Vector3.up)*
-                Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.49f,time));
+            float travel=Mathf.Max(0,frame.offset.z)*.72f;
+            var probe=origin+Vector3.up*.55f;
+            var space=Clear(probe,probe+stairDirection*(travel+.84f),.19f);
+            displacement=stairDirection*Mathf.Min(travel,Mathf.Max(0,Vector3.Distance(space,probe)-.84f));
+        }
+        if(variant.id=="E03")displacement=Vector3.ClampMagnitude(displacement,.13f);
+        bool cabinFall=elevator!=null&&skeletalClip!=null;
+        if(cabinFall)
+        {
+            var cabin=elevator.cabin;
+            var start=cabin.InverseTransformPoint(origin);
+            float railDepth=rail!=null?cabin.InverseTransformPoint(rail.position).z:1.48f;
+            float back=Mathf.SmoothStep(0,1,Mathf.InverseLerp(variant.mirror?.44f:.025f,variant.mirror?.66f:.29f,time));
+            var mark=new Vector3(Mathf.Lerp(start.x,.28f,back),start.y,
+                Mathf.Lerp(start.z,railDepth-.202f,back)-.125f*Mathf.InverseLerp(.52f,.78f,time));
+            displacement=Vector3.ProjectOnPlane(cabin.TransformPoint(mark)-origin,Vector3.up);
         }
         if(variant.id is "C01" or "C02" or "H01")displacement=Vector3.ClampMagnitude(displacement,.19f);
         if(variant.id=="O02")
@@ -364,10 +423,14 @@ internal sealed class DeathCinematic : IDisposable
         {
             var test=origin+horizontal+Vector3.up*(variant.id=="S02"?.78f:.40f);
             float height=ReadFloor(test,origin.y);
+            if(variant.id=="S01")height=Mathf.MoveTowards(groundHeight,height,Time.unscaledDeltaTime*1.7f);
             floor=variant.id=="S02"?Mathf.Clamp(height,origin.y-.42f,origin.y+.62f):Mathf.Min(origin.y,height);
         }
         groundHeight=floor;
-        float rise=frame.offset.y;
+        float release=releaseClip!=null?Mathf.InverseLerp(.70f,.90f,time):0;
+        float rise=skeletalClip==null?frame.offset.y:Mathf.Max(0,frame.offset.y)*(1-release);
+        if(variant.id=="A01")rise*=1-Mathf.InverseLerp(.64f,.865f,time);
+        if(cabinFall)rise=0;
         if(variant.id=="E02"&&perspective==DeathCamera.FirstPerson)rise=Mathf.Min(rise,.09f);
         if(variant.id is "C02" or "H01")rise=Mathf.Min(rise,.08f);
         if(rise>0)
@@ -380,15 +443,46 @@ internal sealed class DeathCinematic : IDisposable
         bool external=perspective!=DeathCamera.FirstPerson;
         bool floorContact=variant.id is not ("S03" or "C04" or "C05")&&rise<=.04f;
         Vector3? braceAt=frame.brace>.001f?new Vector3(bodyPosition.x,floor+.065f,bodyPosition.z)+forward*.31f+right*.23f:null;
-        if(braceAt.HasValue&&elevator!=null&&variant.id=="E01")
-            braceAt=elevator.cabin.TransformPoint(new Vector3(.20f,1.18f,.23f));
-        if(animateActor)actor?.SetKeyedDeath(frame,offset,external,floor,floorContact,braceAt,skeletalClip,time);
+        if(skeletalClip!=null)
+        {
+            frame.rotation=new Vector3(0,Vector3.SignedAngle(player.transform.forward,contactHeading,Vector3.up)*
+                Mathf.SmoothStep(0,1,Mathf.InverseLerp(.02f,.36f,time)),0);
+            braceAt=null;
+            if(cabinFall&&variant.id=="E01"&&rail!=null)
+            {
+                var p=elevator.cabin.InverseTransformPoint(rail.position);
+                p.x=-.09f;p.y+=.034f;p.z-=.079f;
+                braceAt=elevator.cabin.TransformPoint(p);
+                frame.brace=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.19f,.32f,time))*
+                    (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.445f,.535f,time)));
+            }
+            if(variant.id=="O02"&&officeImpact.sqrMagnitude>.01f)
+            {
+                var reach=origin+Vector3.up*.93f;
+                var touch=Clear(reach,reach+officeImpact.normalized*.84f,.048f);
+                if(Vector3.Distance(reach,touch)<.81f)
+                {
+                    braceAt=touch;
+                    frame.brace=Mathf.InverseLerp(.26f,.43f,time)*(1-Mathf.InverseLerp(.51f,.62f,time));
+                }
+            }
+        }
+        float clipTime=variant.id=="A01"&&time>.46f?Mathf.Lerp(.36f,1,Mathf.InverseLerp(.67f,.91f,time)):
+            variant.id=="A01"?time*.78f:time;
+        if(animateActor)actor?.SetKeyedDeath(frame,offset,external,floor,floorContact,braceAt,skeletalClip,clipTime,releaseClip,release);
 
+        if(cabinAttacker!=null&&elevator!=null)
+        {
+            float lunge=Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,.24f,time))*(1-Mathf.InverseLerp(.32f,.65f,time));
+            if(cabinAttacker.CabinCapture)lunge=1-Mathf.InverseLerp(.28f,.62f,time);
+            cabinAttacker.CabinPose(elevator.cabin,cabinAttacker.Floor,actor!=null?actor.CinematicChest:eye.position,
+                Time.unscaledDeltaTime,1,lunge,0);
+        }
         if(variant.elevatorDoors&&elevator!=null)
         {
             float doors=variant.id=="E01"?Mathf.SmoothStep(0,1,Mathf.InverseLerp(.31f,.64f,time)):
                 Mathf.SmoothStep(0,1,Mathf.InverseLerp(.12f,.63f,time));
-            elevator.SetCinematicDoors(Mathf.Lerp(startingGap,0,doors));
+            elevator.SetCinematicDoors(cabinAttacker!=null?startingGap:Mathf.Lerp(startingGap,0,doors));
         }
         if(cabinDisplays!=null)
         {
@@ -487,7 +581,9 @@ internal sealed class DeathCinematic : IDisposable
                         time<variant.impactAt?Mathf.Lerp(.39f,.64f,Mathf.InverseLerp(strike,variant.impactAt,time)):
                         Mathf.Lerp(.64f,1,Mathf.InverseLerp(variant.impactAt,.90f,time));
                 }
-                entityMotion.Sample(attackMotion,1f,position:poseTime);
+                if(attackMotion=="CeilingDrop"&&time<.20f)
+                    entityMotion.Sample("CeilingCrawl",Time.unscaledDeltaTime,loop:true,position:poseTime);
+                else entityMotion.Sample(attackMotion,Time.unscaledDeltaTime,position:poseTime);
             }
             else if(entityStep!=null&&time<.37f)
                 entityStep.SampleAnimation(entityAnimator.gameObject,entityStep.length*Mathf.Lerp(.08f,.62f,step));
@@ -501,14 +597,28 @@ internal sealed class DeathCinematic : IDisposable
                         Mathf.SmoothStep(0,1,Mathf.InverseLerp(.37f,.55f,time)));
             }
             var mark=Vector3.Lerp(upperStart,entityArrival,step);
-            if(attackMotion is "CeilingDrop" or "OverheadGrab")
+            if(attackMotion=="CeilingDrop"&&entityMotion!=null&&
+                Physics.Raycast(mark+Vector3.up*.8f,Vector3.up,out var roof,2.4f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
             {
-                if(Physics.Raycast(mark+Vector3.up*.8f,Vector3.up,out var top,2.4f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
-                    mark.y+=Mathf.Max(0,top.point.y-mark.y-1.43f)*(1-step);
+                float inverted=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.20f,variant.impactAt+.045f,time));
+                var heading=upperPresence.forward;
+                var axis=Quaternion.AngleAxis(180*inverted,heading)*Vector3.up;
+                var pivot=Vector3.Lerp(mark,roof.point-Vector3.up*.06f,inverted)-axis*(Mathf.Sin(inverted*Mathf.PI)*.72f);
+                upperPresence.rotation=Quaternion.LookRotation(heading,axis);
+                entityPlacement.PlaceOnSurface(pivot,axis);
+                if(inverted>.98f)entityMotion.SurfaceContacts(true,upperPresence);
+                else entityMotion.FitTransfer(mark,heading,entityHat);
+                entityMotion.KeepFeetBelowCeiling(mark);
             }
-            if(entityMotion==null)entityPlacement.Place(mark,outdoors);
-            else entityPlacement.PlaceOnSurface(mark,Vector3.up);
-            if(!outdoors&&entityHead!=null&&entityChest!=null&&Physics.Raycast(upperPresence.position+Vector3.up*.95f,Vector3.up,
+            else
+            {
+                if(attackMotion=="OverheadGrab"&&Physics.Raycast(mark+Vector3.up*.8f,Vector3.up,out var top,2.4f,
+                    Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                    mark.y+=Mathf.Max(0,top.point.y-mark.y-1.43f)*(1-step);
+                if(entityMotion==null)entityPlacement.Place(mark,outdoors);
+                else entityPlacement.PlaceOnSurface(mark,Vector3.up);
+            }
+            if(!outdoors&&attackMotion!="CeilingDrop"&&entityHead!=null&&entityChest!=null&&Physics.Raycast(upperPresence.position+Vector3.up*.95f,Vector3.up,
                 out var ceiling,1.85f,~0,QueryTriggerInteraction.Ignore)&&ceiling.collider!=null&&!ceiling.transform.IsChildOf(player.transform))
             {
                 float intrusion=entityHead.position.y+.17f-ceiling.point.y;
@@ -557,6 +667,31 @@ internal sealed class DeathCinematic : IDisposable
 
     void PlayContactBeats(float time)
     {
+        if(skeletalClip!=null)
+        {
+            float hit=variant.id switch{"C01"=>.58f,"G02"=>.43f,"A01" or "G04" or "G03"=>.85f,_=>.79f};
+            if(!gasped&&time>=(variant.id=="C01"?.065f:variant.mirror?.48f:.14f))
+            {
+                gasped=true;
+                var gasp=Load(variant.id is "E01" or "C01" or "H01"?"Audio/Aki Reactions/Sharp Gasp 2":"Audio/Aki Reactions/Gasp 1");
+                if(gasp!=null)breath.PlayOneShot(gasp,.42f);
+            }
+            if(!exhaled&&time>=(variant.id=="E01"?.53f:hit-.05f))
+            {
+                exhaled=true;
+                var air=Load("Audio/Aki Reactions/Breath 2");
+                if(air!=null)breath.PlayOneShot(air,.24f);
+            }
+            if(!landed&&time>=hit)
+            {
+                landed=true;
+                var fall=Load("Audio/Extinguisher Floor Impact");
+                effects.transform.position=bodyPosition+Vector3.up*.15f;
+                if(fall!=null)effects.PlayOneShot(fall,.39f);
+            }
+            float tail=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.83f,.975f,time));
+            texture.volume=.21f*tail;effects.volume=tail;breath.volume=tail;
+        }
         if(variant.id is not ("E01" or "S01" or "G02" or "G04" or "E04"))return;
         float first=variant.id=="E01"?.31f:.21f;
         float second=variant.id=="E01"?.57f:variant.id=="S01"?.59f:.52f;
@@ -772,6 +907,23 @@ internal sealed class DeathCinematic : IDisposable
             case "E04" when cabinDisplays!=null&&cabinDisplays.Length>0&&cabinDisplays[0]!=null:
                 Aim(cabinDisplays[0].transform.position-target,Mathf.InverseLerp(.08f,.32f,progress)*(1-Mathf.InverseLerp(.54f,.80f,progress)));
                 break;
+        }
+        if(skeletalClip!=null&&actor!=null)
+        {
+            float follow=Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,.14f,progress));
+            target=Vector3.Lerp(initialEye,actor.CinematicEyes,follow);
+            target.y=Mathf.Max(groundHeight+.155f,target.y);
+            if(elevator!=null)
+            {
+                var p=elevator.cabin.InverseTransformPoint(target);
+                p.x=Mathf.Clamp(p.x,-.57f,.57f);p.z=Mathf.Clamp(p.z,.25f,1.38f);
+                target=elevator.cabin.TransformPoint(p);
+            }
+            float settle=Mathf.SmoothStep(0,1,Mathf.InverseLerp(variant.id=="C01"?.33f:.52f,
+                variant.id=="C01"?.62f:.84f,progress));
+            roll=Mathf.Lerp(roll,variant.id is "E01" or "S01" or "O02"?-43:-18,settle)*shake;
+            pitch=Mathf.Lerp(pitch,variant.id=="H01"?-12:5,settle)*shake;
+            yaw*=shake;
         }
         cameraPosition=SafeEye(target);
         eye.position=cameraPosition;

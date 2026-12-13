@@ -34,6 +34,7 @@ public sealed class LastHallway : MonoBehaviour
     readonly float[] beats = { .35f, 2.08f, 3.62f, 4.98f, 6.42f, 7.72f, 9.77f };
     MaterialPropertyBlock properties;
     Camera view;
+    AlleyStudy.AkiPlayerVisual aki;
     AudioSource audioSource;
     Vector3 startEye;
     Quaternion startRotation;
@@ -43,6 +44,7 @@ public sealed class LastHallway : MonoBehaviour
     internal void Begin(Camera camera, CharacterController body, AudioSource sound)
     {
         view = camera;
+        aki = body != null ? body.GetComponent<AlleyStudy.AkiPlayerVisual>() : null;
         ActiveCamera = camera;
         audioSource = sound;
         properties ??= new MaterialPropertyBlock();
@@ -87,8 +89,16 @@ public sealed class LastHallway : MonoBehaviour
         Quaternion rotation = upright * Quaternion.Euler(30 * hands - 15 * hit + 6 * pressDown + 4 * settle + .4f * breath,
             8 * (right - left) + 5 * hit - 6 * pressDown, -4 * hit - 46 * pressDown - 3 * settle);
         view.transform.SetPositionAndRotation(position, rotation);
-        PoseHand(leftHand, -1, hands, left, Ease(t, .124f, .23f));
-        PoseHand(rightHand, 1, hands * Ease(t, .10f, .16f), right, Ease(t, .155f, .26f));
+        if (aki != null)
+        {
+            leftHand.enabled = rightHand.enabled = false;
+            aki.InspectHands(hands, left, right, leftHand.sharedMaterial, Ease(t, .124f, .23f));
+        }
+        else
+        {
+            PoseHand(leftHand, -1, hands, left, Ease(t, .124f, .23f));
+            PoseHand(rightHand, 1, hands * Ease(t, .10f, .16f), right, Ease(t, .155f, .26f));
+        }
 
         float pulse = Heartbeat(time);
         if (previousTime < duration * .775f && time >= duration * .775f && floorImpact != null)
@@ -169,6 +179,8 @@ public sealed class LastHallway : MonoBehaviour
     internal void End()
     {
         if (ActiveCamera == view) ActiveCamera = null;
+        if (aki != null) aki.InspectHands(0, 0, 0, null);
+        aki = null;
         view = null;
         gameObject.SetActive(false);
     }

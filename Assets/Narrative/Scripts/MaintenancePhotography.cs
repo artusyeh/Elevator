@@ -12,15 +12,23 @@ internal static class MaintenancePhotography
         internal readonly Vector3 Offset;
         internal readonly float Reach,Tolerance;
         internal readonly bool Required;
+        readonly bool useRendererCenter;
         internal Evidence(string task,string label,Func<Transform> target,Vector3 offset,
-            float reach=3.6f,float tolerance=.53f,string after=null,bool required=true,string instructions=null)
-        {Task=task;Label=label;Target=target;Offset=offset;Reach=reach;Tolerance=tolerance;After=after;Required=required;Instructions=instructions;}
+            float reach=3.6f,float tolerance=.53f,string after=null,bool required=true,string instructions=null,
+            bool useRendererCenter=false)
+        {
+            Task=task;Label=label;Target=target;Offset=offset;Reach=reach;Tolerance=tolerance;
+            After=after;Required=required;Instructions=instructions;this.useRendererCenter=useRendererCenter;
+        }
         internal string Signal => "photo.evidence."+Task;
-        internal Vector3 Point => Target().position+Offset;
+        internal Vector3 Point => PointAt(Target());
+        internal Vector3 PointAt(Transform target) =>
+            (useRendererCenter&&target.TryGetComponent<Renderer>(out var renderer)?renderer.bounds.center:target.position)+Offset;
     }
 
-    static Transform Room(string number) => UnityEngine.Object.FindObjectsByType<RoomAccessLock>(
-        FindObjectsSortMode.None).FirstOrDefault(room=>room.roomNumber==number)?.transform;
+    static RoomAccessLock RoomLock(string number) => UnityEngine.Object.FindObjectsByType<RoomAccessLock>(
+        FindObjectsSortMode.None).FirstOrDefault(room=>room.roomNumber==number);
+    static Transform Room(string number) => RoomLock(number)?.transform;
     static Transform Named(string name) => GameObject.Find(name)?.transform;
     static Transform Interaction(string signal) => UnityEngine.Object.FindObjectsByType<NarrativeInteractable>(
         FindObjectsSortMode.None).FirstOrDefault(target=>target.signal==signal)?.transform;
@@ -41,7 +49,11 @@ internal static class MaintenancePhotography
             new("n2.laundry","washing machine inside Room 306",Washer,Vector3.up*.43f,
                 instructions:"Enter Room 306 on 3F and photograph the front of the washing machine, including its drum. Either before or after unplugging it counts."),
             new("n2.protection","salt and paper at Room 201",()=>Room("201"),Vector3.up*.38f,
-                instructions:"From the 2F corridor outside Room 201, frame the lower doorway and the salt at its base. Include the paper charm beside the entrance.")},
+                instructions:"From the 2F corridor outside Room 201, frame the lower doorway and the salt at its base. Include the paper charm beside the entrance."),
+            new("n2.latch","Room 201 gate latch on 2F",()=>RoomLock("201")?.GateLockRenderer()?.transform,
+                Vector3.zero,2.8f,.38f,after:"n2.sato.met",required:false,
+                instructions:"After speaking to Mrs. Sato, photograph the latch on the outer metal gate. This counts as inspecting it. Tighten the latch with the utility-room screwdriver to finish the repair.",
+                useRendererCenter:true)},
         new Evidence[]{
             new("n3.yuri","Room 502 doorway on 5F",()=>Named("502 Doorway - Vacant")??Room("502"),Vector3.up*1.12f,4.2f,
                 instructions:"Remain in the 5F corridor and photograph the closed doorway of Room 502. Do not enter the vacant flat. This photo can be taken before or after speaking with Yuri."),
@@ -136,7 +148,7 @@ internal static class MaintenancePhotography
             if(housings.Length==2)
                 return housings.All(housing=>PointInFrame(camera,subject,housing.position,evidence.Reach,.48f));
         }
-        return PointInFrame(camera,subject,subject.position+evidence.Offset,evidence.Reach,evidence.Tolerance);
+        return PointInFrame(camera,subject,evidence.PointAt(subject),evidence.Reach,evidence.Tolerance);
     }
 
     static bool PointInFrame(Camera camera,Transform subject,Vector3 point,float reach,float tolerance)
@@ -200,7 +212,10 @@ internal static class MaintenancePhotography
 #if UNITY_EDITOR
     internal static void Preview(StoryDirector story,int stage)
     {
-        var item=For(story)[stage==2?1:0];
+        var evidence=For(story);
+        int index=stage>=2?stage-1:0;
+        if(index>=evidence.Count)return;
+        var item=evidence[index];
         if(item.Target()==null)return;
         if(item.After!=null)story.Emit(item.After);
         var target=item.Point;

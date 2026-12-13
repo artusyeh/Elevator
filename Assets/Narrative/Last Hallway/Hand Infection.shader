@@ -37,6 +37,7 @@ Shader "Elevator/Last Hallway/Hand Infection" {
             float4 _BaseMap_ST;
             float _Smoothness;
             float _HandInfection;
+            float4 _LeftWrist, _RightWrist;
             float _Cull;
             CBUFFER_END
 
@@ -65,6 +66,13 @@ Shader "Elevator/Last Hallway/Hand Infection" {
                 o.tangent = float4(TransformObjectToWorldDir(v.tangent.xyz), v.tangent.w * GetOddNegativeScale());
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
                 o.skinPos = v.vertex.xyz;
+                if (_LeftWrist.w > 0)
+                {
+                    float3 l = o.worldPos - _LeftWrist.xyz;
+                    float3 r = o.worldPos - _RightWrist.xyz;
+                    o.skinPos = dot(l,l) < dot(r,r) ? l : r;
+                    o.skinPos.z = length(o.skinPos);
+                }
                 return o;
             }
 

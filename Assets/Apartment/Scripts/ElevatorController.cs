@@ -163,10 +163,21 @@ public sealed class ElevatorController : MonoBehaviour
     }
     public bool IsInside(Transform player)
     {var p=cabin.InverseTransformPoint(player.position);return Mathf.Abs(p.x)<.73f&&p.z>.10f&&p.z<1.60f&&p.y>-.2f&&p.y<2.25f;}
+    // The sill sensor covers a committed crossing, never the approach or a reach.
+    internal Transform ThresholdOccupant {get;set;}
+    internal bool CanAdmitEntity=>CanOperateDoors&&CanServiceCabin&&!StoryInControl&&
+        passengers.Count==0&&crossing.Count==0;
+    internal float ClearDoorWidth=>Mathf.Max(0,cabinRight.localPosition.x-cabinLeft.localPosition.x-.55f);
+
     bool DoorwayOccupied()
     {
         crossing.RemoveWhere(body=>body==null||!body.enabled);
         if(crossing.Count>0)return true;
+        if(ThresholdOccupant!=null&&ThresholdOccupant.gameObject.activeInHierarchy)
+        {
+            var p0=cabin.InverseTransformPoint(ThresholdOccupant.position);
+            if(Mathf.Abs(p0.x)<.62f&&Mathf.Abs(p0.y)<.5f&&p0.z> -1.28f&&p0.z<.94f)return true;
+        }
         var player=Player;
         if(player==null)return false;
         var p=cabin.InverseTransformPoint(player.transform.position);

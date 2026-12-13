@@ -151,8 +151,7 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         }
         door201.BindKnock(Target(transform,"Knock on Room 201",new Vector3(-1.776f,3.98f,2.26f),new Vector3(.16f,.43f,.45f),
             ()=>story.Working&&!satoAnswering&&!ScarePlaying&&(!Has("n2.sato.met")||CanOfferNote),SpeakToSato));
-        var gateLock=door201.gate?.leaf?.GetComponentsInChildren<Renderer>()
-            .FirstOrDefault(item=>item.name=="Gate Lock");
+        var gateLock=door201.GateLockRenderer();
         satoLatch=gateLock!=null?gateLock.bounds.center:door201.transform.position+new Vector3(.155f,1.04f,.42f);
         var latchFocus=satoLatch+Vector3.right*.06f;
         var latchReach=new Vector3(.16f,.28f,.26f);

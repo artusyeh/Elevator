@@ -62,6 +62,9 @@ namespace AlleyStudy
         float capsuleBottom, phase, crouch, sit, seatedDrop, seatedFloorHeight, deathFloorHeight, death, gaitReachDrop;
         bool cinematicCamera;
         bool externalDeathCamera, keyedDeath;
+        float inspectHands,inspectLeft,inspectRight,infectionSpread;
+        Material[] ordinaryArmSkin;
+        MaterialPropertyBlock armInk;
         Vector3 deathWorldOffset;
         Vector3 deathLeftFoot,deathRightFoot;
         Vector3? deathBraceTarget;
@@ -70,6 +73,9 @@ namespace AlleyStudy
         DeathKey keyedPose;
         AnimationClip deathClip;
         float deathClipTime;
+        AnimationClip releaseClip;
+        float releaseWeight;
+        Quaternion[] heldPose;
         internal bool CinematicCamera => cinematicCamera || death > 0;
         internal float GaitPhase => phase;
         internal float AvatarWorldScale => rig!=null?rig.lossyScale.y:1f;
@@ -279,7 +285,7 @@ namespace AlleyStudy
                         mesh.shadowCastingMode = deathView || ownView && (mesh == headMesh || mesh == worldSkin)
                             ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
             bool deviceView = ownView && phone != null && phone.HandsetVisible;
-            if (firstPersonSkin != null) firstPersonSkin.forceRenderingOff = !ownView || deviceView || deathView;
+            if (firstPersonSkin != null) firstPersonSkin.forceRenderingOff = !ownView || deviceView || deathView && inspectHands<=.025f;
             if (firstPersonTorso != null) firstPersonTorso.forceRenderingOff = !deviceView || deathView;
         }
 
@@ -728,12 +734,67 @@ namespace AlleyStudy
         internal void SetCinematicCamera(bool active)
         {
             cinematicCamera=active;
-            if(!active){keyedDeath=false;externalDeathCamera=false;deathClip=null;}
+            if(!active)
+            {
+                keyedDeath=false;
+                externalDeathCamera=false;
+                deathClip=null;
+                InspectHands(0,0,0,null);
+            }
             if(active)
             {
                 deathEyeOffset=rig.InverseTransformVector(walker.eyes.transform.position-(leftEye.position+rightEye.position)*.5f);
                 deathLeftFoot=leftLeg.tip.position;
                 deathRightFoot=rightLeg.tip.position;
+            }
+        }
+
+        // The hallway infection uses the same continuous forearm and finger skin as walking.
+        internal void InspectHands(float raise,float left,float right,Material infection,float spread=0)
+        {
+            if(firstPersonSkin==null)return;
+            inspectHands=raise;
+            inspectLeft=left;
+            inspectRight=right;
+            infectionSpread=spread;
+            if(raise>.025f&&ordinaryArmSkin==null&&infection!=null)
+            {
+                ordinaryArmSkin=firstPersonSkin.sharedMaterials;
+                var infected=(Material[])ordinaryArmSkin.Clone();
+                for(int i=0;i<infected.Length;i++)
+                    if(infected[i]!=null&&infected[i].name.Contains("Skin"))infected[i]=infection;
+                firstPersonSkin.sharedMaterials=infected;
+                armInk??=new MaterialPropertyBlock();
+            }
+            else if(raise<=.025f&&ordinaryArmSkin!=null)
+            {
+                firstPersonSkin.sharedMaterials=ordinaryArmSkin;
+                firstPersonSkin.SetPropertyBlock(null);
+                ordinaryArmSkin=null;
+            }
+        }
+
+        void RaiseHands()
+        {
+            var view=walker.eyes.transform;
+            Inspect(leftArm,leftPalmInWrist,-1,inspectLeft);
+            Inspect(rightArm,rightPalmInWrist,1,inspectRight);
+            if(ordinaryArmSkin!=null)
+            {
+                armInk.SetVector("_LeftWrist",new Vector4(leftArm.tip.position.x,leftArm.tip.position.y,leftArm.tip.position.z,1));
+                armInk.SetVector("_RightWrist",rightArm.tip.position);
+                armInk.SetFloat("_HandInfection",infectionSpread);
+                firstPersonSkin.SetPropertyBlock(armInk);
+            }
+
+            void Inspect(Limb arm,Quaternion palm,float side,float focus)
+            {
+                var wrist=view.TransformPoint(new Vector3(side*(.18f-.045f*focus),-.16f+.05f*focus,.41f));
+                var elbow=rig.right*side*.48f-Vector3.up;
+                Solve(arm,Vector3.Lerp(arm.tip.position,wrist,inspectHands),elbow);
+                var fingers=view.up+view.forward*.35f-view.right*side*.28f;
+                arm.tip.rotation=Quaternion.Slerp(arm.tip.rotation,
+                    Quaternion.LookRotation(fingers,-side*view.right)*Quaternion.Inverse(palm),inspectHands);
             }
         }
 
@@ -743,7 +804,7 @@ namespace AlleyStudy
         internal Vector3 CinematicHips=>hips.position;
         internal void SetExternalDeathCamera(bool external)=>externalDeathCamera=external;
         internal void SetKeyedDeath(DeathKey pose,Vector3 worldOffset,bool external,float ground,bool floorContact,Vector3? braceTarget,
-            AnimationClip clip,float clipTime)
+            AnimationClip clip,float clipTime,AnimationClip release=null,float blend=0)
         {
             keyedPose=pose;
             deathWorldOffset=worldOffset;
@@ -753,6 +814,8 @@ namespace AlleyStudy
             deathBraceTarget=braceTarget;
             deathClip=clip;
             deathClipTime=clipTime;
+            releaseClip=release;
+            releaseWeight=blend;
             keyedDeath=true;
         }
 
@@ -767,7 +830,19 @@ namespace AlleyStudy
             if(deathClip!=null)
             {
                 deathClip.SampleAnimation(rig.gameObject,deathClip.length*Mathf.Clamp01(deathClipTime));
+                if(releaseClip!=null&&releaseWeight>0)
+                {
+                    heldPose??=new Quaternion[bones.Length];
+                    for(int i=0;i<bones.Length;i++)heldPose[i]=bones[i].localRotation;
+                    Vector3 lift=hips.localPosition;
+                    releaseClip.SampleAnimation(rig.gameObject,releaseClip.length*Mathf.Lerp(.42f,.96f,releaseWeight));
+                    float w=Mathf.SmoothStep(0,1,releaseWeight);
+                    for(int i=0;i<bones.Length;i++)
+                        bones[i].localRotation=Quaternion.Slerp(heldPose[i],bones[i].localRotation,w);
+                    hips.localPosition=Vector3.Lerp(lift,hips.localPosition,w);
+                }
                 ApplyDeathContact();
+                if(inspectHands>.025f)RaiseHands();
                 return;
             }
             Tilt(spine,rig.right,-keyedPose.arch*.62f);
@@ -807,7 +882,8 @@ namespace AlleyStudy
             if(deathFloorContact)
             {
                 float tilt=Mathf.Max(Mathf.Abs(keyedPose.rotation.x),Mathf.Abs(keyedPose.rotation.z));
-                float planted=1-Mathf.InverseLerp(.045f,.30f,deathWorldOffset.magnitude);
+                float planted=deathClip!=null?1-Mathf.InverseLerp(.02f,.19f,deathClipTime):
+                    1-Mathf.InverseLerp(.045f,.30f,deathWorldOffset.magnitude);
                 planted*=1-Mathf.InverseLerp(10,38,tilt);
                 if(planted>.001f)
                 {
@@ -815,8 +891,26 @@ namespace AlleyStudy
                     PlantDeathFoot(rightLeg,deathRightFoot,rightFootFacing,planted);
                 }
                 float lowest=Mathf.Min(hips.position.y-.14f,chest.position.y-.135f,head.position.y-.105f,
-                    leftLeg.lower.position.y-.065f,rightLeg.lower.position.y-.065f);
+                    leftLeg.lower.position.y-.065f,rightLeg.lower.position.y-.065f,
+                    leftArm.upper.position.y-.078f,rightArm.upper.position.y-.078f);
                 float lift=Mathf.Clamp(deathGround-lowest,0,.42f);
+                if(deathClip!=null&&deathClipTime>.48f)
+                {
+                    float boot=Mathf.Min(leftLeg.tip.position.y,rightLeg.tip.position.y)-.065f;
+                    if(boot<deathGround)
+                    {
+                        for(int i=0;i<2;i++)
+                        {
+                            var leg=i==0?leftLeg:rightLeg;
+                            var foot=leg.tip.position;
+                            if(foot.y>=deathGround+.074f)continue;
+                            var rotation=leg.tip.rotation;
+                            foot.y=deathGround+.074f;
+                            Solve(leg,foot,leg.lower.position-leg.upper.position);
+                            leg.tip.rotation=rotation;
+                        }
+                    }
+                }
                 rig.position+=Vector3.up*lift;
             }
             if(deathBraceTarget.HasValue&&keyedPose.brace>.001f)

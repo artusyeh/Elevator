@@ -195,12 +195,15 @@ internal sealed partial class LateNightCallbacks
         {
             if(Mathf.FloorToInt(t*1.4f)!=Mathf.FloorToInt((t-Time.deltaTime)*1.4f))
                 Sound(Metal,support+Vector3.right*.2f,.31f,6f);
-            var from=support+Vector3.up*.09f;
+            var from=roof.point+Vector3.up*.035f;
             Vector3 change=Vector3.back*Mathf.Min(.62f,t*.10f);
             if(Physics.Raycast(from+change+Vector3.down*.40f,Vector3.up,out var nextRoof,.62f,
                 Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&nextRoof.normal.y<-.80f)
-                figure.SurfacePose("CeilingCrawl",nextRoof.point+Vector3.down*.055f,Vector3.down,Vector3.back,
-                    Time.deltaTime*.18f,Time.deltaTime,ceilingCrawl:true);
+            {
+                support=nextRoof.point+Vector3.down*.055f;
+                figure.SurfacePose("CeilingCrawl",support,Vector3.down,Vector3.back,
+                    t<6.2f?Time.deltaTime*.10f:0,Time.deltaTime,ceilingCrawl:true);
+            }
             if(practical!=null)practical.intensity=brightness*(GameOptions.Current.reducedFlashing?.58f:.48f+.46f*Mathf.Abs(Mathf.Sin(t*13)));
             bool camera=Player.phoneOpen&&Player.GetComponentInChildren<PhoneControls>(true)?.applications?.CurrentPage==PhoneApplications.Page.Camera;
             if(camera&&Vector3.Angle(Player.eyes.transform.forward,support-Player.eyes.transform.position)<38)seenFor+=Time.deltaTime;
@@ -211,11 +214,20 @@ internal sealed partial class LateNightCallbacks
             foreach(var renderer in figure.GetComponentsInChildren<Renderer>(true))renderer.forceRenderingOff=false;
             Sound("Audio/Entity/Window Pressure",support,.83f,12f);
             PlayerFearAudio.React(PlayerFearAudio.Reaction.Terror,PlayerFearAudio.Context.Ceiling404,handset:true);
-            for(float drop=0;drop<.76f&&In404();drop+=Time.deltaTime)
-                yield return DropFrame(drop);
+            if(HasshakuSurfaceRoute.TryRoom404(Feet,out var walls))
+            {
+                walls.EnterFromCeiling(support);
+                while(Player!=null&&In404()&&walls.Tick(figure,Time.deltaTime))yield return null;
+                target=walls.End;
+            }
+            else
+            {
+                for(float drop=0;drop<.76f&&In404();drop+=Time.deltaTime)
+                    yield return DropFrame(drop);
+            }
             if(Player==null||!In404())break;
             var facing=Vector3.ProjectOnPlane(Feet-target,Vector3.up);
-            figure.FinishSurface(target,facing.sqrMagnitude>.01f?facing.normalized:Vector3.left);
+            if(walls==null)figure.FinishSurface(target,facing.sqrMagnitude>.01f?facing.normalized:Vector3.left);
             var pursuit=new EntityPatrol(figure,new[]{target},6,allowSurface:false);
             for(float chase=0;chase<5.5f&&In404();chase+=Time.deltaTime)
             {

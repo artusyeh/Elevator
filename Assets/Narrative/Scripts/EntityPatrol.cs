@@ -15,6 +15,9 @@ internal sealed class EntityPatrol
     float nextSurfaceProbe,recentTraversal;
     float crawlAfterStairs;
     bool riding,wasOnFlight;
+    float doorPose,doorReach;
+    bool committed;
+    internal bool CabinCapture=>Captured&&entity.CabinCapture;
     Vector3 liftPosition;
     string lastSurfaceAttack;
     int nextPoint;
@@ -102,7 +105,7 @@ internal sealed class EntityPatrol
         lastKnown=saved.lastKnown;
         patrolPause=saved.pause;
     }
-    internal string CaptureMotion=>corridor?.AboveFloor==true?corridor.CaptureMotion:recentTraversal>0?lastSurfaceAttack:
+    internal string CaptureMotion=>CabinCapture?"ElevatorIntrusion":corridor?.AboveFloor==true?corridor.CaptureMotion:recentTraversal>0?lastSurfaceAttack:
         Movement==HasshakuMove.ConfinedElevator?"ElevatorIntrusion":
         Movement is HasshakuMove.SpiderCrawl or HasshakuMove.FastSpiderCrawl or HasshakuMove.StaircaseChase
             or HasshakuMove.StaircaseEnter?"CrawlLunge":"CaptureAttack";
@@ -157,7 +160,14 @@ internal sealed class EntityPatrol
     internal void Tick(InteractionScanner player,bool protectedArea,float seconds,bool liftUnlocked=false)
     {
         if(entity==null||route.Length==0||Captured)return;
+        if(protectedArea&&committed)
+        {
+            if(lift!=null&&lift.ThresholdOccupant==entity.transform)lift.ThresholdOccupant=null;
+            doorPose=doorReach=0;committed=false;
+        }
         bool carAvailable=lift!=null&&!lift.Moving&&!lift.EmergencyHold&&lift.DoorAmount>.82f;
+        if(night==7&&!departing&&lift!=null&&!protectedArea&&
+            (committed||doorPose>0||State==Mode.Chasing)&&TryEnterLift(player,seconds))return;
         if(riding&&lift!=null)
         {
             entity.CarryWithLift(lift.cabin.position-liftPosition);
@@ -175,14 +185,25 @@ internal sealed class EntityPatrol
         previousPlayer=feet;
         bool stairArea=stairs.ContainsWorld(feet)||stairs.ContainsWorld(entity.Floor);
         bool playerInLift=lift!=null&&lift.IsInside(player.transform);
-        bool cabinChase=liftUnlocked&&carAvailable&&Mathf.Abs(feet.y-entity.Floor.y)<.50f;
+        bool cabinChase=(liftUnlocked||night==7)&&carAvailable&&Mathf.Abs(feet.y-entity.Floor.y)<.50f;
         protectedArea|=playerInLift&&!cabinChase;
+        if(night==6&&allowSurface&&surface==null&&!usedWall&&!protectedArea&&
+           State is Mode.Roaming or Mode.Investigating&&Time.time>=nextSurfaceProbe)
+        {
+            nextSurfaceProbe=Time.time+.22f;
+            Vector3 toward=State==Mode.Roaming?route[nextPoint]:lastKnown;
+            if(HasshakuSurfaceRoute.FindNear(entity.Floor,toward,HasshakuSurfaceRoute.Form.WallStraddle,1.15f,out surface))
+                usedWall=true;
+        }
         if(surface!=null)
         {
+            var before=entity.Floor;
             if(surface.Tick(entity,seconds))return;
+            bool landed=entity.Floor!=before;
             lastSurfaceAttack=surface.Kind==HasshakuSurfaceRoute.Form.Ceiling?"CeilingDrop":"WallInterception";
             surface=null;
             recentTraversal=2.1f;
+            if(landed)return;
         }
         else recentTraversal=Mathf.Max(0,recentTraversal-seconds);
         var distance=Vector3.Distance(feet,Position);
@@ -329,10 +350,10 @@ internal sealed class EntityPatrol
                     !playerInLift&&!riding&&distance>2.2f&&distance<6.4f&&Time.time>=nextSurfaceProbe)
                 {
                     nextSurfaceProbe=Time.time+.29f;
-                    if(!usedWall&&HasshakuSurfaceRoute.FindNear(entity.Floor,feet,HasshakuSurfaceRoute.Form.WallStraddle,1.38f,out surface))
-                    {usedWall=true;break;}
-                    if(!usedRoof&&HasshakuSurfaceRoute.FindNear(entity.Floor,feet,HasshakuSurfaceRoute.Form.Ceiling,1.74f,out surface))
-                    {usedRoof=true;break;}
+                    if(!usedWall&&HasshakuSurfaceRoute.FindNear(entity.Floor,feet,HasshakuSurfaceRoute.Form.WallStraddle,PursuitSpeed*MovementScale,out surface,chasing:true))
+                    {usedWall=true;surface.Tick(entity,seconds);break;}
+                    if(!usedRoof&&HasshakuSurfaceRoute.FindNear(entity.Floor,feet,HasshakuSurfaceRoute.Form.Ceiling,PursuitSpeed*MovementScale,out surface,chasing:true))
+                    {usedRoof=true;surface.Tick(entity,seconds);break;}
                 }
                 float burst=chase&&night>=6&&sight&&stateTime is >.38f and <.88f&&distance>2.6f?.75f:0;
                 pace=Mathf.MoveTowards(pace,(chase?PursuitSpeed+burst:2.3f)*MovementScale,Acceleration*seconds);
@@ -342,7 +363,7 @@ internal sealed class EntityPatrol
                     clearance<3.02f?HasshakuMove.HunchedSprint:HasshakuMove.FrenziedSprint:
                     clearance<2.50f&&night>=6?HasshakuMove.SpiderCrawl:HasshakuMove.Hunched;
                 if(riding||playerInLift&&cabinChase&&distance<1.58f)move=HasshakuMove.ConfinedElevator;
-                bool reaching=chase&&!protectedArea&&!(departing&&mounted)&&corridor?.Transitioning!=true&&
+                bool reaching=chase&&!(night==7&&playerInLift)&&!protectedArea&&!(departing&&mounted)&&corridor?.Transitioning!=true&&
                     Vector3.Distance(feet,Position)<CaptureReach&&
                     entity.CanReachPlayer(player,mounted?CaptureReach+.36f:CaptureReach,mounted);
                 captureTime=reaching?captureTime+seconds:0;
@@ -369,6 +390,82 @@ internal sealed class EntityPatrol
         }
 
         float distanceToLastKnown()=>Vector3.Distance(target,Position);
+    }
+
+    // Only follow a visible passenger at the actual landing. Never read a
+    // destination request, or pull the actor from elsewhere on the floor.
+    bool TryEnterLift(InteractionScanner player,float dt)
+    {
+        var cabin=lift.cabin;
+        var local=cabin.InverseTransformPoint(entity.Floor);
+        bool inside=lift.IsInside(player.transform);
+        bool sameLevel=Mathf.Abs(local.y)<.27f;
+        float gap=lift.ClearDoorWidth;
+        if(!sameLevel||!lift.CanAdmitEntity||!inside||gap<.25f)
+        {
+            if(lift.ThresholdOccupant==entity.transform)lift.ThresholdOccupant=null;
+            doorReach=doorPose=0;
+            committed=false;
+            return false;
+        }
+        bool mounted=corridor?.AboveFloor==true;
+        if(!committed&&doorPose<=0&&(!entity.CanSee(player,DetectionRange,92,mounted)||
+            local.z< -5.4f||Mathf.Abs(local.x)>2.15f))return false;
+        // Set down outside the lintel. Her inverted reach extends almost two
+        // metres ahead of the support point before her shoulders fold in.
+        const float approachZ=-1.96f;
+        var mark=cabin.TransformPoint(new Vector3(0,local.y,approachZ));
+        if(!committed&&(local.z<approachZ-.05f||Mathf.Abs(local.x)>.12f||mounted))
+        {
+            if(gap<1.02f)return false;
+            var side=cabin.TransformPoint(new Vector3(0,local.y,Mathf.Min(approachZ,local.z)));
+            bool aligning=Mathf.Abs(local.x)>.55f;
+            var goal=aligning?side:mark;
+            pace=Mathf.MoveTowards(pace,PursuitSpeed*MovementScale,Acceleration*dt);
+            bool landing=!aligning&&approachZ-local.z<=Mathf.Clamp(pace*.54f+.32f,1.25f,2.55f);
+            if(mounted&&corridor.Step(entity,goal,pace,dt,!landing,out _,doorway:landing))
+            {
+                if(landing)entity.BraceEntrance(cabin,dt);
+                return true;
+            }
+            return entity.Step(goal,pace,dt,move:HasshakuMove.FastSpiderCrawl);
+        }
+        var chest=player.transform.position+Vector3.up*1.19f;
+        var passenger=cabin.InverseTransformPoint(chest);
+        doorPose=local.z>.08f?1:Mathf.Min(1,doorPose+dt/.62f);
+        bool wide=gap>=1.06f;
+        if(!committed&&wide&&doorPose>=.34f)
+        {
+            if(Physics.SphereCast(cabin.TransformPoint(new Vector3(0,1.3f,-.94f)),.40f,cabin.forward,
+                out var obstruction,1.13f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&
+                !obstruction.transform.IsChildOf(player.transform))return false;
+            committed=true;
+            lift.ThresholdOccupant=entity.transform;
+        }
+        var at=entity.Floor;
+        if(committed)
+        {
+            float advance=Mathf.SmoothStep(.56f,1.32f,doorPose);
+            var approach=new Vector3(Mathf.Clamp(passenger.x*.38f,-.16f,.16f),local.y,
+                Mathf.Clamp(passenger.z-1.03f,.135f,.42f));
+            at=Vector3.MoveTowards(at,cabin.TransformPoint(approach),advance*dt);
+            // The existing landing doors see the body only after she has committed to crossing.
+            if(local.z>-.93f)lift.ThresholdOccupant=entity.transform;
+        }
+        float range=Vector3.Distance(at+Vector3.up*1.16f,chest);
+        bool lastReach=!wide&&!committed&&gap>=.32f&&range<1.48f&&Mathf.Abs(passenger.x)<gap*.45f;
+        bool contact=(committed&&local.z>.08f&&range<CaptureReach+.25f||lastReach)&&
+            entity.CanReachPlayer(player,lastReach?1.52f:CaptureReach+.32f);
+        doorReach=Mathf.MoveTowards(doorReach,contact?1:0,dt*(lastReach?4.3f:2.8f));
+        entity.CabinPose(cabin,at,chest,dt,lastReach?1:doorPose,doorReach,
+            wide?Mathf.Sin(doorPose*Mathf.PI):0);
+        if(contact&&doorReach>=.98f&&lift.ClearDoorWidth>=.30f&&!lift.Moving)
+        {
+            Captured=entity.CabinCapture=true;
+            lift.ThresholdOccupant=null;
+        }
+        if(!wide&&!committed&&!lastReach){doorReach=doorPose=0;return false;}
+        return true;
     }
 
     void BeginRetreat(Vector3 player)
@@ -460,7 +557,7 @@ internal sealed class EntityPatrol
             {
                 move=wasOnFlight&&(Movement==HasshakuMove.StaircaseChase||entity.StairEntryFinished)?
                     HasshakuMove.StaircaseChase:HasshakuMove.StaircaseEnter;
-                speed=Mathf.Min(speed,StairChaseSpeed)*(move==HasshakuMove.StaircaseEnter?.66f:1);
+                speed=Mathf.Min(speed,StairChaseSpeed);
             }
             else move=HasshakuMove.StaircaseTraversal;
         }
@@ -470,8 +567,9 @@ internal sealed class EntityPatrol
             if(stairRoute||crawlAfterStairs>0)move=HasshakuMove.FastSpiderCrawl;
         }
         wasOnFlight=flight&&inStairs;
+        bool nearStairs=stairRoute&&Mathf.Abs(local.z-9.56f)<Mathf.Max(1.1f,speed*.56f+.48f)&&local.x<1.32f;
         if(corridor!=null&&corridor.Step(entity,next,speed,dt,
-            !departing&&!inStairs&&!riding&&move!=HasshakuMove.ConfinedElevator,out bool moved))return moved;
+            !departing&&!inStairs&&!nearStairs&&!riding&&move!=HasshakuMove.ConfinedElevator,out bool moved))return moved;
         return entity.Step(next,speed,dt,onStairs:stairRoute||inStairs,move:move,
             anticipation:!stairRoute&&!inStairs&&move!=HasshakuMove.ConfinedElevator?anticipation:-1);
     }
@@ -524,6 +622,17 @@ internal sealed class EntityPatrol
     }
 
 #if UNITY_EDITOR
+    internal void PreviewCeilingApproach(Vector3 goal)
+    {
+        // This preview starts in the middle of a chase. Settle the production
+        // mount at the real ceiling before the first visible frame.
+        if(corridor==null)return;
+        for(int i=0;i<48;i++)
+        {
+            if(!corridor.Step(entity,goal,0,1f/30,true,out _)||!corridor.Transitioning)break;
+        }
+    }
+
     internal void PreviewState(Mode value,Vector3 at)
     {
         lastKnown=at;

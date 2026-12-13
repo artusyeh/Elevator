@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -18,6 +19,8 @@ public sealed class RoomAccessLock : MonoBehaviour,IInteractionTarget
     bool CanKnock=>locked&&(entrance==null||!entrance.open)&&StoryDirector.Active?.CanStartDialogue(ResidentDialogue)==true;
     public string InteractionPrompt=>CanKnock?"Knock":gate!=null&&!gate.open&&(entrance==null||!entrance.open)?"Open Gate First":locked?(BuildingKeys.Has(requiredKeyId)?"Unlock Door ":"Locked Door ")+roomNumber:entrance!=null?entrance.InteractionPrompt+" Door":"Unlocked "+roomNumber;
     public float InteractionRange=>2.2f;
+    internal Renderer GateLockRenderer() => gate?.leaf?.GetComponentsInChildren<Renderer>()
+        .FirstOrDefault(renderer=>renderer.name=="Gate Lock");
     internal bool CanKnockOnDoor=>chapterKnocks!=null||entrance==null||!entrance.open||gate!=null&&!gate.open;
     internal void BindKnock(params NightTwoInteraction[] interactions)=>chapterKnocks=interactions;
     internal void SetKnockFeedback(System.Func<string> feedback)=>knockFeedback=feedback;

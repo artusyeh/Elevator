@@ -288,6 +288,31 @@ MonoBehaviour:
     requirements: []
     completionStatus: 2
     onCompletion: []
+  - id: n2.cctv
+    time:
+    title: Check the CCTV feed
+    location: "1F \xB7 Security office"
+    description: Optional desk check. Use [E] on a powered monitor or the CCTV controls
+      to switch to another feed.
+    status: 3
+    reportReference:
+    reportSource: Day shift
+    requiredForCloseout: 0
+    checksInAnyOrder: 0
+    revealSignal:
+    prerequisiteTasks: []
+    requiredItems: []
+    requirements:
+    - id: view
+      interaction:
+        kind: 13
+        target: security.monitors
+        value:
+        checkCurrentStateOnEnter: 0
+      requiredSignals: []
+      actions: []
+    completionStatus: 2
+    onCompletion: []
   requests:
   - reference: N2-201
     time: 15:50

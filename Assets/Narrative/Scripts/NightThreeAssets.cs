@@ -24,6 +24,9 @@ public sealed class NightThreeAssets : ScriptableObject
             if(mesh==null){renderer.enabled=false;continue;}
             renderer.sharedMaterial=closeHair;
             renderer.sharedMesh=mesh;
+            // The imported walk bounds miss the head during the bowed, close-range attack.
+            renderer.updateWhenOffscreen=true;
+            renderer.allowOcclusionWhenDynamic=false;
         }
     }
 }

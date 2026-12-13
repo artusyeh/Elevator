@@ -1071,13 +1071,15 @@ internal sealed partial class LateNightScene : MonoBehaviour
         if(patrol.Captured)
         {
             var attack=patrol.CaptureMotion;
+            bool inCabin=patrol.CabinCapture;
+            if(inCabin){figure.transform.SetParent(null,true);figure=null;}
             var attacker=patrol.PresencePosition;
             var retry=story.CapturePursuitRetry();
             ClearPatrol();
             score.Cut();
             story.Dialogue.DropOptional();
             story.Presentation.ClearCinematicNotices();
-            story.LethalViolation("H01",retry,attackMotion:attack,attacker:attacker);
+            story.LethalViolation(inCabin?"E01":"H01",retry,attackMotion:attack,attacker:attacker);
         }
     }
 
@@ -1823,7 +1825,7 @@ internal sealed partial class LateNightScene : MonoBehaviour
         var form=wall?HasshakuSurfaceRoute.Form.WallStraddle:HasshakuSurfaceRoute.Form.Ceiling;
         Mark("patrol.checked");Mark("window.seen");Mark("phone.done");
         if(cameraOnly)Mark("camera.done");
-        foreach(int lane in wall?new[]{4,1}:new[]{2,1,3})
+        foreach(int lane in wall?new[]{4,5,7}:new[]{2,1,3})
         {
             if(!HasshakuSurfaceRoute.TryBuild(HasshakuSurfaceRoute.Lanes[lane],form,1.16f,out var route,preview:true))continue;
             Vector3 forward=(route.End-route.Start).normalized;

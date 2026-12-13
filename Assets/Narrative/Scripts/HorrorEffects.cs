@@ -310,7 +310,7 @@ internal sealed class HorrorEffects : MonoBehaviour
             PresentationUI.Text(hint,GameTypography.Current?.regular,"[Space] Skip",24,
                 new Color(.73f,.72f,.67f),TextAnchor.MiddleRight);
         }
-        if(variant.id=="C03"&&encounter?.id=="n4.dark"&&perspective==DeathCamera.FirstPerson)
+        if(variant.id=="C03"&&(encounter?.id=="n4.dark"||story.IsDevelopmentPreview&&story.state.night==4)&&perspective==DeathCamera.FirstPerson)
         {
             lastHallway=FindFirstObjectByType<LastHallway>(FindObjectsInactive.Include);
             if(lastHallway!=null)
@@ -318,9 +318,16 @@ internal sealed class HorrorEffects : MonoBehaviour
                 voice.spatialBlend=0;
                 lastHallway.Begin(cameraView,body,voice);
                 float duration=lastHallway.Duration;
+                float hallGround=playerVisual!=null?playerVisual.CinematicRig.position.y:0;
+                var hallFall=Resources.Load<AnimationClip>("Narrative/Deaths/Aki Fold");
                 for(float time=0;time<duration;time+=Mathf.Min(Time.unscaledDeltaTime,.12f))
                 {
                     if(SkippingDeath(previouslySeen))break;
+                    float beat=time/duration;
+                    if(playerVisual!=null&&hallFall!=null)
+                        playerVisual.SetKeyedDeath(default,Vector3.zero,false,hallGround,
+                            true,null,hallFall,Mathf.InverseLerp(.55f,.79f,beat));
+                    cinematicTime=beat;
                     lastHallway.Frame(time);
                     muffle.cutoffFrequency=Mathf.Lerp(18000,920,Mathf.SmoothStep(0,1,time/duration));
                     yield return null;
@@ -358,6 +365,8 @@ internal sealed class HorrorEffects : MonoBehaviour
             yield break;
         }
         tendrils=new ConsumptionTendrils(cameraView,scanner.transform);
+        var entangled=Resources.Load<AnimationClip>("Narrative/Deaths/Aki Entangled");
+        float floorHeight=playerVisual!=null?playerVisual.CinematicRig.position.y:0;
         if(perspective!=DeathCamera.FirstPerson)
         {
             playerVisual?.SetExternalDeathCamera(true);
@@ -383,7 +392,12 @@ internal sealed class HorrorEffects : MonoBehaviour
             float t=Mathf.Clamp01((time-intro)/(total-intro));
             float drop=Mathf.SmoothStep(0,1,Mathf.InverseLerp(profile.collapseWindow.x,profile.collapseWindow.y,t));
             float floorFall=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.57f,.88f,t));
-            if(playerVisual!=null)playerVisual.SetDeathPose(.70f*drop+.30f*floorFall);
+            if(playerVisual!=null)
+            {
+                if(entangled!=null)playerVisual.SetKeyedDeath(default,Vector3.zero,perspective!=DeathCamera.FirstPerson,
+                    floorHeight,true,null,entangled,t);
+                else playerVisual.SetDeathPose(.70f*drop+.30f*floorFall);
+            }
             if(playerVisual==null)
                 view.localPosition=eyePosition+Vector3.down*(Mathf.Min(1.39f,Mathf.Max(0,eyePosition.y-.21f))*(.65f*drop+.35f*floorFall));
             float shudder=Mathf.Sin(t*48)*.38f*Mathf.Sin(t*Mathf.PI)*GameOptions.Current.shake;
@@ -448,6 +462,18 @@ internal sealed class HorrorEffects : MonoBehaviour
 
     void LateUpdate()
     {
+        if((tendrils!=null||lastHallway!=null&&cinematicTime>.54f)&&playerVisual!=null&&deathCinematic==null&&cameraView!=null)
+        {
+            var start=cameraView.transform.position;
+            var target=playerVisual.CinematicEyes;
+            if(lastHallway!=null)target=Vector3.Lerp(start,target,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.54f,.63f,cinematicTime)));
+            target.y=Mathf.Max(target.y,playerVisual.CinematicRig.position.y+.16f);
+            var path=target-start;
+            if(path.sqrMagnitude>.00001f&&Physics.SphereCast(start,.105f,path.normalized,out var obstruction,path.magnitude,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&!obstruction.transform.IsChildOf(playerVisual.transform))
+                target=start+path.normalized*Mathf.Max(0,obstruction.distance-.015f);
+            cameraView.transform.position=target;
+        }
         if(tendrils!=null)tendrils.Animate(cinematicTime);
         deathCinematic?.FrameCamera();
     }

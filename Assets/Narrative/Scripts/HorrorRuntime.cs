@@ -372,13 +372,13 @@ internal sealed class HorrorRuntime
     internal bool DeathPlaying=>effects.CinematicRunning;
     internal void SkipDeath()=>effects.RequestSkip();
     internal void RetryDeath(){if(Dying&&!effects.CinematicRunning)Retry();}
-    internal bool PreviewDeath(string id,DeathCamera? cameraOverride)
+    internal bool PreviewDeath(string id,DeathCamera? cameraOverride,string attack=null)
     {
         if(Profile==null||!story.Running||story.Opening||Dying||InteractionScanner.Active==null)return false;
         if(id!=null&&(DeathVariants.Find(id,Profile)==null||
             (DeathVariants.Find(id,Profile).locations&DeathVariants.Where(story,InteractionScanner.Active))==0))return false;
         checkpoint=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Death preview");
-        Die(id,cameraOverride,true);
+        Die(id,cameraOverride,true,attack);
         return true;
     }
 #endif

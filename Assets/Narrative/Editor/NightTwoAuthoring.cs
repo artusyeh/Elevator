@@ -126,7 +126,14 @@ public static partial class ApartmentBuilder
                 "","Night rounds",Enumerable.Range(2,5).Select(f=>SignalCheck("floor"+f,"n2.patrol."+f)).ToArray(),Array.Empty<NarrativeAction>()),
             Job("n2.note","Deliver Mrs. Sato's note","2F · 201 → 5F · 503","Take Mrs. Sato's folded note to Yuri. She asked that it be kept near the door.",
                 "","Mrs. Sato",new[]{SignalCheck("take","n2.note.taken"),SignalCheck("deliver","n2.note.delivered")},Array.Empty<NarrativeAction>()),
-            new PhoneManagementData.Assignment{id="n2.report",title="End-of-shift report",location="Security office",description="Return any borrowed keys and submit the shift report.",completionStatus=PhoneManagementData.TaskStatus.Completed}
+            new PhoneManagementData.Assignment{id="n2.report",title="End-of-shift report",location="Security office",description="Return any borrowed keys and submit the shift report.",completionStatus=PhoneManagementData.TaskStatus.Completed},
+            new PhoneManagementData.Assignment
+            {
+                id="n2.cctv",title="Check the CCTV feed",location="1F · Security office",
+                description="Optional desk check. Use [E] on a powered monitor or the CCTV controls to switch to another feed.",
+                status=PhoneManagementData.TaskStatus.Pending,reportSource="Day shift",
+                requirements=new[]{CheckWork("view",Condition(StoryEventKind.CctvViewed,"security.monitors"))}
+            }
         };
         data.assignments.First(a=>a.id=="n2.protection").checksInAnyOrder=true;
         data.assignments.First(a=>a.id=="n2.patrol").checksInAnyOrder=true;

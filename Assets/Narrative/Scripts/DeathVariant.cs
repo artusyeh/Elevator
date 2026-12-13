@@ -132,7 +132,7 @@ public static class DeathVariants
             impactAt=.64f,impactResource=Slam,textureResource=Pressure,shadow=true,reserved=true,
             keys=new[]{K(0),K(.30f,x:.15f,pitch:10,reach:41),K(.60f,x:.97f,y:-.44f,roll:-62,reach:72,knees:44),K(.86f,x:2.1f,y:-.68f,roll:-88,reach:39,knees:34)}},
         new(){id="E01",title="Elevator Door Attack",encounter="n3.banging",eventPreview="N3-09",night=3,locations=DeathLocation.Lift,
-            camera=DeathCamera.FirstPerson,seconds=4.2f,impactAt=.65f,blackoutAt=.90f,impactResource=Bang,elevatorDoors=true,cutLights=true,blood=true,
+            camera=DeathCamera.FirstPerson,seconds=5.1f,impactAt=.27f,blackoutAt=.92f,impactResource=Bang,elevatorDoors=true,cutLights=true,blood=true,
             cameraOffset=new Vector3(.54f,1.43f,1.05f),keys=new[]{K(0),K(.20f,y:-.05f,z:.10f,pitch:7,reach:29,knees:14,twist:-13),
                 K(.42f,x:.08f,y:-.18f,z:-.12f,pitch:13,roll:-9,reach:62,knees:36,twist:-32,asymmetry:18,brace:.95f),
                 K(.57f,x:.11f,y:-.34f,z:-.20f,pitch:25,roll:-19,reach:54,knees:62,twist:-35,brace:.74f),
@@ -156,12 +156,12 @@ public static class DeathVariants
                 K(.59f,z:1.03f,y:-.24f,pitch:82,roll:30,reach:50,knees:73,twist:-17),
                 K(.77f,z:1.73f,y:-.33f,pitch:111,roll:32,reach:28,knees:57,asymmetry:-14),
                 K(.96f,z:2.14f,y:-.53f,pitch:103,roll:48,reach:12,knees:54)}},
-        new(){id="S02",title="Something on the Landing",locations=DeathLocation.Stairs,camera=DeathCamera.Fixed,seconds=3.3f,pool=true,
+        new(){id="S02",title="Something on the Landing",locations=DeathLocation.Stairs,camera=DeathCamera.FirstPerson,seconds=3.3f,pool=true,
             impactAt=.70f,impactResource=Thud,shadow=true,keys=new[]{K(0),K(.25f,pitch:9,reach:21),K(.48f,z:-.52f,y:.19f,pitch:-44,roll:17,reach:72,knees:38),K(.86f,z:-1.14f,y:-.62f,pitch:-91,roll:33,knees:42)}},
         new(){id="S03",title="The Empty Step",locations=DeathLocation.Stairs,camera=DeathCamera.FirstPerson,seconds=4.2f,reserved=true,
             impactResource=Metal,keys=new[]{K(0),K(.34f,z:.31f,pitch:19,reach:29),K(.64f,z:.57f,y:-.49f,pitch:63,reach:77,knees:61),K(.88f,z:.89f,y:-.72f,pitch:104,reach:29,knees:43)}},
         new(){id="C01",title="Do Not Turn Around",encounter="n2.steps",eventPreview="N2-09",night=2,locations=DeathLocation.Corridor,
-            camera=DeathCamera.FirstPerson,seconds=2.15f,impactAt=.39f,blackoutAt=.67f,impactResource=Metal,shadow=true,
+            camera=DeathCamera.FirstPerson,seconds=2.15f,impactAt=.39f,blackoutAt=.81f,impactResource=Metal,shadow=true,
             keys=new[]{K(0),K(.18f,z:.07f,roll:-9,arch:9,reach:34,asymmetry:-20),K(.36f,z:-.17f,pitch:-8,roll:-13,reach:62,asymmetry:22),
                 K(.56f,x:.13f,y:-.39f,pitch:24,roll:39,reach:48,knees:64,brace:.47f),K(.87f,y:-.61f,pitch:52,roll:72,knees:59)}},
         new(){id="C02",title="Do Not Look Up",encounter="n4.po",eventPreview="N4-11",night=4,locations=DeathLocation.Corridor,
@@ -195,8 +195,24 @@ public static class DeathVariants
             keys=new[]{K(0),K(.32f,z:-.12f,reach:35),K(.55f,y:-.22f,z:-.42f,pitch:-17,reach:61,knees:39),K(.76f,y:.31f,z:-.6f,pitch:-39,roll:25,reach:81,knees:65),K(.94f,y:-.61f,z:-.83f,pitch:-74,roll:51,knees:38)}},
         new(){id="H01",title="Chase Capture",encounter="n5.basement",eventPreview="N5-BASEMENT",night=5,
             locations=Open|DeathLocation.Stairs,camera=DeathCamera.FirstPerson,seconds=4.8f,
-            impactAt=.67f,impactResource=Metal,entityScore=true,shadow=true,
+            impactAt=.40f,impactResource=Metal,entityScore=true,shadow=true,
             keys=new[]{K(0),K(.25f,z:.21f,pitch:17,reach:35,knees:21),K(.52f,y:.17f,z:-.25f,pitch:-27,roll:-29,reach:76,knees:48),K(.84f,y:-.65f,z:-.83f,pitch:-82,roll:45,reach:27,knees:51)}}
+    };
+
+    internal static string FallClip(string id,string attack)=>id switch
+    {
+        "E01" or "E04"=>"Wall Slide",
+        "E03"=>"Mirror Recoil",
+        "S01" or "S02"=>"Stair Pitch",
+        "C01"=>"From Behind",
+        "G02"=>"Dragged",
+        "G06"=>"Entangled",
+        "O01" or "O02"=>"Desk Brace",
+        "C02"=>"Overhead",
+        "H01" when attack is "CeilingDrop" or "OverheadGrab"=>"Overhead",
+        "H01" when attack is "CrawlLunge" or "WallInterception"=>"Low Lunge",
+        "H01" or "A01" or "G05" or "O03"=>"Hit Back",
+        _=>"Fold"
     };
 
     internal static DeathVariant Find(string id,HorrorProfile profile=null)=>

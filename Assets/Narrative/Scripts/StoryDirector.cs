@@ -963,9 +963,11 @@ public sealed partial class StoryDirector : MonoBehaviour
     {
         if(Has(evidence.Signal))return;
         Emit(evidence.Signal);
+        if(evidence.Task=="n2.latch"&&!Has("n2.latch.inspect"))Emit("n2.latch.inspect");
         RequestSafeRetry("Maintenance photograph");
         Presentation.Notify(evidence.Task switch
         {
+            "n2.latch" => "Latch photo attached.",
             "n5.basement" when Has("n5.basement.checked")=>"Pump photo attached. Return to 1F.",
             "n5.basement"=>"Pump photo attached. Check the B1 main breaker, then return to 1F.",
             "n5.306"=>"Washer photo attached.",
@@ -1238,7 +1240,7 @@ public sealed partial class StoryDirector : MonoBehaviour
     }
 
     public bool StartHorrorPrototype(HorrorProfile profile,string id,Action onEnd=null)=>horror.TryPreview(profile,id,onEnd);
-    public bool PreviewDeathSequence(string id,DeathCamera? camera=null)=>horror.PreviewDeath(id,camera);
+    public bool PreviewDeathSequence(string id,DeathCamera? camera=null,string attack=null)=>horror.PreviewDeath(id,camera,attack);
     public string CurrentDeathSequence=>horror.SelectedDeath;
     public bool DeathSequencePlaying=>horror.DeathPlaying;
     public void SkipDeathSequence()=>horror.SkipDeath();

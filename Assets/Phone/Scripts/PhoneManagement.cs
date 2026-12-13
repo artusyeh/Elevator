@@ -53,7 +53,7 @@ public sealed class PhoneManagement : MonoBehaviour
         foreach(var evidence in MaintenancePhotography.For(story).Where(item=>item.Task==task.id))
         {
             bool attached=story.Has(evidence.Signal);
-            detailBody.text+="\n\n"+(attached?"Photo attached: ":"Photo required: ")+evidence.Label+".";
+            detailBody.text+="\n\n"+(attached?"Photo attached: ":evidence.Required?"Photo required: ":"Optional photo: ")+evidence.Label+".";
             if(!attached&&!string.IsNullOrEmpty(evidence.Instructions))detailBody.text+="\n"+evidence.Instructions;
         }
         var report=System.Array.Find(data.requests??System.Array.Empty<PhoneManagementData.Request>(),item=>item.reference==task.reportReference);

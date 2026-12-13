@@ -153,8 +153,11 @@ internal sealed class HallwayEntity : MonoBehaviour
     {
         var surfaceMove=ceilingCrawl?HasshakuMove.CeilingCrawl:HasshakuMove.WallStraddle;
         float stride=HasshakuMotion.Stride(surfaceMove)*transform.lossyScale.x;
-        var turn=Quaternion.LookRotation(Vector3.ProjectOnPlane(forward,normal),normal);
-        transform.rotation=Quaternion.RotateTowards(transform.rotation,turn,dt*285f);
+        var heading=Vector3.ProjectOnPlane(forward,normal);
+        if(heading.sqrMagnitude<.0001f)heading=Vector3.Cross(transform.right,normal);
+        if(heading.sqrMagnitude<.0001f)return;
+        var turn=Quaternion.LookRotation(heading,normal);
+        transform.rotation=Quaternion.RotateTowards(transform.rotation,turn,dt*(progress.HasValue?660f:285f));
         placement.PlaceOnSurface(support,normal);
         motion?.Sample(clip,dt,travel,progress.HasValue?0:stride,!progress.HasValue,progress);
         if(ceilingCrawl||wallStraddle)
@@ -162,6 +165,40 @@ internal sealed class HallwayEntity : MonoBehaviour
             Movement=surfaceMove;
             motion?.SurfaceContacts(ceilingCrawl,transform);
         }
+        else if(clip is "GroundToWall" or "WallToCeiling" or "CeilingToGround")
+            motion?.FitTransfer(floor,forward,hat);
+        motion?.KeepFeetBelowCeiling(floor);
+    }
+
+    internal void BraceEntrance(Transform cabin,float dt)
+    {
+        float alignment=Mathf.Clamp01((Vector3.Dot(transform.up,Vector3.up)+1)*.5f);
+        motion?.BraceEntrance(cabin,Mathf.Sin(alignment*Mathf.PI));
+    }
+
+    internal bool CabinCapture {get;set;}
+
+    internal void CabinPose(Transform cabin,Vector3 point,Vector3 target,float dt,float enter,float reach,float brace)
+    {
+        floor=point;
+        transform.rotation=Quaternion.RotateTowards(transform.rotation,cabin.rotation,245f*dt);
+        placement.PlaceOnSurface(floor,Vector3.up);
+        Movement=HasshakuMove.ConfinedElevator;
+        if(enter<1)motion?.Sample("ElevatorEntry",dt,position:enter);
+        else if(reach>0||CabinCapture)motion?.Sample("ElevatorIntrusion",dt,position:.13f+.56f*reach);
+        else motion?.Sample("ConfinedElevator",dt,loop:true);
+        // The sill lintel is lower than the cabin roof.
+        if(hat!=null)motion?.FitStandingBend(hat,cabin.position.y+2.01f,cabin.forward,18);
+        if(head!=null)
+        {
+            float depth=cabin.InverseTransformPoint(head.position).z;
+            float limit=Mathf.Clamp(cabin.InverseTransformPoint(target).z-.61f,-.15f,.60f);
+            transform.position-=cabin.forward*Mathf.Clamp(depth-limit,0,.62f);
+        }
+        var eyeLine=target+Vector3.up*(.30f*reach);
+        TurnFaceToward(eyeLine);
+        if(hat!=null)motion?.LowerWithPlantedFeet(Mathf.Max(0,hat.bounds.max.y-cabin.position.y-2.04f));
+        motion?.DoorContact(cabin,target,brace,reach);
     }
 
     internal void FinishSurface(Vector3 ground,Vector3 facing)
@@ -188,7 +225,8 @@ internal sealed class HallwayEntity : MonoBehaviour
         var offset=Vector3.ProjectOnPlane(goal-floor,Vector3.up);
         if(offset.sqrMagnitude<.00000001f)return false;
         var direction=offset.normalized;
-        if(onStairs||move is HasshakuMove.FrenziedSprint or HasshakuMove.HunchedSprint or HasshakuMove.FastSpiderCrawl)
+        bool stairChase=onStairs&&move is HasshakuMove.StaircaseEnter or HasshakuMove.StaircaseChase or HasshakuMove.FastSpiderCrawl;
+        if(!stairChase&&(onStairs||move is HasshakuMove.FrenziedSprint or HasshakuMove.HunchedSprint or HasshakuMove.FastSpiderCrawl))
             speed*=Mathf.Lerp(1f,onStairs?.40f:.52f,Mathf.InverseLerp(28f,100f,Vector3.Angle(transform.forward,direction)));
         float length=Mathf.Min(offset.magnitude,speed*dt);
         if(length<.0001f)return false;
@@ -203,8 +241,13 @@ internal sealed class HallwayEntity : MonoBehaviour
         }
         var next=floor+direction*length;
         float probe=onStairs?.39f:.34f;
-        if(!Physics.Raycast(next+Vector3.up*probe,Vector3.down,out var ground,onStairs?.79f:.72f,
-               Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)||ground.normal.y<.66f)return false;
+        bool Tread(Vector3 point,out RaycastHit hit)=>
+            Physics.Raycast(point+Vector3.up*probe,Vector3.down,out hit,onStairs?.79f:.72f,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&hit.normal.y>=.66f;
+        // At the shared tread/riser edge the mesh can return a vertical normal.
+        // Sample the sole either side without changing stride or bypassing the wall sweep.
+        if(!Tread(next,out var ground)&&(!onStairs||
+            !Tread(next+direction*.035f,out ground)&&!Tread(next-direction*.035f,out ground)))return false;
         next.y=ground.point.y;
         floor=next;
         AnimateStep(move,length,dt,playbackSpeed,onStairs,anticipation);

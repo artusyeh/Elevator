@@ -61,8 +61,36 @@ public sealed class HasshakuDevelopmentPreview : MonoBehaviour
     {
         var root=new GameObject("Monster animation preview");
         var runner=root.AddComponent<HasshakuDevelopmentPreview>();
-        if(story.DevelopmentEvent==PursuitEventId)runner.PlacePursuit(story,stage==1);
+        if(story.DevelopmentEvent==PursuitEventId&&stage is 2 or 3 or 4)runner.PlaceIntrusion(story,stage);
+        else if(story.DevelopmentEvent==PursuitEventId)runner.PlacePursuit(story,stage==1);
         else runner.Place(story);
+    }
+
+    public static bool LaunchIntrusion(int stage)
+    {
+        var story=StoryDirector.EnsureRuntime();
+        return story!=null&&!GameTransitions.Busy&&!story.FatalSequenceActive&&
+            story.StartDevelopmentPreview(7,PursuitEventId,stage,0,"work");
+    }
+
+    void PlaceIntrusion(StoryDirector story,int stage)
+    {
+        var lift=FindFirstObjectByType<ElevatorController>();
+        if(lift==null)return;
+        lift.RestoreAtFloor(4);
+        var cabin=lift.cabin;
+        start=cabin.TransformPoint(new Vector3(0,.04f,stage==4?.24f:-3.65f));
+        end=cabin.TransformPoint(new Vector3(.06f,.05f,1.16f));
+        NightTwoScene.PreviewAim(end,cabin.TransformPoint(new Vector3(0,1.29f,-1)));
+        figure=HallwayEntity.Spawn(transform,start,cabin.forward,true);
+        if(figure==null)return;
+        pursuit=new EntityPatrol(figure,new[]{start,end},7,lift,allowSurface:stage==3);
+        pursuit.PreviewState(EntityPatrol.Mode.Chasing,end);
+        if(stage==3)pursuit.PreviewCeilingApproach(end);
+        pursuitStory=story;
+        pursuitStarted=true;
+        pursuitCheckpoint=story.CaptureHorrorCheckpoint(null,System.Array.Empty<string>(),"Before elevator entry");
+        Status="Night 7 · cabin pursuit";
     }
 
     void PlacePursuit(StoryDirector story,bool descending)
@@ -107,9 +135,10 @@ public sealed class HasshakuDevelopmentPreview : MonoBehaviour
         if(!pursuit.Captured)return;
         var attack=pursuit.CaptureMotion;
         var point=pursuit.PresencePosition;
-        Destroy(figure.gameObject);
+        if(pursuit.CabinCapture)figure.transform.SetParent(null,true);
+        else Destroy(figure.gameObject);
         figure=null;
-        pursuitStory.LethalViolation("H01",pursuitCheckpoint,attack,point);
+        pursuitStory.LethalViolation(pursuit.CabinCapture?"E01":"H01",pursuitCheckpoint,attack,point);
     }
 
     void Place(StoryDirector story)

@@ -71,6 +71,7 @@ internal sealed partial class NightThreeScene
         figure.name="Hasshaku-sama · Night III";
         figure.transform.position=start;
         Face(figure.transform,start+facing);
+        if(alley)media.FitCloseHair(figure);
         if(tallInLobby||alley)
         {
             // The body still casts a shadow. The dense hair layers need only the visible pass here.
@@ -139,13 +140,26 @@ internal sealed partial class NightThreeScene
                 Vector3.Distance(item.transform.position,Junction+Vector3.up*2.6f)<7f)
             .OrderBy(item=>Vector3.Distance(item.transform.position,Junction+Vector3.up*2.6f)).FirstOrDefault();
         float practicalLevel=practical!=null?practical.intensity:0;
-        Action resetPractical=()=>{if(practical!=null)practical.intensity=practicalLevel;};
-        if(practical!=null)restore.Add(resetPractical);
+        // A narrow spill from the junction lamp picks out the cotton as she passes.
+        var spill=new GameObject("Junction lamp · crossing").AddComponent<Light>();
+        spill.transform.SetParent(transform);
+        spill.transform.position=Junction+new Vector3(-1.2f,4.7f,-2.9f);
+        spill.transform.LookAt(Junction+Vector3.up*2.4f);
+        spill.type=LightType.Spot;
+        spill.spotAngle=100;
+        spill.innerSpotAngle=55;
+        spill.range=7.4f;
+        spill.color=practical!=null?practical.color:new Color(.85f,.88f,1);
+        Action resetPractical=()=>{
+            if(practical!=null)practical.intensity=practicalLevel;
+            if(spill!=null)Destroy(spill.gameObject);
+        };
+        restore.Add(resetPractical);
         for(float t=0;t<crossingDuration;t+=Time.deltaTime)
         {
             var at=Vector3.Lerp(crossingEntry,crossingExit,t/crossingDuration);
-            figurePlacement.Place(at,true);
             StepFigure(at);
+            spill.intensity=3.3f*Mathf.SmoothStep(0,1,Mathf.Min(t,crossingDuration-t));
             if(practical!=null)
             {
                 float nearby=1-Mathf.InverseLerp(1.6f,5.4f,Vector3.Distance(at+Vector3.up*2.6f,practical.transform.position));
@@ -166,7 +180,6 @@ internal sealed partial class NightThreeScene
         for(float t=0;t<4;t+=Time.deltaTime)
         {
             var at=crossingExit+Vector3.right*t*.73f;
-            figurePlacement.Place(at,true);
             StepFigure(at);
             if(armed&&ThreatenAtPassage(ref warnedAt))yield break;
             if(t>.72f&&warnedAt<0&&!SawFigure(24,48))break;
@@ -183,8 +196,9 @@ internal sealed partial class NightThreeScene
         {
             float distance=Vector3.Distance(at,previous);
             previous=at;
-            if(locomotion==null)return;
-            locomotion.Sample("SlowWalk",Time.deltaTime,distance,1.8f*figure.transform.lossyScale.x,true);
+            if(locomotion==null){figurePlacement.Place(at,true);return;}
+            locomotion.Sample("SlowWalk",Time.deltaTime,distance,HasshakuMotion.Stride(HasshakuMove.Upright)*figure.transform.lossyScale.x,true);
+            figurePlacement.Place(at,true);
             locomotion.GroundContacts(HasshakuMove.Upright,distance);
         }
         if(figure!=null)Destroy(figure);

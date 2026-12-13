@@ -10,6 +10,8 @@ public sealed partial class NightDevelopmentWindow
     static readonly string[] DeathTypes={"All types","Collapse or fall","Physical force","Apparition or possession","Environmental trap","Surveillance"};
     static readonly string[] DeathAvailability={"All sequences","Story encounters","Random pool","Preview only"};
     int deathIndex,deathView,deathLocation,deathType,deathAvailability,randomLocation=3;
+    int capturePose;
+    static readonly string[] CaptureClips={"CaptureAttack","CrawlLunge","CeilingDrop","WallInterception"};
     bool waitingForDeathPreview;
     double deathPreviewExpires;
     string queuedDeath,deathStatus;
@@ -52,6 +54,9 @@ public sealed partial class NightDevelopmentWindow
             EditorGUILayout.LabelField("Duration",chosen.seconds.ToString("0.0")+" seconds");
         }
         deathView=EditorGUILayout.Popup("Camera",deathView,DeathViews);
+        if(chosen?.id=="H01")
+            capturePose=EditorGUILayout.Popup("Attack",capturePose,new[]{"Upright","Ground crawl","Ceiling","Wall"});
+        if(chosen?.id=="E01")EditorGUILayout.LabelField("Wall slide · rear handrail");
         if(!Application.isPlaying)
         {
             if(GUILayout.Button("Enter Play Mode"))EditorApplication.isPlaying=true;
@@ -176,9 +181,9 @@ public sealed partial class NightDevelopmentWindow
             }
         }
         float yaw=queuedLocation==DeathLocation.Alley?90:queuedLocation==DeathLocation.Office?40:0;
-        if(queuedLocation==DeathLocation.Lift)yaw=director.Binding("lift").elevator.cabin.eulerAngles.y;
+        if(queuedLocation==DeathLocation.Lift)yaw=director.Binding("lift").elevator.cabin.eulerAngles.y+(queuedDeath=="E03"?0:180);
         StoryDirector.Warp(position,new Vector3(0,yaw,0),Vector3.zero);
-        EndDeathSetup(director.PreviewDeathSequence(queuedDeath,queuedView)?
+        EndDeathSetup(director.PreviewDeathSequence(queuedDeath,queuedView,queuedDeath=="H01"?CaptureClips[capturePose]:queuedDeath=="E01"?"ElevatorIntrusion":null)?
             "Playing the production death sequence. Use Retry to check the checkpoint.":"This location does not support the selected death.");
     }
 

@@ -233,7 +233,9 @@ public sealed partial class NightDevelopmentWindow
             "Walk toward the damaged machine and listen as you pass.",beat:"arrival")).ToArray();
         var photography=new EventEntry("PHOTO-EVIDENCE","Maintenance photography",
             "Take a photo with the existing Camera app. Open Photos to check the evidence label.",
-            "",0,"work","Frame the first assignment","Aim away from the evidence","Frame the second assignment");
+            "",0,"work",night==2?
+                new[]{"Frame the washer","Aim away from the evidence","Frame the salt and paper","Frame the Room 201 latch"}:
+                new[]{"Frame the first assignment","Aim away from the evidence","Frame the second assignment"});
         var daily=new[]{new EventEntry("DESK-CHECK","Security desk and chair", "Use Aki's chair, the register, reception receiver, radio or CCTV.",
             "",0,"work","Start standing","Start seated","Visitor register","Radio and CCTV"),
             new EventEntry("SHIFT-REPORT","Submit the shift report", "Use the existing shift report and continue out of the building.",beat:"report")};
