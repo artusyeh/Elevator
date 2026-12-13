@@ -83,7 +83,7 @@ internal sealed partial class NightFiveScene
             Mark("basement.returned");
         if(Has("welfare.done")&&!Has("502.assigned"))
         {
-            story.Send("Supervisor","There was another report from vacant 502. I authorize an inspection. Check inside for signs that someone has been staying there and document what you find.",messageId:"n5.502.assignment");
+            story.Send("Supervisor","Someone called about 502 again. It's meant to be empty. I've cleared you to go in and have a look.",messageId:"n5.502.assignment");
             Mark("502.assigned");
         }
     }

@@ -296,8 +296,7 @@ internal sealed partial class LateNightCallbacks
         while(Feet.x>1.4f&&!story.FatalSequenceActive)yield return null;
         if(story.FatalSequenceActive)yield break;
         Mark("n5.502.payoff");
-        story.AddRecord("Voice beside Room 503","A familiar voice is calling from the blank wall between the doors beside 503. Photograph that wall with the phone camera.");
-        story.Presentation.Notify("Photograph the blank wall beside Room 503.");
+        story.AddRecord("Voice beside Room 503","I heard Yuri again after checking 502. It sounded like she was just past her own door.");
     }
     void Open502()
     {

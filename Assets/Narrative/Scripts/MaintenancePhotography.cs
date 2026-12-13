@@ -69,8 +69,8 @@ internal static class MaintenancePhotography
         new Evidence[]{
             new("n5.basement","twin booster pumps in B1",()=>Named("Twin Booster Pumps"),Vector3.up*.45f,after:"n5.basement.inspected",
                 instructions:"Use the Maintenance key to reach B1. Enter the water-pump room, inspect the twin booster pumps, then photograph both pump housings and the connecting pipes."),
-            new("n5.anomaly","blank wall between Rooms 503 and 505",()=>Named("Room 000"),Vector3.up*1.08f,after:"n5.502.payoff",
-                instructions:"After investigating 502, return to the 5F corridor. Face the blank wall between 503 and 505, raise the phone Camera, and take a photo of the doorway that appears. Lower the phone afterward. A photo of the physical doorway also counts."),
+            new("n5.anomaly","evidence from the corridor beside Room 503",()=>Named("Room 000"),Vector3.up*1.08f,after:"n5.502.payoff",
+                instructions:"Keep a clear picture of anything unusual you find near 503 for the report."),
             new("n5.lift","3F stairwell door",()=>Stair(3),Vector3.up*.92f,
                 instructions:"On 3F, stand in the corridor facing the stairwell doorway. Frame the door and its frame. This photo can be taken before or after the elevator-stop check."),
             new("n5.protection","salt line outside the 1F security office",()=>Named(ProtectiveSalt.OfficeLineName),Vector3.up*.025f,after:"n5.office.protected",

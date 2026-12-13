@@ -280,7 +280,7 @@ MonoBehaviour:
       pauseAfter: 0
       voice: {fileID: 0}
     - speaker: Aki
-      text: There's no door here... I should get a picture of this.
+      text: Yuri? Where are you?
       seconds: 0
       pauseAfter: 0
       voice: {fileID: 0}

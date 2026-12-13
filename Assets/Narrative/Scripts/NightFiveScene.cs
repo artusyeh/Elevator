@@ -216,6 +216,14 @@ internal sealed partial class NightFiveScene : MonoBehaviour
             return;
         }
         if(Time.time<quietUntil)return;
+        // The voice can draw Aki back even if the phone is already in her hand.
+        if(Has("502.payoff")&&!Has("doorway.done")&&!player.documentOpen&&!player.cutscenePlaying&&
+           !story.Dialogue.HasMandatory&&Mathf.Abs(Feet.y-Doorway.y)<.48f&&
+           Mathf.Abs(Feet.x)<1.48f&&Mathf.Abs(Feet.z-Doorway.z)<2.90f)
+        {
+            BeginEncounter("000",RoomZero());
+            return;
+        }
         if(player.documentOpen||player.cutscenePlaying||player.phoneOpen||story.Dialogue.HasMandatory)return;
 
         if(Feet.y< -2.45f&&Mathf.Abs(Feet.x)<1.1f&&Feet.z is >4.55f and <8.45f&&
@@ -223,9 +231,6 @@ internal sealed partial class NightFiveScene : MonoBehaviour
            Has("basement.checked")&&story.Has("photo.evidence.n5.basement"))&&
            (lift==null||!lift.IsInside(player.transform)))
             BeginEncounter("basement",BasementChase());
-        else if(Has("502.payoff")&&!Has("doorway.done")&&Mathf.Abs(Feet.y-Doorway.y)<.48f&&
-                Mathf.Abs(Feet.x)<1.25f&&Mathf.Abs(Feet.z-Doorway.z)<1.85f)
-            BeginEncounter("000",RoomZero());
         else if(Has("lift.walked")&&!Has("landing.ended")&&Feet.x< -2.4f&&Feet.z>10.1f&&Feet.y is >7.1f and <9.4f)
             BeginEncounter("stairs",RepeatLanding());
         else if(Has("welfare.done")&&!Has("wrong.number")&&Feet.y is >11.3f and <12.1f&&Feet.z is >3.2f and <5.65f)
@@ -640,26 +645,46 @@ internal sealed partial class NightFiveScene : MonoBehaviour
             }
         };
         var subject=image.AddComponent<PhoneCameraSubject>();
-        subject.Photographed+=()=>Mark("doorway.photographed");
+        subject.Photographed+=()=>
+        {
+            if(!Has("doorway.photographed"))Mark("doorway.photographed");
+        };
         string retry=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before finding Room 000",
             new Vector3(0,Doorway.y,Doorway.z+(Feet.z>=Doorway.z?2.05f:-2.05f)),Doorway);
         story.PlayDialogue("n5.room");
         Emit("Audio/Faint Breathing",Doorway+Vector3.up*1.20f+doorwayInto*.25f,.56f,5);
         var previous=Feet;
-        float seenAt=physicalPreview||Has("doorway.seen")?-2f:float.PositiveInfinity;
-        for(float time=0;Vector3.Distance(Feet,Doorway)<5.4f&&!story.FatalSequenceActive;time+=Time.deltaTime)
+        var cameraApp=player.GetComponentInChildren<PhoneCameraApp>(true);
+        float seenAt=Has("doorway.seen")?-2f:float.PositiveInfinity;
+        for(float time=0;Vector3.Distance(Feet,Doorway)<6.2f&&!story.FatalSequenceActive;time+=Time.deltaTime)
         {
-            var camera=player.GetComponentInChildren<PhoneControls>(true)?.applications;
-            var doorwaySight=Doorway+Vector3.up*1.02f-Eyes.position;
-            bool seeing=player.phoneOpen&&camera!=null&&camera.CurrentPage==PhoneApplications.Page.Camera&&
-                Vector3.Angle(Eyes.forward,doorwaySight)<42&&!Physics.Raycast(Eyes.position,doorwaySight.normalized,
-                    doorwaySight.magnitude,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
-            if(seeing&&float.IsPositiveInfinity(seenAt)){seenAt=time;Mark("doorway.seen");}
-            if(!physical.activeSelf&&time-seenAt>1.2f&&(!player.phoneOpen||physicalPreview))
+            bool usingCamera=cameraApp!=null&&cameraApp.IsLive&&cameraApp.ViewCamera!=null;
+            bool sawViewfinder=!float.IsPositiveInfinity(seenAt);
+            if(!physical.activeSelf&&usingCamera&&!sawViewfinder)
+            {
+                var view=cameraApp.ViewCamera;
+                var aim=Doorway-doorwayInto*.06f+Vector3.up*1.18f;
+                var frame=view.WorldToViewportPoint(aim);
+                if(Has("doorway.photographed")||(frame.z>0&&frame.x is >.06f and <.94f&&frame.y is >.06f and <.94f&&
+                    !PhoneCameraSubject.TryFindWorldOccluder(view,aim,view.cullingMask&~PhoneCameraSubject.Mask,out _)))
+                {
+                    seenAt=time;
+                    sawViewfinder=true;
+                    Mark("doorway.seen");
+                }
+            }
+            // Aki can find the door by following the voice in person. The camera
+            // still gets the first view when it is trained on the doorway.
+            if(!physical.activeSelf&&(physicalPreview||Has("doorway.physical")||
+                !usingCamera&&(sawViewfinder?time-seenAt>.35f:time>2.6f)))
             {
                 image.SetActive(false);
                 physical.SetActive(true);
-                Mark("doorway.physical");
+                if(!Has("doorway.physical"))
+                {
+                    Emit("Audio/Alley/Passage Metal 1",Doorway+Vector3.up*.95f,.43f,5.4f);
+                    Mark("doorway.physical");
+                }
                 Stage="Room 000 is physically present";
             }
             SwingRoomZero(hinge,leaf.GetComponent<BoxCollider>(),opened);

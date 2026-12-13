@@ -35,14 +35,14 @@ public static class LateCampaignCorrections
                 "n5.basement.assigned",new[]{"n5.basement.checked","n5.basement.inspected","photo.evidence.n5.basement",
                     "n5.basement.returned"},true));
             Upsert(Job("n5.vacant","Investigate vacant Room 502","5F · Room 502",
-                "Management has authorized entry. Open 502, inspect Yuri's bag inside, listen to the familiar voice, then return to the corridor.",
+                "Another complaint came in about 502. Management says I can go in and see if anyone's been staying there.",
                 "n5.502.assigned",new[]{"n5.502.payoff"}));
-            Upsert(Job("n5.anomaly","Photograph the wall beside 503","5F · Between Rooms 503 and 505",
-                "Yuri's voice came from the blank wall between 503 and the next door. Raise the phone Camera and photograph that wall. Lower the phone afterward and inspect what appears from the corridor.",
-                "n5.502.payoff",new[]{"n5.doorway.physical"}));
+            Upsert(Job("n5.anomaly","Follow up on the voice","5F · Near Room 503",
+                "That sounded like Yuri. It came from somewhere just past 503. I should see where it came from.",
+                "n5.502.payoff",new[]{"n5.doorway.physical"},source:"Aki"));
             var room=night.dialogue.entries.First(entry=>entry.id=="n5.room");
             room.lines=new[]{new DialogueLine{speaker="From down the hall",text="Aki? Over here."},
-                new DialogueLine{speaker="Aki",text="There's no door here... I should get a picture of this."}};
+                new DialogueLine{speaker="Aki",text="Yuri? Where are you?"}};
         }
         if(night.nightNumber==6)
             jobs.First(job=>job.id=="n6.office").description="Inspect the salt and paper charms outside the security office. After checking the corridor outside 503, return inside the office and check its reception window. Photograph the salt line from the lobby side.";
@@ -71,9 +71,9 @@ public static class LateCampaignCorrections
     }
 
     static PhoneManagementData.Assignment Job(string id,string title,string location,string description,
-        string reveal,string[] signals,bool anyOrder=false)=>new(){id=id,title=title,location=location,
+        string reveal,string[] signals,bool anyOrder=false,string source="Supervisor")=>new(){id=id,title=title,location=location,
         description=description,revealSignal=reveal,requiredForCloseout=true,checksInAnyOrder=anyOrder,
-        status=PhoneManagementData.TaskStatus.Pending,reportSource="Supervisor",requirements=Checks(signals)};
+        status=PhoneManagementData.TaskStatus.Pending,reportSource=source,requirements=Checks(signals)};
     static WorkRequirement[] Checks(params string[] signals)=>signals.Select(signal=>new WorkRequirement{
         id=signal,interaction=new StoryCondition{kind=StoryEventKind.Signal,target=signal}}).ToArray();
 }

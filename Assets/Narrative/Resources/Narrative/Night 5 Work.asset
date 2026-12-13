@@ -197,8 +197,8 @@ MonoBehaviour:
     time:
     title: Investigate vacant Room 502
     location: "5F \xB7 Room 502"
-    description: Management has authorized entry. Open 502, inspect Yuri's bag inside,
-      listen to the familiar voice, then return to the corridor.
+    description: Another complaint came in about 502. Management says I can go in
+      and see if anyone's been staying there.
     status: 3
     reportReference:
     reportSource: Supervisor
@@ -220,14 +220,13 @@ MonoBehaviour:
     onCompletion: []
   - id: n5.anomaly
     time:
-    title: Photograph the wall beside 503
-    location: "5F \xB7 Between Rooms 503 and 505"
-    description: Yuri's voice came from the blank wall between 503 and the next door.
-      Raise the phone Camera and photograph that wall. Lower the phone afterward
-      and inspect what appears from the corridor.
+    title: Follow up on the voice
+    location: "5F \xB7 Near Room 503"
+    description: That sounded like Yuri. It came from somewhere just past 503.
+      I should see where it came from.
     status: 3
     reportReference:
-    reportSource: Supervisor
+    reportSource: Aki
     requiredForCloseout: 1
     checksInAnyOrder: 0
     revealSignal: n5.502.payoff

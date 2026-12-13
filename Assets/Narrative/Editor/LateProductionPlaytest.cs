@@ -120,7 +120,10 @@ public static partial class NightOnePlaytest
         yield return Until(()=>Director.Has("n5.rotation.ended")&&lift.DoorsReady(5),"Night 5 emergency resumes travel",26);
         yield return KnockLate("503");
         yield return Until(()=>Director.Has("n5.welfare.done"),"Yuri's door can be checked by knocking",15);
+        yield return ChapterUse("Open vacant Room 502");
+        yield return ChapterUse("Examine the belongings in Room 502");
         Position(new Vector3(0,11.64f,6.37f));
+        yield return WaitChapterSignal("n5.502.payoff",35);
         var scan=InteractionScanner.Active;
         yield return Until(()=>GameObject.Find("Room 000 camera-only doorway")!=null,"Night 5 phone doorway",28);
         var doorway=GameObject.Find("Room 000 camera-only doorway").transform;
@@ -138,7 +141,9 @@ public static partial class NightOnePlaytest
         camera.RequestCapture();
         yield return Until(()=>Director.Has("n5.doorway.photographed"),"The real phone shutter captures Room 000",10);
         Phone.SetOpen(false);
-        Position(new Vector3(0,11.64f,1.49f));
+        yield return Until(()=>Director.Has("n5.doorway.physical"),"Room 000 stays after the phone is lowered",10);
+        Check(Director.Has("photo.evidence.n5.anomaly"),"The photograph is attached to the Night 5 task");
+        Position(new Vector3(0,11.64f,doorway.position.z-6.5f));
         yield return Until(()=>Director.Has("n5.doorway.done"),"Refusing the Room 000 lure is safe",20);
         yield return KnockLate("201");
         yield return WaitChapterSignal("n5.sato.done",45);
@@ -147,8 +152,6 @@ public static partial class NightOnePlaytest
             "The real protection assignment completes while ignoring the false basement order");
         yield return WalkCorridor(3);
         yield return WalkCorridor(5);
-        yield return ChapterUse("Open vacant Room 502");
-        yield return ChapterUse("Examine the belongings in Room 502");
         Position(new Vector3(3.30f,8.74f,5.37f));
         yield return Until(()=>GameObject.Find("Room 404 damage")!=null,"The actual Room 404 damage is available",19);
         yield return PhotographLateEvidence("n5.404",new Vector3(3.55f,8.74f,5.83f),GameObject.Find("Room 404 damage").transform.position);

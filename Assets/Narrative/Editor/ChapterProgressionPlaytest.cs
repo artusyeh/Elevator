@@ -157,6 +157,9 @@ public static partial class NightOnePlaytest
         yield return WaitStep("work",20);
         Check(Director.definition.management.assignments.Count(a=>a.requiredForCloseout)>=6,
             "Night 2 work assignments are loaded");
+        var monitor=UnityEngine.Object.FindFirstObjectByType<CctvSystem>().monitors.First(item=>item.Powered);
+        yield return ChapterUseObject(monitor,"Night 2 CCTV monitor");
+        Check(Status("n2.cctv")==PhoneManagementData.TaskStatus.Completed,"The CCTV check completes through the physical monitor");
         for(int floor=2;floor<=6;floor++)yield return WalkCorridor(floor);
         Check(Status("n2.patrol")==PhoneManagementData.TaskStatus.Completed,
             "All five residential floors were patrolled");
@@ -165,10 +168,13 @@ public static partial class NightOnePlaytest
         yield return Until(()=>Director.Has("n2.sato.met"),"Mrs. Sato conversation",30);
         yield return Until(()=>Director.Has("n2.sato.first.finished"),"Mrs. Sato finishes speaking",45);
         yield return .5f;
-        yield return ChapterUse("Inspect the latch");
+        var room201=UnityEngine.Object.FindObjectsByType<RoomAccessLock>(FindObjectsSortMode.None)
+            .Single(item=>item.roomNumber=="201");
+        var latch=room201.gate.leaf.GetComponentsInChildren<Renderer>().Single(item=>item.name=="Gate Lock");
+        yield return PhotographLateEvidence("n2.latch",new Vector3(-.70f,2.95f,2.28f),latch.bounds.center);
         yield return Until(()=>Director.Has("n2.latch.inspect"),"Latch inspection");
         Check(Status("n2.latch")==PhoneManagementData.TaskStatus.InProgress,
-            "Physical latch inspection advances the work record");
+            "Photographing the Room 201 latch advances the work record");
         var screwdriver=UnityEngine.Object.FindObjectsByType<KeyPickup>(FindObjectsSortMode.None)
             .First(item=>item.keyId=="Screwdriver");
         yield return ChapterUseObject(screwdriver,"Utility-room screwdriver");
@@ -180,6 +186,8 @@ public static partial class NightOnePlaytest
         yield return ChapterUse("Check the paper charm");
         Check(Status("n2.protection")==PhoneManagementData.TaskStatus.Completed,
             "Both physical protections were checked");
+        yield return PhotographLateEvidence("n2.protection",new Vector3(-.52f,2.95f,2.46f),
+            room201.transform.position+Vector3.up*.38f);
         Position(new Vector3(0,2.95f,6.5f));
         yield return ChapterUse("Check the corridor lights");
         Check(Status("n2.lights")==PhoneManagementData.TaskStatus.Completed,
@@ -196,12 +204,16 @@ public static partial class NightOnePlaytest
         var roomKey=UnityEngine.Object.FindObjectsByType<KeyPickup>(FindObjectsSortMode.None)
             .First(item=>item.keyId=="Room 306");
         yield return ChapterUseObject(roomKey,"Room 306 key");
+        Check(BuildingKeys.IsCollected("Room 306"),"The actual Room 306 key was borrowed");
         var laundry=UnityEngine.Object.FindObjectsByType<RoomAccessLock>(FindObjectsSortMode.None)
             .First(item=>item.roomNumber=="306");
         if(laundry.gate!=null&&!laundry.gate.open)
             yield return ChapterUseObject(laundry.gate,"Room 306 gate");
         yield return ChapterUseObject(laundry,"Room 306 door");
         yield return Until(()=>laundry.entrance.open,"Room 306 opens",10);
+        var washer=GameObject.Find("Room 306").transform.Cast<Transform>().Where(part=>part.name=="washing-machine")
+            .OrderBy(part=>Mathf.Abs(part.position.z-laundry.transform.position.z)).First();
+        yield return PhotographLateEvidence("n2.laundry",new Vector3(3.14f,5.85f,8.27f),washer.position+Vector3.up*.43f);
         yield return ChapterUse("Inspect the washing machine");
         yield return Until(()=>Director.Has("n2.washer.checked"),"Washing machine inspection",15);
         yield return ChapterUse("Unplug the washing machine");
@@ -220,9 +232,10 @@ public static partial class NightOnePlaytest
         foreach(var borrowed in UnityEngine.Object.FindObjectsByType<KeyPickup>(FindObjectsSortMode.None)
             .Where(item=>item.allowReturn&&BuildingKeys.IsCollected(item.keyId)).ToArray())
             yield return ChapterUseObject(borrowed,"Return "+borrowed.keyId);
+        Check(!UnityEngine.Object.FindObjectsByType<KeyPickup>(FindObjectsSortMode.None)
+            .Any(item=>item.allowReturn&&BuildingKeys.IsCollected(item.keyId))&&!BuildingKeys.IsCollected("Room 306"),
+            "All borrowed keys were returned");
         yield return WaitStep("report",65);
-        Check(Director.Has("n2.window.done")&&Director.Has("n2.po.done"),
-            "Office window impact and distant call completed during closeout");
         Position(new Vector3(-4.05f,.05f,3.1f));
         Phone.SetOpen(true);
         Phone.presentation.Tick(1);
@@ -232,6 +245,8 @@ public static partial class NightOnePlaytest
         report.reportInput.text="Checked 201, the second-floor light, and the washer in 306. Patrolled all floors and delivered Mrs. Sato's note.";
         report.SubmitReport();
         yield return WaitStep("leave",20);
+        Check(Director.Has("report.submitted")&&Status("n2.report")==PhoneManagementData.TaskStatus.Completed,
+            "The management app accepts the completed Night 2 report");
         Phone.SetOpen(false);
         UnityEngine.Object.FindObjectsByType<SceneEntrance>(FindObjectsSortMode.None)
             .First(e=>e.destination=="Alley").Travel();
