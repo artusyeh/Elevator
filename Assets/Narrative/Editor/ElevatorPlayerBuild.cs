@@ -8,7 +8,8 @@ using UnityEngine;
 
 public static class ElevatorPlayerBuild
 {
-    public const string Output="G:/Codex/Artifacts/The Elevator/Full Build/Elevator Horror.exe";
+    public static string Output=>Path.GetFullPath(Path.Combine(Application.dataPath,
+        "../Builds/Playtest/Elevator Horror.exe"));
 
     [MenuItem("Horror Game/Build/Full Game (Windows, Playtest Shortcuts)")]
     public static void Build()
@@ -27,7 +28,17 @@ public static class ElevatorPlayerBuild
         if(defines.Split(';').Contains(ApartmentShowcase.BuildDefine))
             throw new BuildFailedException("Remove the apartment-showcase define before building the full game.");
         string output=Environment.GetEnvironmentVariable("ELEVATOR_BUILD_OUTPUT");
-        if(string.IsNullOrWhiteSpace(output))output=Output;
+        if(string.IsNullOrWhiteSpace(output))
+        {
+            if(Application.isBatchMode)output=Output;
+            else
+            {
+                string directory=Path.GetDirectoryName(Output);
+                if(!Directory.Exists(directory))directory=Path.GetDirectoryName(Application.dataPath);
+                output=EditorUtility.SaveFilePanel("Save playtest build",directory,"Elevator Horror","exe");
+                if(string.IsNullOrWhiteSpace(output))return;
+            }
+        }
         output=Path.GetFullPath(output);
         Directory.CreateDirectory(Path.GetDirectoryName(output));
         var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
