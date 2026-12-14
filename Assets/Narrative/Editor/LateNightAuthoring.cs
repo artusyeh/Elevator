@@ -55,7 +55,7 @@ public static partial class ApartmentBuilder
             JobFor("record","Check the remote feed","1F · Security office","Check a live camera on your phone or at the CCTV desk. Before submitting the final report, photograph the intact salt line on the floor outside the security office, from the lobby side.","cctv.checked"),
             JobFor("sato","Check on Mrs. Sato","2F / Room 201","Knock at Room 201 and make sure Mrs. Sato is all right.","sato.done")
         }:new[]{
-            JobFor("patrol","Check the upper corridor","5F · Room 503","Inspect the corridor outside 503. There is no need to open the gate.","patrol.checked"),
+            JobFor("patrol","Check the upper corridor","5F · Room 503","Go to Room 503 on 5F. Face Yuri's gate from the hall and press E when 'Inspect the corridor outside 503' appears.","patrol.checked"),
             JobFor("office","Check the office protection","1F · Security office","Inspect the salt and paper charms at the office entrance, then check the reception window.","window.seen")
         };
         if(!last)

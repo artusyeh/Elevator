@@ -20,7 +20,7 @@ internal sealed partial class NightFiveScene
 
     void SwingRoomZero(Transform hinge,BoxCollider leaf,bool open)
     {
-        var rotation=Quaternion.RotateTowards(hinge.localRotation,Quaternion.Euler(0,open?102:0,0),95*Time.deltaTime);
+        var rotation=Quaternion.RotateTowards(hinge.localRotation,Quaternion.Euler(0,open?-89:0,0),95*Time.deltaTime);
         var world=hinge.parent.rotation*rotation;
         var centre=hinge.position+world*leaf.transform.localPosition;
         var body=player.GetComponent<CharacterController>();
@@ -33,22 +33,38 @@ internal sealed partial class NightFiveScene
     {
         // Reuse the actual middle zero from 503's painted number, including its wear,
         // colour, material, dimensions and mounting height. No replacement font.
+        var reference=yuriDoor!=null?yuriDoor.transform.position:Doorway;
         var source=FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(item=>
                 item.name=="Painted Number"&&item.enabled&&item.sharedMaterial?.mainTexture?.name=="503")
-            .OrderBy(item=>(item.transform.position-(yuriDoor.transform.position+Vector3.up*1.8f)).sqrMagnitude).FirstOrDefault();
-        if(source==null)return;
+            .OrderBy(item=>(item.transform.position-(reference+Vector3.up*1.8f)).sqrMagnitude).FirstOrDefault();
+        if(source==null)
+        {
+            var original=yuriDoor!=null?yuriDoor.GetComponentsInChildren<TextMesh>(true)
+                .FirstOrDefault(label=>label.text.Trim()=="503"):null;
+            var number=original!=null?Instantiate(original,parent,false):new GameObject().AddComponent<TextMesh>();
+            number.name="Painted 000 fallback";
+            number.transform.SetParent(parent,false);
+            number.transform.SetLocalPositionAndRotation(new Vector3(0,1.79f,-.046f),Quaternion.identity);
+            number.text="000";
+            number.anchor=TextAnchor.MiddleCenter;
+            number.fontSize=48;
+            number.characterSize=.014f;
+            number.color=new Color(.71f,.66f,.54f);
+            return;
+        }
         numberPaint??=new Material(source.sharedMaterial);
         numberPaint.mainTextureScale=new Vector2(source.sharedMaterial.mainTextureScale.x/3,source.sharedMaterial.mainTextureScale.y);
         numberPaint.mainTextureOffset=source.sharedMaterial.mainTextureOffset+new Vector2(source.sharedMaterial.mainTextureScale.x/3,0);
         var filter=source.GetComponent<MeshFilter>();
         float width=filter.sharedMesh.bounds.size.x*source.transform.lossyScale.x;
-        float height=source.bounds.center.y-yuriDoor.transform.position.y;
+        float height=source.bounds.center.y-reference.y;
         for(int i=0;i<3;i++)
         {
             var digit=Instantiate(source.gameObject,parent,false);
             digit.name="Painted 000 digit "+i;
             digit.transform.localPosition=new Vector3((i-1)*width/3,height,-.046f);
-            digit.transform.localRotation=Quaternion.Inverse(yuriDoor.transform.rotation)*source.transform.rotation;
+            var originalRotation=yuriDoor!=null?yuriDoor.transform.rotation:parent.rotation;
+            digit.transform.localRotation=Quaternion.Inverse(originalRotation)*source.transform.rotation;
             var scale=source.transform.lossyScale;scale.x/=3;
             digit.transform.localScale=scale;
             digit.GetComponent<MeshRenderer>().sharedMaterial=numberPaint;
@@ -83,8 +99,8 @@ internal sealed partial class NightFiveScene
             Mark("basement.returned");
         if(Has("welfare.done")&&!Has("502.assigned"))
         {
-            story.Send("Supervisor","Someone called about 502 again. It's meant to be empty. I've cleared you to go in and have a look.",messageId:"n5.502.assignment");
             Mark("502.assigned");
+            story.Send("Supervisor","Someone called about 502 again. It's meant to be empty, but I've unlocked it. Go in and see if anyone's left anything.",messageId:"n5.502.assignment");
         }
     }
 

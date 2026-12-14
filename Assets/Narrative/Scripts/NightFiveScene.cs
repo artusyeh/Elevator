@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -9,8 +10,10 @@ internal sealed partial class NightFiveScene : MonoBehaviour
     // B1's main corridor is x=0, between its electrical and pump rooms.
     static readonly Vector3 BasementBend=new(0,-2.88f,9.54f);
     static readonly Vector3 BasementStair=new(-2.16f,-2.88f,9.54f);
-    Vector3 Doorway=new(-1.46f,11.64f,6.19f);
+    Vector3 Doorway=new(-1.96f,11.60f,6.19f);
     Vector3 doorwayInto=Vector3.left;
+    Transform doorwayCorridor;
+    readonly List<(Collider collider,Renderer renderer,bool visible)> roomZeroWallSections=new();
     StoryDirector story;
     InteractionScanner player;
     ElevatorController lift;
@@ -26,7 +29,7 @@ internal sealed partial class NightFiveScene : MonoBehaviour
     int lastStop,inspectionDestination;
     GameObject impossibleDoor,ordinaryLandingSign,basementPassenger;
     GameObject lowerLanding;
-    Material doorMaterial;
+    Material doorMaterial,roomZeroDark,stormNoteMaterial;
     ApartmentMirror anomalousMirror;
     Func<Action> ordinaryReflection;
     GameObject reflectionOccupant;
@@ -108,14 +111,7 @@ internal sealed partial class NightFiveScene : MonoBehaviour
                 ()=>{officeCharm.SetActive(true);Mark("charm.placed");FinishProtection();});
         }
         BindAdditionalWork();
-        var desk=story.Binding("office.door")?.transform;
-        if(desk!=null)
-            Target("Review the storm damage note",desk.position+Vector3.left*.66f+Vector3.up*1.34f,
-                ()=>story.Working&&!NarrativeWork.Finished(story.state,"n5.storm"),()=>{
-                    if(!Has("storm.checked"))
-                        story.AddRecord("Storm damage · Alley","The vending machine fell into the roadway during the storm. Damage photographed by the daytime staff. Keep the side of the street clear.");
-                    Mark("storm.checked");
-                });
+        PlaceStormDamageNote();
         var breaker=GameObject.Find("Main Breaker");
         if(breaker!=null)
         {
@@ -138,15 +134,55 @@ internal sealed partial class NightFiveScene : MonoBehaviour
         for(int floor=2;floor<=6;floor++)if(Has("lift.stop."+floor))lastStop=floor;
     }
 
+    void PlaceStormDamageNote()
+    {
+        var desk=GameObject.Find("Management Desk");
+        var register=FindFirstObjectByType<VisitorRegisterBook>();
+        var print=Resources.Load<Texture2D>("Narrative/Storm Damage Note");
+        if(desk==null||register==null||print==null)return;
+        var surfaces=desk.GetComponentsInChildren<Renderer>();
+        if(surfaces.Length==0)return;
+        var desktop=surfaces[0].bounds;
+        foreach(var surface in surfaces)desktop.Encapsulate(surface.bounds);
+        var at=register.transform.position+new Vector3(-.22f,0,.32f);
+        at.x=Mathf.Clamp(at.x,desktop.min.x+.13f,desktop.max.x-.13f);
+        at.z=Mathf.Clamp(at.z,desktop.min.z+.13f,desktop.max.z-.13f);
+        at.y=desktop.max.y+.001f;
+
+        var paper=GameObject.CreatePrimitive(PrimitiveType.Quad);
+        paper.name="Storm damage note";
+        paper.transform.SetParent(transform,false);
+        paper.transform.SetPositionAndRotation(at,Quaternion.Euler(90,register.transform.eulerAngles.y+5,0));
+        paper.transform.localScale=new Vector3(.16f,.22f,1);
+        var collider=paper.GetComponent<Collider>();
+        collider.enabled=false;
+        Destroy(collider);
+        stormNoteMaterial=new Material(Shader.Find("Universal Render Pipeline/Lit")){name="Storm damage note ink"};
+        stormNoteMaterial.SetTexture("_BaseMap",print);
+        stormNoteMaterial.SetFloat("_Smoothness",.14f);
+        var renderer=paper.GetComponent<MeshRenderer>();
+        renderer.sharedMaterial=stormNoteMaterial;
+        renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+
+        var check=Target("Review the storm damage note",at+Vector3.up*.014f,
+            ()=>story.Working&&!NarrativeWork.Finished(story.state,"n5.storm"),()=>
+            {
+                if(!Has("storm.checked"))
+                    story.AddRecord("Storm damage · Alley","The vending machine fell into the roadway during the storm. The day crew photographed the damage. Keep the side of the street clear.");
+                Mark("storm.checked");
+            });
+        check.GetComponent<BoxCollider>().size=new Vector3(.16f,.032f,.22f);
+    }
+
     void FindRoomZeroWall()
     {
-        float y=11.64f;
+        float y=4*ElevatorController.FloorHeight;
         float z=yuriDoor!=null?yuriDoor.transform.position.z:5.05f;
         var neighbours=FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(item=>
             item.name=="Apartment Door"&&item.position.x< -1.4f&&Mathf.Abs(item.position.y-y)<.25f&&item.position.z>z+.6f)
             .OrderBy(item=>item.position.z).ToArray();
         float centreZ=neighbours.Length>0?(z+neighbours[0].position.z)*.5f:z+1.575f;
-        Doorway=new Vector3(-1.57f,y,centreZ);
+        Doorway=new Vector3(-1.96f,y,centreZ);
         // Centre the supernatural door in the blank bay, clear of both existing entrances.
         foreach(float offset in new[]{0f,.08f,-.08f,.16f,-.16f})
         {
@@ -156,14 +192,26 @@ internal sealed partial class NightFiveScene : MonoBehaviour
                Mathf.Abs(right.distance-middle.distance)>.06f||Mathf.Abs(left.distance-middle.distance)>.06f)
                 continue;
             if(Mathf.Abs(centre.z-z)<1.28f||neighbours.Any(item=>Mathf.Abs(item.position.z-centre.z)<1.28f))continue;
-            Doorway=new Vector3(middle.point.x,y,middle.point.z)+middle.normal*.43f;
+            Doorway=new Vector3(middle.point.x,y,middle.point.z)+middle.normal*.048f;
             doorwayInto=-middle.normal;
+            doorwayCorridor=middle.transform.parent;
             return;
         }
 
-        bool Wall(Vector3 from,out RaycastHit hit)=>Physics.Raycast(from,Vector3.left,out hit,2.4f,
-            Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&hit.normal.x>.90f&&
-            hit.collider.GetComponentInParent<RoomAccessLock>()==null;
+        if(Wall(new Vector3(0,y+1.15f,centreZ),out var fallback))
+        {
+            Doorway=new Vector3(fallback.point.x,y,centreZ)+fallback.normal*.048f;
+            doorwayInto=-fallback.normal;
+            doorwayCorridor=fallback.transform.parent;
+        }
+
+        bool Wall(Vector3 from,out RaycastHit hit)
+        {
+            hit=Physics.RaycastAll(from,Vector3.left,2.4f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
+                .Where(item=>item.normal.x>.90f&&(item.collider.name is "Plaster Wall" or "Tiled Wall"))
+                .OrderBy(item=>item.distance).FirstOrDefault();
+            return hit.collider!=null;
+        }
     }
 
     GameObject officeSalt;
@@ -608,41 +656,50 @@ internal sealed partial class NightFiveScene : MonoBehaviour
         var image=new GameObject("Room 000 camera-only doorway");
         image.transform.SetParent(world.transform,false);
         doorMaterial??=new Material(Shader.Find("Universal Render Pipeline/Lit")){color=new Color(.12f,.085f,.057f)};
-        Panel("Left jamb",new Vector3(-.55f,1.1f,0),new Vector3(.09f,2.2f,.09f));
-        Panel("Right jamb",new Vector3(.55f,1.1f,0),new Vector3(.09f,2.2f,.09f));
-        Panel("Door head",new Vector3(0,2.19f,0),new Vector3(1.18f,.09f,.11f));
-        var dark=Panel("Back of the recess",new Vector3(0,1.09f,.28f),new Vector3(1.1f,2.18f,.02f));
-        var black=new Material(doorMaterial){color=new Color(.011f,.012f,.012f)};
-        dark.GetComponent<MeshRenderer>().sharedMaterial=black;
+        roomZeroDark??=new Material(doorMaterial){color=new Color(.011f,.012f,.012f)};
+        var finishes=yuriDoor!=null?yuriDoor.GetComponentsInChildren<MeshRenderer>(true):Array.Empty<MeshRenderer>();
+        var timber=finishes.FirstOrDefault(item=>item.name=="Door Leaf")?.sharedMaterial??doorMaterial;
+        var frameFinish=finishes.FirstOrDefault(item=>item.name=="Door Jamb")?.sharedMaterial??timber;
+        var metal=finishes.FirstOrDefault(item=>item.name=="Door Handle")?.sharedMaterial??frameFinish;
+        foreach(float side in new[]{-1f,1f})
+        {
+            Panel("Jamb",image.transform,new Vector3(side*.51f,1.075f,.068f),new Vector3(.085f,2.15f,.22f),frameFinish);
+            Panel("Recess side",image.transform,new Vector3(side*.52f,1.075f,.615f),new Vector3(.04f,2.15f,.95f),roomZeroDark);
+        }
+        Panel("Lintel",image.transform,new Vector3(0,2.16f,.068f),new Vector3(1.10f,.10f,.22f),frameFinish);
+        Panel("Threshold",image.transform,new Vector3(0,.009f,.08f),new Vector3(1.03f,.018f,.21f),metal);
+        Panel("Recess floor",image.transform,new Vector3(0,.006f,.62f),new Vector3(1.03f,.012f,.95f),roomZeroDark);
+        Panel("Recess ceiling",image.transform,new Vector3(0,2.11f,.62f),new Vector3(1.03f,.03f,.95f),roomZeroDark);
+        Panel("Back of the recess",image.transform,new Vector3(0,1.055f,1.08f),new Vector3(1.06f,2.11f,.03f),roomZeroDark);
+        var imageHinge=new GameObject("Room 000 hinge").transform;
+        imageHinge.SetParent(image.transform,false);
+        imageHinge.localPosition=new Vector3(-.467f,0,-.017f);
+        var imageLeaf=Panel("Room 000 door",imageHinge,new Vector3(.467f,1.055f,0),new Vector3(.934f,2.068f,.055f),timber);
+        Panel("Lock plate",imageHinge,new Vector3(.821f,1.01f,-.035f),new Vector3(.064f,.18f,.018f),metal);
+        Panel("Latch handle",imageHinge,new Vector3(.779f,1.04f,-.060f),new Vector3(.115f,.019f,.034f),metal);
+        Panel("Kick plate",imageHinge,new Vector3(.467f,.142f,-.031f),new Vector3(.77f,.155f,.009f),metal);
         RoomZeroNumber(image.transform);
+        foreach(var number in image.transform.Cast<Transform>().Where(item=>item.name.StartsWith("Painted 000")).ToArray())
+            number.SetParent(imageHinge,true);
         var physical=Instantiate(image,world.transform,false);
         physical.name="Room 000 physical doorway";
         physical.SetActive(false);
-        foreach(var frame in physical.GetComponentsInChildren<BoxCollider>(true))
-            if(frame.name!="Back of the recess")frame.enabled=true;
-        var hinge=new GameObject("Room 000 hinge").transform;
-        hinge.SetParent(physical.transform,false);
-        hinge.localPosition=new Vector3(-.48f,0,-.015f);
-        var leaf=GameObject.CreatePrimitive(PrimitiveType.Cube);
-        leaf.name="Room 000 door";
-        leaf.transform.SetParent(hinge,false);
-        leaf.transform.localPosition=new Vector3(.48f,1.04f,0);
-        leaf.transform.localScale=new Vector3(.97f,2.09f,.055f);
-        leaf.GetComponent<MeshRenderer>().sharedMaterial=doorMaterial;
-        foreach(Transform number in physical.transform.Cast<Transform>().Where(item=>item.name.StartsWith("Painted 000")).ToArray())
-            number.SetParent(leaf.transform,true);
-        var control=leaf.AddComponent<NightTwoInteraction>();
+        var hinge=physical.transform.Find(imageHinge.name);
+        var leaf=hinge.Find(imageLeaf.name).GetComponent<BoxCollider>();
+        foreach(var collider in physical.GetComponentsInChildren<BoxCollider>(true))
+            collider.enabled=collider==leaf||collider.name is "Jamb" or "Lintel" or "Back of the recess";
+        var interact=new GameObject("Room 000 door interaction",typeof(BoxCollider));
+        interact.transform.SetParent(hinge,false);
+        interact.transform.localPosition=new Vector3(.467f,1.06f,-.053f);
+        interact.GetComponent<BoxCollider>().size=new Vector3(.90f,1.91f,.040f);
+        var control=interact.AddComponent<NightTwoInteraction>();
         bool opened=false;
+        bool openingCuePlayed=false;
         control.ContextPrompt=()=>opened?"Close Room 000":"Open Room 000";
         control.Action=()=>
         {
             opened=!opened;
             DoorInteractionAudio.Play(hinge,opened?DoorSound.Open:DoorSound.Closed);
-            if(opened)
-            {
-                PlayerFearAudio.React(PlayerFearAudio.Reaction.Jumpscare,PlayerFearAudio.Context.RoomZero);
-                story.CloseScare(CloseRangeScares.Shot.Door,Doorway-doorwayInto*.09f+Vector3.up*1.38f);
-            }
         };
         var subject=image.AddComponent<PhoneCameraSubject>();
         subject.Photographed+=()=>
@@ -680,6 +737,11 @@ internal sealed partial class NightFiveScene : MonoBehaviour
             {
                 image.SetActive(false);
                 physical.SetActive(true);
+                HorrorDoorway.OpenCorridorWall(world.transform,doorwayCorridor,Doorway,.48f,2.12f,roomZeroWallSections);
+                var roomBehind=GameObject.Find("Room 503");
+                if(roomBehind!=null)
+                    HorrorDoorway.OpenCorridorWall(world.transform,roomBehind.transform,Doorway+doorwayInto*.55f,
+                        .48f,2.12f,roomZeroWallSections,halfDepth:.64f);
                 if(!Has("doorway.physical"))
                 {
                     Emit("Audio/Alley/Passage Metal 1",Doorway+Vector3.up*.95f,.43f,5.4f);
@@ -687,35 +749,53 @@ internal sealed partial class NightFiveScene : MonoBehaviour
                 }
                 Stage="Room 000 is physically present";
             }
-            SwingRoomZero(hinge,leaf.GetComponent<BoxCollider>(),opened);
+            SwingRoomZero(hinge,leaf,opened);
+            float swing=Quaternion.Angle(hinge.localRotation,Quaternion.identity);
+            if(opened&&!openingCuePlayed&&swing>42f)
+            {
+                openingCuePlayed=true;
+                PlayerFearAudio.React(PlayerFearAudio.Reaction.Jumpscare,PlayerFearAudio.Context.RoomZero);
+                var inside=Doorway+doorwayInto*.61f+Vector3.up*1.33f;
+                Emit("Audio/Faint Breathing",inside,.74f,7);
+                story.CloseScare(CloseRangeScares.Shot.Door,inside);
+            }
             var last=world.transform.InverseTransformPoint(previous+Vector3.up*.80f);
             var point=world.transform.InverseTransformPoint(Feet+Vector3.up*.80f);
-            if(physical.activeSelf&&opened&&Quaternion.Angle(hinge.localRotation,Quaternion.identity)>62f&&
-               HorrorDoorway.CrossedThreshold(last,point,new Vector3(0,1.05f,.06f),new Vector3(.89f,2.05f,.15f)))
+            if(physical.activeSelf&&opened&&swing>62f&&
+               HorrorDoorway.CrossedThreshold(last,point,new Vector3(0,1.05f,.085f),new Vector3(.86f,2.05f,.15f)))
             {
-                Destroy(world);
-                Destroy(black);
+                ClearRoomZero();
                 story.LethalViolation("G06",retry);
                 yield break;
             }
             previous=Feet;
             yield return null;
         }
-        Destroy(world);
-        Destroy(black);
+        ClearRoomZero();
         if(Has("doorway.physical")&&story.Has("photo.evidence.n5.anomaly"))Mark("doorway.done");
 
-        GameObject Panel(string title,Vector3 local,Vector3 scale)
+        GameObject Panel(string title,Transform parent,Vector3 local,Vector3 scale,Material finish)
         {
             var item=GameObject.CreatePrimitive(PrimitiveType.Cube);
             item.name=title;
-            item.transform.SetParent(image.transform,false);
+            item.transform.SetParent(parent,false);
             item.transform.localPosition=local;
             item.transform.localScale=scale;
-            item.GetComponent<MeshRenderer>().sharedMaterial=doorMaterial;
+            item.GetComponent<MeshRenderer>().sharedMaterial=finish;
             item.GetComponent<Collider>().enabled=false;
             return item;
         }
+    }
+
+    void ClearRoomZero()
+    {
+        if(impossibleDoor!=null)
+        {
+            impossibleDoor.SetActive(false);
+            Destroy(impossibleDoor);
+            impossibleDoor=null;
+        }
+        HorrorDoorway.RestoreCorridorWall(roomZeroWallSections);
     }
 
     IEnumerator RepeatLanding()
@@ -751,7 +831,9 @@ internal sealed partial class NightFiveScene : MonoBehaviour
             item.enabled&&item.transform.position.y-sill.y is >.35f and <2.55f).Select(item=>item.transform).ToArray();
         if(plates.Length<2){Mark("wrong.number");yield break;}
         var yuriPlate=plates.OrderBy(item=>(item.position-(sill+Vector3.up*1.45f)).sqrMagnitude).First();
-        var at=plates.Where(item=>item!=yuriPlate).OrderBy(item=>(item.position-yuriPlate.position).sqrMagnitude).First();
+        var at=plates.Where(item=>item!=yuriPlate&&item.GetComponent<Renderer>().sharedMaterial?.mainTexture?.name!="502")
+            .OrderBy(item=>(item.position-yuriPlate.position).sqrMagnitude).FirstOrDefault();
+        if(at==null){Mark("wrong.number");yield break;}
         var wrong=Instantiate(yuriPlate.gameObject,at.parent,false);
         duplicatedPlate=wrong;
         wrong.name="Duplicated Room 503 number";
@@ -814,7 +896,7 @@ internal sealed partial class NightFiveScene : MonoBehaviour
             if(lift.EmergencyHold){lift.SetCinematicDoors(null);lift.ResumeAtNearestLanding();}
         }
         if(stormDoor!=null)stormDoor.MaintenanceClosure=false;
-        if(impossibleDoor!=null)Destroy(impossibleDoor);
+        ClearRoomZero();
         if(basementPassenger!=null)Destroy(basementPassenger);
         if(lowerLanding!=null)Destroy(lowerLanding);
         ClearReflection();
@@ -826,6 +908,8 @@ internal sealed partial class NightFiveScene : MonoBehaviour
             if(renderer!=null)Destroy(renderer.sharedMaterial);
         }
         if(doorMaterial!=null)Destroy(doorMaterial);
+        if(roomZeroDark!=null)Destroy(roomZeroDark);
+        if(stormNoteMaterial!=null)Destroy(stormNoteMaterial);
         if(numberPaint!=null)Destroy(numberPaint);
     }
 

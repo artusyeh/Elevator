@@ -197,8 +197,8 @@ MonoBehaviour:
     time:
     title: Investigate vacant Room 502
     location: "5F \xB7 Room 502"
-    description: Another complaint came in about 502. Management says I can go in
-      and see if anyone's been staying there.
+    description: Management unlocked 502. Open the door, check what's been left
+      inside, then come back out to the hallway.
     status: 3
     reportReference:
     reportSource: Supervisor
@@ -295,7 +295,7 @@ MonoBehaviour:
     time:
     title: "Check the storm damage"
     location: "Alley / Security office"
-    description: "Inspect the fallen vending machine on arrival, or read the damage note in the office."
+    description: "Inspect the fallen vending machine on arrival, or read the damage note on the security desk."
     status: 3
     reportReference:
     reportSource: Shift handover

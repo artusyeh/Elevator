@@ -24,9 +24,11 @@ internal sealed class HasshakuMotion
     readonly Action<Vector3,bool> contactSound;
     readonly bool poseWalkingPanels;
     readonly Transform[,] drape=new Transform[6,4];
+    readonly Bounds?[,] fabricEnvelope=new Bounds?[6,4];
     readonly Transform pelvis,skull;
     AnimationClip current;
     float phase,fade;
+    bool fabricEnvelopeBound;
 
     internal float Phase=>phase;
     internal string ClipName=>current!=null?current.name:"";
@@ -88,6 +90,46 @@ internal sealed class HasshakuMotion
             var tip=Bone(hand?"Hand":"Foot");
             return upper!=null&&lower!=null&&tip!=null?new Limb(upper,lower,tip,hand,
                 hand?Bone("Middle01"):Bone("Toes"),hand?Bone("Index01"):null,hand?Bone("Pinky01"):null,side=="R"):null;
+        }
+    }
+
+    void BindFabricEnvelope()
+    {
+        fabricEnvelopeBound=true;
+        var indices=new Dictionary<Transform,(int panel,int segment)>();
+        for(int panel=0;panel<6;panel++)
+        for(int segment=0;segment<4;segment++)
+        {
+            var bone=drape[panel,segment];
+            if(bone!=null)indices[bone]=(panel,segment);
+        }
+        if(indices.Count==0)return;
+        foreach(var garment in actor.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            if(!garment.name.StartsWith("Dress",StringComparison.Ordinal)||garment.sharedMesh==null||
+               !garment.sharedMesh.isReadable)continue;
+            var mesh=garment.sharedMesh;
+            var bones=garment.bones;
+            var bindings=mesh.bindposes;
+            var vertices=mesh.vertices;
+            var weights=mesh.boneWeights;
+            for(int i=0;i<weights.Length;i++)
+            {
+                var w=weights[i];
+                Extend(w.boneIndex0,w.weight0,vertices[i]);
+                Extend(w.boneIndex1,w.weight1,vertices[i]);
+                Extend(w.boneIndex2,w.weight2,vertices[i]);
+                Extend(w.boneIndex3,w.weight3,vertices[i]);
+            }
+
+            void Extend(int index,float weight,Vector3 vertex)
+            {
+                if(weight<.04f||bones[index]==null||!indices.TryGetValue(bones[index],out var joint))return;
+                var point=bindings[index].MultiplyPoint3x4(vertex);
+                var bounds=fabricEnvelope[joint.panel,joint.segment]??new Bounds(point,Vector3.zero);
+                bounds.Encapsulate(point);
+                fabricEnvelope[joint.panel,joint.segment]=bounds;
+            }
         }
     }
 
@@ -196,6 +238,31 @@ internal sealed class HasshakuMotion
         if(ceiling.HasValue)limbs[3]?.BracePalm(ceiling.Value,Vector3.up,Vector3.left,
             new Vector3(.42f,-.35f,.85f),highWeight);
         limbs[2]?.BracePalm(sill,Vector3.down,Vector3.back,new Vector3(.60f,.10f,-.85f),lowWeight);
+    }
+
+    internal Vector3 BraceFeeding(Vector3 mouthTarget,Vector3 grip,Vector3 floor,Vector3 faceInHead,float settle)
+    {
+        if(pelvis==null||skull==null)return mouthTarget;
+        var root=actor.transform;
+        var leftFoot=limbs[0]?.Tip.position??floor;
+        var rightFoot=limbs[1]?.Tip.position??floor;
+        var face=skull.TransformDirection(faceInHead);
+        var intoBite=(root.forward*.36f+Vector3.down).normalized;
+        skull.rotation=Quaternion.Slerp(skull.rotation,Quaternion.FromToRotation(face,intoBite)*skull.rotation,settle);
+        var mouthOffset=skull.TransformDirection(faceInHead)*.105f;
+        var shift=mouthTarget-(skull.position+mouthOffset);
+        pelvis.position+=Vector3.ClampMagnitude(shift,1.10f)*settle;
+        limbs[0]?.Solve(leftFoot);
+        limbs[1]?.Solve(rightFoot);
+
+        var support=grip-root.right*.45f-root.forward*.27f;
+        support.y=floor.y;
+        if(Physics.Raycast(support+Vector3.up*.45f,Vector3.down,out var hit,.72f,
+            Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&hit.normal.y>.68f)
+            support=hit.point;
+        limbs[2]?.BracePalm(support,Vector3.down,root.forward,-root.right*.65f+Vector3.up,settle);
+        limbs[3]?.BracePalm(grip,Vector3.down,root.forward,root.right*.65f+Vector3.up,settle);
+        return skull.position+mouthOffset;
     }
 
     internal void Sample(string name,float dt,float travel=0,float stride=0,bool loop=false,float? position=null)
@@ -362,6 +429,42 @@ internal sealed class HasshakuMotion
                 float angle=Mathf.Acos(Mathf.Clamp(drop/Mathf.Max(.01f,length),0,.985f))*Mathf.Rad2Deg;
                 link.rotation=cabin.rotation*Quaternion.Euler(train||segment>=2?angle:-angle,0,180+edge*2);
             }
+        }
+    }
+
+    internal void KeepFabricAboveFloor(float floorHeight)
+    {
+        if(!fabricEnvelopeBound)BindFabricEnvelope();
+        // Let the fabric pool along the floor instead of dragging through the slab.
+        float hemHeight=floorHeight+.08f;
+        for(int panel=0;panel<6;panel++)
+        for(int segment=0;segment<4;segment++)
+        {
+            var link=drape[panel,segment];
+            if(link==null)break;
+            if(link.position.y<hemHeight)
+                link.position+=Vector3.up*(hemHeight-link.position.y);
+            var next=segment<3?drape[panel,segment+1]:null;
+            var previous=segment>0?drape[panel,segment-1]:null;
+            float tipLength=previous!=null?Vector3.Distance(previous.position,link.position)*.85f:.24f;
+            var span=next!=null?next.position-link.position:link.up*tipLength;
+            float rise=hemHeight-link.position.y;
+            if(span.y<rise&&span.sqrMagnitude>=.0001f)
+            {
+                var horizontal=Vector3.ProjectOnPlane(span,Vector3.up);
+                if(horizontal.sqrMagnitude<.0001f)
+                    horizontal=Vector3.ProjectOnPlane(actor.transform.forward*(panel<3?1:-1),Vector3.up);
+                if(horizontal.sqrMagnitude<.0001f)horizontal=actor.transform.right;
+                var alongFloor=horizontal.normalized*Mathf.Sqrt(Mathf.Max(0,span.sqrMagnitude-rise*rise));
+                var folded=alongFloor+Vector3.up*rise;
+                link.rotation=Quaternion.FromToRotation(span,folded)*link.rotation;
+            }
+            if(!fabricEnvelope[panel,segment].HasValue)continue;
+            var envelope=fabricEnvelope[panel,segment].Value;
+            var matrix=link.localToWorldMatrix;
+            float edge=matrix.MultiplyPoint3x4(envelope.center).y-Mathf.Abs(matrix.m10)*envelope.extents.x-
+                Mathf.Abs(matrix.m11)*envelope.extents.y-Mathf.Abs(matrix.m12)*envelope.extents.z;
+            if(edge<hemHeight)link.position+=Vector3.up*(hemHeight-edge);
         }
     }
 

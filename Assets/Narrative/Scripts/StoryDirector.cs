@@ -762,7 +762,7 @@ public sealed partial class StoryDirector : MonoBehaviour
         if(state.night==4)
             foreach(var flag in new[]{"n4.yuri.missing","n4.vending.damaged","n4.leak.reported","n4.cleaned","n4.refused"})
                 if(Has(flag)&&!followUps.Contains(flag))followUps.Add(flag);
-        foreach(var flag in new[]{"n5.ito.departed","n5.306.evidence","n5.404.evidence","n6.nakamura.departed"})
+        foreach(var flag in new[]{"n5.ito.departed","n5.306.evidence","n5.404.evidence","n6.nakamura.departed","n6.nakamura.killed"})
             if(Has(flag)&&!followUps.Contains(flag))followUps.Add(flag);
         bool developmentRun=false;
 #if UNITY_EDITOR

@@ -17,7 +17,8 @@ MonoBehaviour:
     time:
     title: Check the upper corridor
     location: "5F \xB7 Room 503"
-    description: Inspect the corridor outside 503. There is no need to open the gate.
+    description: Go to Room 503 on 5F. Face Yuri's gate from the hall and press E
+      when 'Inspect the corridor outside 503' appears.
     status: 3
     reportReference:
     reportSource: Shift handover

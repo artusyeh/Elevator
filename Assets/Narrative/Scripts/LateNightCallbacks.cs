@@ -70,7 +70,8 @@ internal sealed partial class LateNightCallbacks : MonoBehaviour
         {
             if(!Done("n7.occupancy.601"))
             {
-                story.AddRecord("Room 601 · Vacant","Nakamura has moved out. The unit is empty.");
+                story.AddRecord("Room 601 · Vacant",story.state.previousReportRequests.Contains("n6.nakamura.killed")?
+                    "Room 601 has been empty since the attack last night.": "Nakamura has moved out. The unit is empty.");
                 Mark("n7.occupancy.601");
             }
             if(!Done("n7.601.request")&&!Done("n7.escape.started")&&story.FinishedWorkCount>=1)

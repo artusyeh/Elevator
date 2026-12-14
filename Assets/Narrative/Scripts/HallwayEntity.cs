@@ -115,6 +115,18 @@ internal sealed class HallwayEntity : MonoBehaviour
         placement.PlaceOnSurface(floor,Vector3.up);
         motion?.Sample(clip,dt,loop:loop,position:position);
         if(clip!="WindowBend")FitHeadroom();
+        motion?.KeepFabricAboveFloor(floor.y);
+    }
+
+    internal Vector3 PoseFeeding(Vector3 mouthTarget,Vector3 grip,Vector3 facing,float settle,float dt)
+    {
+        placement.PlaceOnSurface(floor,Vector3.up);
+        transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(facing),280f*dt);
+        if(motion==null)return mouthTarget;
+        motion.Sample("SpiderCrawl",dt,position:.19f);
+        var mouth=motion.BraceFeeding(mouthTarget,grip,floor,faceInHead,settle);
+        motion.KeepFabricAboveFloor(floor.y);
+        return mouth;
     }
 
     internal void BeginWindowTurn(Vector3 facing)
@@ -150,6 +162,7 @@ internal sealed class HallwayEntity : MonoBehaviour
         motion?.PlaceWindowFeet(leftStep,rightStep,transform.forward);
         motion?.BraceAtWindow(ceilingHand,sillHand,bend*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.1f,.74f,leftStep)),
             bend*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.94f,rightStep)));
+        motion?.KeepFabricAboveFloor(floor.y);
         return head;
     }
 
@@ -173,6 +186,7 @@ internal sealed class HallwayEntity : MonoBehaviour
         else if(clip is "GroundToWall" or "WallToCeiling" or "CeilingToGround")
             motion?.FitTransfer(floor,forward,hat);
         motion?.KeepFeetBelowCeiling(floor);
+        motion?.KeepFabricAboveFloor(floor.y);
     }
 
     internal void BraceEntrance(Transform cabin,float dt)
@@ -301,6 +315,7 @@ internal sealed class HallwayEntity : MonoBehaviour
                 loop:move!=HasshakuMove.ElevatorEntry);
         FitHeadroom();
         motion?.GroundContacts(move,distance);
+        motion?.KeepFabricAboveFloor(viewFloor.y);
     }
 
     internal void CarryWithLift(Vector3 delta)
@@ -341,6 +356,7 @@ internal sealed class HallwayEntity : MonoBehaviour
         }
         placement.Place(floor);
         FitHeadroom();
+        motion?.KeepFabricAboveFloor(floor.y);
     }
 
     internal bool CanSee(InteractionScanner player,float range,float cone,bool fromSurface=false)

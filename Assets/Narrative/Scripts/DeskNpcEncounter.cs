@@ -51,6 +51,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
     internal NarrativeActor FalseItoAtLanding { get; private set; }
     Transform head, shoulder, elbow, hand;
     DialogueEntry catchUpDialogue;
+    NarrativeActor interceptedNakamura,nakamuraBody;
     float attentionTime, nextSpawnCheck, phaseTime;
     bool liftJourneyActive,waitingForEntrance,entranceColliderIgnored;
 
@@ -105,6 +106,9 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         if(DeskState!=appliedState)
         {
             appliedState=DeskState;
+            interceptedNakamura=null;
+            if(nakamuraBody!=null)Destroy(nakamuraBody.gameObject);
+            nakamuraBody=null;
             if(Actor!=null){if(elevator!=null)elevator.Cancel(Actor);Destroy(Actor.gameObject);}
             Actor=null;
             if(Current!=null)RestoreActor();
@@ -119,7 +123,7 @@ public sealed class DeskNpcEncounter : MonoBehaviour
             }
             return;
         }
-        if(Actor==null)return;
+        if(Actor==null||Actor==interceptedNakamura)return;
         phaseTime+=Time.deltaTime;
         UpdateEntrance();
         CaptureProgress();
@@ -545,6 +549,14 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         var office=Story.Binding("spawn.office")?.transform;
         if(office!=null)NightTwoScene.PreviewAim(office.position,mark.position+Vector3.up*1.4f);
     }
+
+    internal void PreviewNakamuraLeaving(Vector3 at)
+    {
+        if(FindScenario("nakamura")==null||Current!=null)return;
+        DeskState.encounter=new OfficeNpcProgress{id="nakamura",phase=OfficeNpcPhase.Leaving,
+            floor=6,position=at,yaw=180,conversationFinished=true,finalConversationFinished=true};
+        RestoreActor();
+    }
 #endif
 
     void Leave()
@@ -555,12 +567,39 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         Follow(exitRoute,start);
     }
 
-    void FinishVisit()
+    internal bool ReserveNakamuraForAttack(NarrativeActor resident)
+    {
+        if(!NakamuraFarewell||resident==null||resident!=Actor||interceptedNakamura!=null||
+           elevator.GetComponent<ElevatorController>().IsInside(resident.transform)||
+           Current.phase is not (OfficeNpcPhase.ExitingHome or OfficeNpcPhase.AtElevator or OfficeNpcPhase.ReturningToLift or
+               OfficeNpcPhase.ReturningToDesk or OfficeNpcPhase.AtDesk or OfficeNpcPhase.Leaving))
+            return false;
+        interceptedNakamura=resident;
+        resident.StopWalking();
+        elevator.Cancel(resident);
+        liftJourneyActive=false;
+        resident.Body.enabled=false;
+        return true;
+    }
+
+    internal void FinishNakamuraAttack(NarrativeActor resident)
+    {
+        if(resident!=interceptedNakamura||resident!=Actor||!NakamuraFarewell)return;
+        interceptedNakamura=null;
+        FinishVisit(nakamuraKilled:true);
+    }
+
+    void FinishVisit(bool nakamuraKilled=false)
     {
         if(ItoFarewell)Story.Emit("n5.ito.departed");
         if(NakamuraFarewell)
         {
-            Story.AddRecord("Room 601 · Vacant","Nakamura moved out and left through the lobby.");
+            if(nakamuraKilled)
+            {
+                Story.AddRecord("Nakamura · Incident","The tall woman attacked Nakamura while he was leaving. He didn't get up.");
+                Story.Emit("n6.nakamura.killed");
+            }
+            else Story.AddRecord("Room 601 · Vacant","Nakamura moved out and left through the lobby.");
             Story.Emit("n6.nakamura.departed");
         }
         if(active.visit.RequiresSignIn||desk.Waiting?.id==active.visit.id)desk.Depart(active.visit.id);
@@ -568,7 +607,13 @@ public sealed class DeskNpcEncounter : MonoBehaviour
         if(active.home!=null)active.home.Open=false;
         DeskState.encounter=null;
         entrance.SetPassing(false);
-        Destroy(Actor.gameObject);
+        if(nakamuraKilled)
+        {
+            Actor.RouteFinished-=RouteFinished;
+            Actor.enabled=false;
+            nakamuraBody=Actor;
+        }
+        else Destroy(Actor.gameObject);
         Actor=null;
         Story.SaveCheckpoint();
     }

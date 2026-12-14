@@ -187077,7 +187077,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   stationId: security-office-desk
-  chargingPercentPerMinute: 18
+  chargingPercentPerMinute: 100
   chargingEnabled: 1
   phonePlacement: {fileID: 812004120}
   dockedPhone: {fileID: 2055103234}

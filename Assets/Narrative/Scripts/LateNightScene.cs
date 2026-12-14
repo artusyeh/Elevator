@@ -26,6 +26,8 @@ internal sealed partial class LateNightScene : MonoBehaviour
     RoomAccessLock yuriDoor;
     Transform finalSato;
     GameObject falseKey;
+    TextMesh falseKeyLabel;
+    Material falseKeyInk;
     HallwayEntity cabinPresence;
     bool boxBound;
     Material saltMaterial;
@@ -157,10 +159,13 @@ internal sealed partial class LateNightScene : MonoBehaviour
         {
             var room=FindObjectsByType<RoomAccessLock>(FindObjectsSortMode.None).FirstOrDefault(item=>item.roomNumber=="503");
             if(room!=null)
-                AddTarget("Inspect the corridor outside 503",room.transform.position+
-                    Vector3.right*-Mathf.Sign(room.transform.position.x)*.28f+Vector3.up*1.05f,
+            {
+                var inspection=AddTarget("Inspect the corridor outside 503",room.transform.position+
+                    Vector3.right*-Mathf.Sign(room.transform.position.x)*.24f+Vector3.up*1.10f,
                     ()=>story.WorkInteractionsAvailable&&!Has("patrol.checked")&&scan!=null&&CanStart,
                     BeginNightSixPatrol);
+                inspection.GetComponent<BoxCollider>().size=new Vector3(.16f,1.80f,1.08f);
+            }
             if(salt!=null)
                 AddTarget("Inspect the office salt and paper charms",salt.transform.position+Vector3.up*.18f,
                     ()=>story.WorkInteractionsAvailable&&!Has("office.checked")&&scan!=null&&CanStart,
@@ -472,16 +477,29 @@ internal sealed partial class LateNightScene : MonoBehaviour
         falseKey.name="Key tagged 000";
         falseKey.transform.SetPositionAndRotation(point,Quaternion.Euler(90,24,0));
         foreach(var collider in falseKey.GetComponentsInChildren<Collider>(true))collider.enabled=false;
-        var tag=new GameObject("000 key label",typeof(TextMesh)).GetComponent<TextMesh>();
-        tag.transform.SetParent(falseKey.transform.parent,false);
-        tag.transform.position=point+Vector3.up*.041f;
-        tag.transform.rotation=Quaternion.Euler(90,0,0);
-        tag.text="000";
-        tag.fontSize=38;
-        tag.characterSize=.023f;
-        tag.color=new Color(.82f,.72f,.54f);
-        tag.anchor=TextAnchor.MiddleCenter;
-        tag.transform.SetParent(falseKey.transform,true);
+        var tagFace=falseKey.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(item=>item.name=="Key Tag");
+        foreach(var borrowedLabel in falseKey.GetComponentsInChildren<Renderer>(true))
+            if(borrowedLabel.TryGetComponent<TextMesh>(out _)||borrowedLabel.name is "Worn Room Tag" or "Stairwell Label")
+                borrowedLabel.enabled=false;
+        var inkShader=Shader.Find("Apartment/World Text");
+        if(inkShader!=null)
+        {
+            var surface=tagFace!=null?tagFace.bounds:new Bounds(point,Vector3.one*.025f);
+            falseKeyLabel=new GameObject("000 key label",typeof(TextMesh)).GetComponent<TextMesh>();
+            falseKeyLabel.transform.SetParent(falseKey.transform,false);
+            falseKeyLabel.transform.SetPositionAndRotation(new Vector3(surface.center.x,surface.max.y+.0008f,surface.center.z),
+                falseKey.transform.rotation);
+            falseKeyLabel.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            falseKeyLabel.text="000";
+            falseKeyLabel.fontSize=38;
+            falseKeyLabel.characterSize=.010f;
+            falseKeyLabel.color=new Color(.22f,.17f,.13f);
+            falseKeyLabel.anchor=TextAnchor.MiddleCenter;
+            falseKeyLabel.font.RequestCharactersInTexture(falseKeyLabel.text,falseKeyLabel.fontSize);
+            falseKeyInk=new Material(inkShader){mainTexture=falseKeyLabel.font.material.mainTexture};
+            falseKeyLabel.GetComponent<Renderer>().sharedMaterial=falseKeyInk;
+            Font.textureRebuilt+=RefreshFalseKeyInk;
+        }
         AddTarget("Pick up the key marked 000",point+Vector3.up*.11f,
             ()=>story.WorkInteractionsAvailable&&falseKey!=null&&falseKey.activeInHierarchy&&!Has("key.touched"),()=>{
                 var retry=story.CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before picking up the key marked 000");
@@ -489,6 +507,12 @@ internal sealed partial class LateNightScene : MonoBehaviour
                 story.LethalViolation("G06",retry);
             });
         falseKey.SetActive(Has("window.seen"));
+    }
+
+    void RefreshFalseKeyInk(Font font)
+    {
+        if(falseKeyInk!=null&&falseKeyLabel!=null&&falseKeyLabel.font==font)
+            falseKeyInk.mainTexture=font.material.mainTexture;
     }
 
     void BindLandingInspection(int floor,string prompt,string signal,string record)
@@ -1040,7 +1064,7 @@ internal sealed partial class LateNightScene : MonoBehaviour
 
     void TickPatrol()
     {
-        if(patrol==null)return;
+        if(patrol==null||active=="nakamura.attack")return;
         if(Time.time>=patrolUntil&&patrol.State!=EntityPatrol.Mode.Chasing)
         {
             ClearPatrol();
@@ -1053,6 +1077,7 @@ internal sealed partial class LateNightScene : MonoBehaviour
         // Suspend pursuit while a mandatory scene owns the player's attention.
         bool reserved=sequence!=null||story.RuleEncounterActive||story.LateCallbackActive||story.Dialogue.HasMandatory;
         patrol.Tick(scan,Protected||Sheltered||reserved,Time.deltaTime,escape);
+        if(!patrol.Captured&&!reserved&&TryStartNakamuraAttack())return;
         if(patrol.State==EntityPatrol.Mode.Chasing&&!patrol.Captured)
             PlayerFearAudio.TrackPursuit(this,Vector3.Distance(patrol.PresencePosition,Feet),patrol.SeesPlayer,
                 night==7?PlayerFearAudio.Context.Escape:PlayerFearAudio.Context.None);
@@ -1080,6 +1105,162 @@ internal sealed partial class LateNightScene : MonoBehaviour
             story.Dialogue.DropOptional();
             story.Presentation.ClearCinematicNotices();
             story.LethalViolation(inCabin?"E01":"H01",retry,attackMotion:attack,attacker:attacker);
+        }
+    }
+
+    bool TryStartNakamuraAttack()
+    {
+        if(night!=6||!Has("window.seen")||Has("nakamura.departed")||Protected||
+           Time.time<quietAfter||reception?.Current?.id!="nakamura"||reception.Actor==null||
+           figure==null||figure.Movement is HasshakuMove.CeilingCrawl or HasshakuMove.WallStraddle or
+               HasshakuMove.StaircaseEnter or HasshakuMove.StaircaseTraversal or HasshakuMove.StaircaseChase)
+            return false;
+        var resident=reception.Actor;
+        var delta=resident.transform.position-figure.Floor;
+        if(Mathf.Abs(delta.y)>.32f||delta.sqrMagnitude>1.85f*1.85f)return false;
+        var chest=resident.transform.position+Vector3.up*1.22f;
+        var eyes=scan.eyes.transform;
+        if(Vector3.Distance(eyes.position,chest)>7.8f||Vector3.Angle(eyes.forward,chest-eyes.position)>66||
+           !Clear(eyes.position,chest)||!Clear(figure.Floor+Vector3.up*1.22f,chest)||
+           !reception.ReserveNakamuraForAttack(resident))return false;
+        BeginEncounter("nakamura.attack",NakamuraAttack(resident));
+        return true;
+
+        bool Clear(Vector3 from,Vector3 to)
+        {
+            var ray=to-from;
+            foreach(var hit in Physics.RaycastAll(from,ray.normalized,ray.magnitude,Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore))
+                if(!hit.transform.IsChildOf(resident.transform)&&!hit.transform.IsChildOf(figure.transform)&&
+                   !hit.transform.IsChildOf(scan.transform))return false;
+            return true;
+        }
+    }
+
+    IEnumerator NakamuraAttack(NarrativeActor resident)
+    {
+        Stage="Nakamura crosses her path";
+        story.Dialogue.DropOptional();
+        var from=resident.transform.position;
+        var away=Vector3.ProjectOnPlane(from-figure.Floor,Vector3.up).normalized;
+        if(away.sqrMagnitude<.01f)away=figure.transform.forward;
+        var contact=from-away*.78f;
+        contact.y=figure.Floor.y;
+        if(Vector3.Dot(contact-figure.Floor,away)>0)
+            for(float t=0;t<.34f&&Vector3.Distance(contact,figure.Floor)>.10f;t+=Time.deltaTime)
+            {
+                figure.Step(contact,4.2f,Time.deltaTime,move:HasshakuMove.HunchedSprint);
+                yield return null;
+            }
+        figure.SetPosture(away,.92f);
+        resident.transform.rotation=Quaternion.LookRotation(-away);
+        var stance=resident.transform.rotation;
+        var tipAxis=Vector3.Cross(Vector3.up,away);
+        float travel=1.34f;
+        if(Physics.SphereCast(from+Vector3.up*.53f,.33f,away,out var wall,travel+1.05f,
+            Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+            travel=Mathf.Clamp(wall.distance-1.05f,0,travel);
+        if(resident.animator!=null)resident.animator.enabled=false;
+        var joints=resident.GetComponentsInChildren<Transform>(true);
+        var recoil=new[]{
+            Joint("UpperArm_L",Vector3.forward,-25),Joint("UpperArm_R",Vector3.forward,32),
+            Joint("LowerArm_L",Vector3.right,-32),Joint("LowerArm_R",Vector3.right,-47),
+            Joint("Head",Vector3.right,23)
+        };
+        score.ChangeIntensity(Presence(true),true);
+        bool struck=false,hitFloor=false;
+        for(float time=0;time<1.78f;time+=Time.deltaTime)
+        {
+            figure.PlayPose("CaptureAttack",Time.deltaTime,position:Mathf.Clamp01(time/1.23f));
+            if(time>=.36f&&!struck)
+            {
+                struck=true;
+                score.Reveal(.92f);
+                Sound("Audio/Entity/Window Pressure",from+Vector3.up*.95f,.93f,11);
+                PlayerFearAudio.React(PlayerFearAudio.Reaction.Jumpscare,PlayerFearAudio.Context.None);
+            }
+            float fall=Mathf.Clamp01((time-.36f)/.57f);
+            if(fall>0)
+            {
+                float push=Mathf.SmoothStep(0,1,fall);
+                resident.transform.SetPositionAndRotation(from+away*(travel*push)+
+                    Vector3.up*(Mathf.Sin(fall*Mathf.PI)*.22f+.19f*push),
+                    Quaternion.AngleAxis(86f*push,tipAxis)*stance);
+                float reflex=Mathf.Sin(fall*Mathf.PI)*.74f+.26f*push;
+                foreach(var (bone,rest,axis,angle) in recoil)
+                    if(bone!=null)bone.localRotation=Quaternion.AngleAxis(angle*reflex,axis)*rest;
+            }
+            if(fall>=1&&!hitFloor)
+            {
+                hitFloor=true;
+                Sound("Audio/Extinguisher Floor Impact",resident.transform.position,.89f,10);
+                story.PlayLegacyDialogue("Aki","Nakamura!",1.6f);
+            }
+            yield return null;
+        }
+        yield return NakamuraFeeding(resident,joints,away);
+        reception.FinishNakamuraAttack(resident);
+        score.ChangeIntensity(Presence(false),false);
+
+        (Transform bone,Quaternion rest,Vector3 axis,float angle) Joint(string name,Vector3 localAxis,float angle)
+        {
+            var bone=Array.Find(joints,item=>item.name==name);
+            return bone!=null?(bone,bone.localRotation,
+                bone.parent.InverseTransformDirection(resident.transform.TransformDirection(localAxis)),angle):default;
+        }
+    }
+
+    IEnumerator NakamuraFeeding(NarrativeActor resident,Transform[] joints,Vector3 away)
+    {
+        var body=resident.transform;
+        var across=Vector3.Cross(Vector3.up,away);
+        var left=Array.Find(joints,bone=>bone.name=="UpperArm_L");
+        var right=Array.Find(joints,bone=>bone.name=="UpperArm_R");
+        var wound=left!=null&&right!=null?(left.position+right.position)*.5f:
+            body.position+body.up*1.27f;
+        wound+=body.forward*.105f-body.up*.078f;
+        var crouch=wound-away*.86f;
+        crouch.y=figure.Floor.y;
+        for(float t=0;t<1.32f&&Vector3.Distance(crouch,figure.Floor)>.11f;t+=Time.deltaTime)
+        {
+            if(!figure.Step(crouch,2.25f,Time.deltaTime,move:HasshakuMove.FastSpiderCrawl))break;
+            yield return null;
+        }
+
+        Stage="Hasshaku-sama feeds on Nakamura";
+        var gore=NakamuraFeedingEffects.Attach(body,wound);
+        var grip=wound+across*.16f-body.up*.23f;
+        var facing=Vector3.ProjectOnPlane(wound-figure.Floor,Vector3.up);
+        if(facing.sqrMagnitude<.01f)facing=away;
+        facing.Normalize();
+        float poseTime=0;
+        var lengths=new[]{.94f,.72f,1.10f,.98f};
+        for(int bite=0;bite<lengths.Length;bite++)
+        {
+            bool struck=false,pulled=false;
+            float yankSide=bite%2==0?1:-1;
+            for(float t=0;t<lengths[bite];t+=Time.deltaTime)
+            {
+                float dive=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.07f,.27f,t));
+                float pull=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.35f,.54f,t));
+                float height=Mathf.Lerp(.39f,.018f,dive)+.37f*pull;
+                var jerk=(across*.19f*yankSide-facing*.14f)*pull;
+                var mouth=figure.PoseFeeding(wound+Vector3.up*height+jerk,grip,facing,
+                    Mathf.SmoothStep(0,1,poseTime/.25f),Time.deltaTime);
+                if(!struck&&t>=.27f)
+                {
+                    struck=true;
+                    gore.Bite(wound,across*yankSide,bite);
+                }
+                if(!pulled&&t>=.47f)
+                {
+                    pulled=true;
+                    gore.Spray(mouth,across*yankSide,9,.68f);
+                }
+                if(struck||bite>0)gore.Spread((bite+dive)/lengths.Length);
+                poseTime+=Time.deltaTime;
+                yield return null;
+            }
         }
     }
 
@@ -1601,6 +1782,8 @@ internal sealed partial class LateNightScene : MonoBehaviour
 
     void OnDisable()
     {
+        Font.textureRebuilt-=RefreshFalseKeyInk;
+        if(falseKeyInk!=null)Destroy(falseKeyInk);
         StopAllCoroutines();
         PlayerFearAudio.EndPursuit(this);
         RestoreOfficeFailureFixtures();
@@ -1627,6 +1810,7 @@ internal sealed partial class LateNightScene : MonoBehaviour
         "N6-CEILING"=>Has("ceiling.seen"),"N6-WALL"=>Has("wall.seen"),"N6-CAMERA-CRAWL"=>Has("camera.crawl"),
         "N6-HIDE-602"=>Has("storage.voice"),"N6-DOUBLE"=>Has("double.seen"),"N6-STEPS"=>Has("steps.done"),"N6-BANGING"=>Has("banging.done"),
         "N6-ROAM" or "N6-SEARCH" or "N6-HIDE"=>Has("roam.ended"),
+        "N6-NAKAMURA-ATTACK"=>Has("nakamura.killed"),
         "N7-LANDING"=>Has("landing.checked"),"N7-CCTV"=>Has("cctv.checked"),"N7-FAILURE"=>Has("protection.failed"),
         "N7-ESCAPE"=>Has("escape.ready"),"N7-SATO"=>Has("sato.done"),"N7-END"=>Has("ending.done"),_=>false};
 
@@ -1646,8 +1830,20 @@ internal sealed partial class LateNightScene : MonoBehaviour
                 NightTwoScene.PreviewAim(point,lift.cabin.TransformPoint(new Vector3(.58f,1.25f,.40f)));
                 break;
             case "N6-PATROL":
-                NightTwoScene.PreviewAim(new Vector3(0,11.64f,6.65f),new Vector3(-1.94f,13.12f,5.05f));
-                BeginNightSixPatrol();
+                NightTwoScene.PreviewAim(new Vector3(0,11.64f,5.05f),new Vector3(-1.70f,13.24f,5.05f));
+                break;
+            case "N6-NAKAMURA-ATTACK":
+                Mark("patrol.checked");Mark("window.seen");
+                var residentAt=new Vector3(.10f,14.54f,8.16f);
+                var entityAt=new Vector3(.10f,14.54f,9.62f);
+                NightTwoScene.PreviewAim(new Vector3(.12f,14.54f,3.86f),new Vector3(.10f,15.02f,6.12f));
+                reception?.PreviewNakamuraLeaving(residentAt);
+                figure=HallwayEntity.Spawn(transform,entityAt,Vector3.back);
+                if(figure!=null)
+                {
+                    patrol=new EntityPatrol(figure,new[]{residentAt,entityAt},night,lift,false);
+                    patrolUntil=Time.time+36;
+                }
                 break;
             case "N6-FACE":
                 NightTwoScene.PreviewAim(office,new Vector3(-1.47f,1.63f,3.3f));

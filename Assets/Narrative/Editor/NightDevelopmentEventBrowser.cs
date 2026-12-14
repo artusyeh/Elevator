@@ -116,14 +116,15 @@ public sealed partial class NightDevelopmentWindow
         new("N5-ITO","Ito's final delivery","Use reception and the visitor register. Ito returns to the desk after his delivery.",
             "",0,"work","Delivery arrives","Farewell after delivery"),
         new("N5-404","Room 404 damage photograph","Photograph the ceiling in Room 404."),
-        new("N5-502","Room 502 investigation","Listen at the vacant entrance and frame the doorway in Camera."),
+        new("N5-502","Room 502 investigation","Open Room 502, check the belongings inside, then step back into the hallway."),
         new("N5-306","Unplugged washer","Photograph the running drum before it opens."),
         new("N5-WELFARE","Check on Yuri","Listen at Room 503 or knock. Her gate stays closed."),
         new("N5-SATO","Mrs. Sato's explanation","Knock at Room 201."),
         new("N5-PROTECTION","Protect the security office","Place the salt by the security office entrance.")
     };
     static readonly EventEntry[] SixthNight={
-        new("N6-PATROL","Inspect the upper corridor","Walk the 5F corridor and return to the office to continue."),
+        new("N6-PATROL","Inspect the upper corridor","Face Room 503's gate on 5F and press E to inspect. Return to the office afterward."),
+        new("N6-NAKAMURA-ATTACK","Nakamura crosses her path","Preview the attack and feeding sequence from the sixth-floor corridor."),
         new("N6-ENTRY","Six-turn elevator entry","Step into the cabin or start inside it. Turn before selecting a destination."),
         new("N6-MIRROR","Mirror rule during a stoppage","Start the elevator trip and face the mirror when it stops.",
             "Face the mirror during the stoppage.",-1),

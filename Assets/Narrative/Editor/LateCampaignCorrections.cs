@@ -35,7 +35,7 @@ public static class LateCampaignCorrections
                 "n5.basement.assigned",new[]{"n5.basement.checked","n5.basement.inspected","photo.evidence.n5.basement",
                     "n5.basement.returned"},true));
             Upsert(Job("n5.vacant","Investigate vacant Room 502","5F · Room 502",
-                "Another complaint came in about 502. Management says I can go in and see if anyone's been staying there.",
+                "Management unlocked 502. Open the door, check what's been left inside, then come back out to the hallway.",
                 "n5.502.assigned",new[]{"n5.502.payoff"}));
             Upsert(Job("n5.anomaly","Follow up on the voice","5F · Near Room 503",
                 "That sounded like Yuri. It came from somewhere just past 503. I should see where it came from.",

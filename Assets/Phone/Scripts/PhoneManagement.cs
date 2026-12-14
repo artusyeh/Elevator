@@ -60,20 +60,22 @@ public sealed class PhoneManagement : MonoBehaviour
         if(report!=null)detailBody.text+="\n\n"+report.reference+"  ·  "+report.time+"\n"+task.reportSource+"\n"+report.title;
         if(story?.state!=null&&!NarrativeWork.Finished(story.state,task.id))
         {
+            var remaining=NarrativeWork.RemainingChecks(story.state,task)
+                .Select(check=>CheckLabel(check,story.state,task.description)).Where(label=>!string.IsNullOrEmpty(label))
+                .Distinct().ToArray();
             if(task.id.EndsWith(".patrol")&&story.state.night<=4)
             {
                 var itinerary=story.state.night==1?new[]{2,4}:Enumerable.Range(2,5);
-                var floors=itinerary.Where(floor=>!story.Has("n"+story.state.night+".patrol."+floor)).ToArray();
-                if(floors.Length>0)detailBody.text+="\n\nFloors remaining — "+string.Join(", ",floors.Select(floor=>floor+"F"));
+                remaining=itinerary.Where(floor=>!story.Has("n"+story.state.night+".patrol."+floor))
+                    .Select(PatrolInstruction).ToArray();
             }
-            else if(task.requirements.Length>1)
+            else if(task.id=="n5.vacant")
             {
-                var remaining=NarrativeWork.RemainingChecks(story.state,task)
-                    .Where(check=>check.interaction.target!="n7.cctv.checked"&&
-                        !check.interaction.target.StartsWith("photo.evidence.",System.StringComparison.Ordinal))
-                    .Select(CheckLabel).ToArray();
-                if(remaining.Length>0)detailBody.text+="\n\nStill to do\n"+string.Join("\n",remaining.Select(label=>"• "+label));
+                remaining=story.Has("n5.502.bag.checked")?new[]{"Step back into the fifth-floor hallway and wait by Room 502."}:
+                    story.Has("n5.502.opened")?new[]{"Go inside and press E to examine the bag."}:
+                    new[]{"Press E at Room 502 on 5F to open it.","Go inside and examine what was left there."};
             }
+            if(remaining.Length>0)detailBody.text+="\n\nStill to do\n"+string.Join("\n",remaining.Select(label=>"• "+label));
             if(task.id=="n4.clean")
             {
                 string[] materials={"Entrance charm","Window papers","Salt line"};
@@ -158,42 +160,88 @@ public sealed class PhoneManagement : MonoBehaviour
         RefreshOpenTask();
     }
 
-    static string CheckLabel(WorkRequirement check)=>check.interaction.target switch
+    static string PatrolInstruction(int floor)=>
+        $"Walk the {floor}F hallway from the apartment doors toward the stairwell landing with your phone put away.";
+
+    static string CheckLabel(WorkRequirement check,NightState state,string taskInstructions)
     {
-        "n6.office.checked"=>"Inspect the salt and paper charms outside the security office",
-        "n6.window.seen"=>"Check the reception window after the upper-corridor inspection",
-        "security.monitors"=>"Inspect the CCTV monitor",
-        "CCTV Cameras"=>check.interaction.value=="off"?"Switch CCTV power off":"Restore CCTV power",
-        "n2.latch.inspect"=>"Inspect the latch at Room 201",
-        "n2.latch.fixed"=>"Tighten the latch using the utility-room screwdriver",
-        "n2.salt.checked"=>"Inspect the salt line",
-        "n2.charm.checked"=>"Inspect the paper charm",
-        "n2.note.taken"=>"Collect Mrs. Sato's note",
-        "n2.note.delivered"=>"Deliver the note to Yuri",
-        "n2.washer.checked"=>"Inspect the washing machine",
-        "n2.washer.unplugged"=>"Unplug the machine at its socket",
-        "n3.404.first"=>"Speak to Room 404",
-        "n3.404.done"=>"Check the corridor and follow up with 404",
-        "n3.sato.done" or "n4.sato.done"=>"Speak with Mrs. Sato at 201",
-        "n4.yuri.done"=>"Speak with Yuri at 503",
-        "n3.protection.201"=>"Inspect the paper charm at 201",
-        "n3.protection.201.salt"=>"Inspect the salt line at 201",
-        "n3.protection.503"=>"Inspect the paper at 503",
-        "n3.cctv.burst"=>"Inspect the recorder's signal fault",
-        "n3.cctv.white.done"=>"Review the 4F corridor camera",
-        "n3.cctv.office.done"=>"Investigate the unlisted camera angle",
-        "n7.desk.checked"=>"Operate a monitor at the desk",
-        "n7.remote.checked"=>"View a live camera in the Surveillance app",
-        "n3.storage.packed"=>"Pack the former guard's belongings",
-        "n3.storage.carried"=>"Pick up the packed box",
-        "n3.storage.done"=>"Leave the box inside Room 602",
-        "n3.register.seen"=>"Read the physical visitor register",
-        "n3.records.reviewed"=>"Review the maintenance discrepancy on the phone",
-        "n3.records.reported"=>"Select Report discrepancy",
-        "n5.basement.checked"=>"Check the main breaker in B1",
-        "n5.basement.inspected"=>"Inspect the twin booster pumps",
-        "n5.basement.returned"=>"Return to 1F",
-        _=>check.id.Replace('-',' ')
-    };
+        string target=check.interaction.target;
+        if(string.IsNullOrEmpty(target))return null;
+        var parts=target.Split('.');
+        if(parts.Length==3&&parts[1]=="patrol"&&int.TryParse(parts[2],out int floor))
+            return PatrolInstruction(floor);
+        if(target=="n5.lift.walked")
+        {
+            int boardingFloor=1;
+            while(boardingFloor<5&&state.signals.Contains("n5.lift.stop."+(boardingFloor+1)))boardingFloor++;
+            return $"Board the lift on {boardingFloor}F, press 6 on the cabin panel, and stay inside until you reach 6F.";
+        }
+        return target switch
+        {
+            "security.monitors"=>"Press E on a CCTV monitor at the security desk.",
+            "CCTV Cameras"=>check.interaction.value=="off"?
+                "Turn off the CCTV Cameras breaker in the utility room.":"Turn the CCTV Cameras breaker back on.",
+            "inspect.door.203"=>"Inspect Room 203's door latch on 2F.",
+            "inspect.light.2" or "n2.light2.checked"=>"Inspect the corridor light on 2F.",
+            "inspect.light.4"=>"Inspect the buzzing corridor light on 4F.",
+            "n2.latch.inspect"=>"Inspect the gate latch at Room 201 on 2F.",
+            "n2.latch.fixed"=>"Use the screwdriver from the utility room to tighten the latch at 201.",
+            "n2.salt.checked"=>"Inspect the salt on the floor outside Room 201.",
+            "n2.charm.checked" or "n3.protection.201"=>"Inspect the paper charm beside Room 201.",
+            "n2.note.taken"=>"Collect the note from Mrs. Sato at Room 201.",
+            "n2.note.delivered"=>"Knock at Room 503 on 5F and hand the note to Yuri.",
+            "n2.washer.checked"=>"Inspect the washing machine inside Room 306 on 3F.",
+            "n2.washer.unplugged"=>"Pull the washer's plug from the wall outlet beside it.",
+            "n3.404.first"=>"Knock at Room 404 on 4F and ask about the noise.",
+            "n3.404.done"=>"Return to 404 and check on the residents again.",
+            "n3.yuri.done"=>"Speak with Yuri in the elevator or knock at Room 503.",
+            "n3.sato.done" or "n4.sato.done" or "n5.sato.done" or "n7.sato.done"=>"Knock at Room 201 on 2F and speak with Mrs. Sato.",
+            "n4.yuri.done"=>"Knock at Room 503 on 5F and speak with Yuri.",
+            "n3.protection.201.salt"=>"Inspect the salt on the floor outside Room 201.",
+            "n3.protection.503"=>"Inspect the paper charm beside Room 503 on 5F.",
+            "n3.cctv.burst"=>"Use a CCTV monitor at the security desk to check the signal.",
+            "n3.cctv.white.done"=>"Review the fourth-floor corridor feed.",
+            "n3.cctv.office.done"=>"Continue checking the monitor feeds at the security desk.",
+            "n3.storage.packed"=>"Pack the former guard's belongings in the security office.",
+            "n3.storage.carried"=>"Pick up the packed box.",
+            "n3.storage.done"=>"Place the box inside the storage room, 602 on 6F.",
+            "n3.register.seen"=>"Open the visitor register on the security desk.",
+            "n3.records.reviewed"=>"Read the suspicious Room 502 entry in Apartment Management.",
+            "n3.records.reported"=>"Select Report discrepancy in Apartment Management or use the slip on the desk.",
+            "n4.leak.done"=>"Inspect the puddle by the security office entrance.",
+            "n4.supply.done"=>"Inspect the incoming supply cabinet in the 1F utility room.",
+            "n4.outage"=>"Board the lift on 1F and select a residential floor.",
+            "n4.power.restored"=>"Take the stairs to B1 and reset the main breaker using the Maintenance key.",
+            "n4.402.done"=>"Unlock Room 402 and inspect and fix the circuit box inside.",
+            "n4.incident.filed"=>"File the incident report from the security office.",
+            "n5.welfare.done"=>"Knock on Yuri's door at Room 503 on 5F.",
+            "n5.salt.placed"=>"Lay the salt line across the security office entrance.",
+            "n5.charm.placed"=>"Attach the paper charm beside the security office door.",
+            "n5.basement.checked"=>"Check the main breaker in the B1 electrical room.",
+            "n5.basement.inspected"=>"Inspect the two booster pumps in the B1 pump room.",
+            "n5.basement.returned"=>"Return to 1F after inspecting and photographing the pumps.",
+            "n5.doorway.physical"=>"Check the corridor just past Room 503 for the source of the voice.",
+            "n5.storm.checked"=>"Inspect the fallen vending machine in the alley or read the note on the security desk.",
+            "n6.patrol.checked"=>"On 5F, face Room 503's gate and press E when 'Inspect the corridor outside 503' appears.",
+            "n6.office.checked"=>"Inspect the salt and paper charms outside the security office.",
+            "n6.window.seen"=>"After checking the corridor outside 503, return to the office and check the reception window.",
+            "n6.404.reveal"=>"Go inside Room 404 on 4F and investigate the scraping.",
+            "n6.stairlight.checked"=>"Inspect the light at the 5F stairwell landing.",
+            "n6.box.checked"=>"Inspect the former guard's box in Room 602 on 6F.",
+            "n6.nakamura.departed"=>"Speak with Nakamura at reception and let him leave the building.",
+            "n6.ito.false"=>"Check for the unregistered visitor at the fourth-floor lift landing.",
+            "n6.cctv.done"=>"Review the footage at the security office CCTV desk.",
+            "n7.landing.checked"=>"Inspect the damaged stair landing on 3F.",
+            "n7.desk.checked"=>"Press E on a CCTV monitor at the security desk.",
+            "n7.remote.checked"=>"Open Surveillance on your phone and view a live camera.",
+            "n7.room601.voice"=>"Knock on Room 601 and listen from the hall.",
+            "n7.404.checked"=>"Go inside Room 404 and inspect the ceiling damage.",
+            "n7.502.checked"=>"Check the doorway of Room 502 on 5F.",
+            "n7.601.checked"=>"Check the doorway of Room 601 on 6F.",
+            // These are calculated from the checks already listed above.
+            "n4.patrol.done" or "n5.502.payoff" or "n5.office.protected" or "n7.cctv.checked"=>null,
+            _=>target.StartsWith("photo.evidence.",System.StringComparison.Ordinal)?null:taskInstructions
+        };
+    }
     public void ShowList(){selectedTask=-1;if(taskList!=null)taskList.SetActive(true);if(taskDetail!=null)taskDetail.SetActive(false);Refresh();}
 }

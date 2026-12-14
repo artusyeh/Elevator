@@ -39597,7 +39597,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   stationId: security-office-desk
-  chargingPercentPerMinute: 18
+  chargingPercentPerMinute: 100
   chargingEnabled: 1
   phonePlacement: {fileID: 641832759748709402}
   dockedPhone: {fileID: 1193694434795550746}

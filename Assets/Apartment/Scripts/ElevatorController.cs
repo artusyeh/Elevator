@@ -87,7 +87,7 @@ public sealed class ElevatorController : MonoBehaviour
         float displacement=height-previous.y;
         Direction=Mathf.Approximately(displacement,0)?0:displacement<0?-1:1;
         int floor=Mathf.RoundToInt((height-baseHeight)/FloorHeight)+1;
-        DisplayedFloor=floor<0?-2:Mathf.Min(floor,6);
+        DisplayedFloor=floor<0?ElevatorFloorDisplay.LowerBasementFloor:Mathf.Min(floor,6);
         RefreshDisplay();
         Physics.SyncTransforms();
     }

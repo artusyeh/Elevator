@@ -6,13 +6,14 @@ using UnityEngine;
 
 internal sealed partial class LateNightCallbacks
 {
-    Transform washer,Room502Mark;
+    Transform washer,Room502Mark,room503Entrance;
     RoomAccessLock laundryDoor,room404Door;
     Transform vacantDoor;
     Transform vacantParent;
     Quaternion vacantRest;
     Vector3 vacantPosition;
     bool vacantOpened;
+    readonly List<(Transform part,Transform parent,Vector3 position,Quaternion rotation)> vacantDoorFittings=new();
     readonly List<(Collider collider,Renderer renderer,bool visible)> vacantWallSections=new();
     Material soot;
     bool report404,washerKnock;
@@ -25,6 +26,7 @@ internal sealed partial class LateNightCallbacks
         {
             if(room.roomNumber=="306")laundryDoor=room;
             if(room.roomNumber=="404")room404Door=room;
+            if(room.roomNumber=="503")room503Entrance=room.transform;
         }
         Room502Mark=GameObject.Find("502 Doorway - Vacant")?.transform;
         washer=MaintenancePhotography.Washer();
@@ -64,14 +66,25 @@ internal sealed partial class LateNightCallbacks
                 });
         if(night==5&&Room502Mark!=null)
         {
-            // A retry can resume after the bag inspection while Aki is still in
-            // the room. Rebuild the same open doorway before restoring movement.
-            if(Done("n5.502.bag.checked"))Open502();
-            var point=Room502Mark.position;
-            point.x=Mathf.Clamp(point.x,-1.83f,1.83f);
-            point.y=12.74f;
+            var entrance=Room502Mark.parent.Cast<Transform>().FirstOrDefault(item=>item.name=="Apartment Door"&&
+                item.GetComponentsInChildren<TextMesh>(true).Any(label=>label.text.Trim()=="502"));
+            vacantDoor=entrance!=null?entrance.Find("Door Leaf"):null;
+            if(vacantDoor==null)return;
+            if(vacantDoor.TryGetComponent<BoxCollider>(out var leaf))
+            {
+                leaf.enabled=true;
+                leaf.isTrigger=false;
+            }
+            // Checkpoints inside the room need the same open doorway before the player moves.
+            if(Done("n5.502.opened")||Done("n5.502.bag.checked"))Open502(false);
+            var point=Room502Entrance;
             Interaction("Open vacant Room 502",point,new Vector3(.36f,.65f,.83f),
-                ()=>Available&&Done("n5.502.assigned")&&!vacantOpened,()=>Begin("n5.502.payoff",Room502Evidence(point)));
+                ()=>Available&&Done("n5.502.assigned")&&!vacantOpened,()=>
+                {
+                    Open502(true);
+                    Mark("n5.502.opened");
+                    story.AddRecord("Room 502 · Access authorized","The apartment is vacant. Management authorized an inspection after the repeated reports.");
+                });
         }
     }
 
@@ -81,10 +94,9 @@ internal sealed partial class LateNightCallbacks
             Begin("n4.404.overhead",Room404DuringOutage());
         else if(night==5)
         {
-            if(Done("n5.502.bag.checked")&&!Done("n5.502.payoff")&&Near(Room502Mark,4.5f))
+            if(vacantOpened&&Done("n5.502.bag.checked")&&!Done("n5.502.payoff")&&In502Hallway())
             {
-                var point=Room502Mark.position;point.y=12.74f;
-                Begin("n5.502.payoff",Room502Evidence(point));
+                Begin("n5.502.payoff",Room502Evidence());
                 return;
             }
             if(!report404&&story.FinishedWorkCount>=1&&!Done("n5.404.report"))
@@ -257,10 +269,10 @@ internal sealed partial class LateNightCallbacks
         }
     }
 
-    IEnumerator Room502Evidence(Vector3 point)
+    Vector3 Room502Entrance=>new(1.83f,12.74f,Room502Mark.position.z);
+
+    void Place502Bag(Vector3 point)
     {
-        story.AddRecord("Room 502 · Access authorized","The apartment is vacant. Management authorized an inspection after the repeated reports.");
-        Open502();
         var bag=NightTwoScene.ResidentAsset("Bag");
         GameObject belongings=null;
         if(bag!=null)
@@ -284,29 +296,33 @@ internal sealed partial class LateNightCallbacks
                 Mark("n5.502.bag.checked");
                 Mark("n5.502.checked");
             });
-        while(!Done("n5.502.bag.checked")&&!story.FatalSequenceActive)yield return null;
-        if(story.FatalSequenceActive)yield break;
-        Sound("Audio/Faint Breathing",point,.40f,7f);
-        while(!Done("n5.502.voice.heard")&&!story.FatalSequenceActive)
+    }
+
+    bool In502Hallway()=>Mathf.Abs(Feet.x)<1.4f&&Near(Room502Mark,4.5f);
+
+    IEnumerator Room502Evidence()
+    {
+        if(!Done("n5.502.voice.heard"))
         {
-            if(!Near(Room502Mark,4.5f)){yield return null;continue;}
-            story.PlayOfficeDialogue(LateNpcDialogue.Scene("n5.502.voices",
-                ("Behind 502","Yuri? Are you still awake, sweetheart?"),
-                ("Behind 502","Aki? It's me. Just open it.")),()=>Mark("n5.502.voice.heard"),Room502Mark);
+            var at=room503Entrance!=null?
+                room503Entrance.position+new Vector3(.55f,1.30f,.80f):Room502Entrance;
+            if(!story.PlayOfficeDialogue(LateNpcDialogue.Scene("n5.502.voices",
+                ("Down the hall","Yuri? Are you still awake, sweetheart?"),
+                ("Down the hall","Aki? It's me. Just open it.")),()=>Mark("n5.502.voice.heard"),Room502Mark))
+                yield break;
+            Sound("Audio/Faint Breathing",at,.40f,7f);
             while(story.Dialogue.Has("n5.502.voices"))yield return null;
-            yield return new WaitForSeconds(.5f);
         }
-        while(Feet.x>1.4f&&!story.FatalSequenceActive)yield return null;
-        if(story.FatalSequenceActive)yield break;
+        if(story.FatalSequenceActive||!Done("n5.502.voice.heard"))yield break;
         Mark("n5.502.payoff");
         story.AddRecord("Voice beside Room 503","I heard Yuri again after checking 502. It sounded like she was just past her own door.");
     }
-    void Open502()
+    void Open502(bool animate)
     {
-        if(vacantOpened||Room502Mark==null)return;
+        if(vacantOpened||vacantDoor==null)return;
         vacantOpened=true;
         float z=Room502Mark.position.z;
-        Open502Wall(z);
+        HorrorDoorway.OpenCorridorWall(transform,Room502Mark.parent,Room502Mark.position,.47f,2.13f,vacantWallSections);
         var surface=GameObject.Find("Room 404")?.GetComponentsInChildren<Renderer>()
             .FirstOrDefault(part=>part.name=="Room Floor")?.sharedMaterial;
         var plaster=GameObject.Find("Room 404")?.GetComponentsInChildren<Renderer>()
@@ -316,17 +332,32 @@ internal sealed partial class LateNightCallbacks
         Shell("502 wall left",new Vector3(3.54f,12.9f,z-1.46f),new Vector3(3.28f,2.62f,.10f),plaster);
         Shell("502 wall right",new Vector3(3.54f,12.9f,z+1.46f),new Vector3(3.28f,2.62f,.10f),plaster);
         Shell("502 ceiling",new Vector3(3.54f,14.22f,z),new Vector3(3.28f,.12f,2.94f),plaster);
-        vacantDoor=Room502Mark.parent.GetComponentsInChildren<Transform>(true)
-            .Where(item=>item.name=="Door Leaf"&&Mathf.Abs(item.position.y-Room502Mark.position.y)<1.6f&&
-                   Mathf.Abs(item.position.x-Room502Mark.position.x)<.38f&&Mathf.Abs(item.position.z-z)<.55f)
-            .OrderBy(item=>Mathf.Abs(item.position.z-z)).FirstOrDefault();
-        if(vacantDoor!=null)
+        vacantParent=vacantDoor.parent;
+        vacantRest=vacantDoor.localRotation;
+        vacantPosition=vacantDoor.localPosition;
+        foreach(var part in vacantParent.Cast<Transform>().ToArray())
         {
-            vacantParent=vacantDoor.parent;
-            vacantRest=vacantDoor.localRotation;
-            vacantPosition=vacantDoor.localPosition;
-            StartCoroutine(Swing());
+            bool number=part.name is "Number Plate" or "Painted Number"||
+                part.TryGetComponent<TextMesh>(out var label)&&label.text.Trim()=="502";
+            if(!number&&part.name is not ("Door Handle" or "Letter Slot"))continue;
+            vacantDoorFittings.Add((part,part.parent,part.localPosition,part.localRotation));
+            if(number)
+            {
+                // Mount the existing number on the plaster beside the entrance.
+                float face=part.name=="Number Plate"?1.988f:1.976f;
+                part.position=new Vector3(face,part.position.y,z-.64f);
+            }
+            else part.SetParent(vacantDoor,true);
         }
+        var pivot=new GameObject("Room 502 door hinge").transform;
+        pivot.SetParent(transform,false);
+        pivot.position=vacantDoor.position-Room502Mark.right*.47f;
+        pivot.rotation=Room502Mark.rotation;
+        var hingeRest=pivot.localRotation;
+        vacantDoor.SetParent(pivot,true);
+        if(animate)StartCoroutine(Swing());
+        else FinishSwing();
+        Place502Bag(Room502Entrance);
 
         void Shell(string name,Vector3 at,Vector3 scale,Material finish)
         {
@@ -338,71 +369,34 @@ internal sealed partial class LateNightCallbacks
         IEnumerator Swing()
         {
             DoorInteractionAudio.Play(vacantDoor,DoorSound.Open);
-            var pivot=new GameObject("Room 502 door hinge").transform;
-            pivot.SetParent(Room502Mark,false);
-            pivot.position=vacantDoor.position-Room502Mark.right*.47f;
-            var oldParent=vacantDoor.parent;
-            vacantDoor.SetParent(pivot,true);
             for(float t=0;t<.87f;t+=Time.deltaTime)
-            {pivot.localRotation=Quaternion.Euler(0,-94f*Mathf.SmoothStep(0,1,t/.87f),0);yield return null;}
-            vacantDoor.SetParent(oldParent,true);
+            {pivot.localRotation=hingeRest*Quaternion.Euler(0,-94f*Mathf.SmoothStep(0,1,t/.87f),0);yield return null;}
+            FinishSwing();
+        }
+
+        void FinishSwing()
+        {
+            pivot.localRotation=hingeRest*Quaternion.Euler(0,-94f,0);
+            vacantDoor.SetParent(vacantParent,true);
             Destroy(pivot.gameObject);
+            Physics.SyncTransforms();
         }
-    }
-
-    void Open502Wall(float centreZ)
-    {
-        var sections=new HashSet<Collider>();
-        foreach(float height in new[]{.20f,.82f,1.46f,2.04f})
-        foreach(var hit in Physics.RaycastAll(new Vector3(1.50f,11.60f+height,centreZ),Vector3.right,.82f,
-            Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
-        {
-            var item=hit.collider;
-            if(item.name.Contains("Wall",StringComparison.OrdinalIgnoreCase)&&item.bounds.size.z>1.1f&&
-               item.transform.IsChildOf(Room502Mark.parent))sections.Add(item);
-        }
-        foreach(var item in sections)
-        {
-            var renderer=item.GetComponent<Renderer>();
-            if(renderer==null)continue;
-            var bounds=item.bounds;
-            float low=Mathf.Max(bounds.min.y,11.61f),high=Mathf.Min(bounds.max.y,13.73f);
-            float left=Mathf.Max(bounds.min.z,centreZ-.47f),right=Mathf.Min(bounds.max.z,centreZ+.47f);
-            if(low>=high||left>=right)continue;
-            vacantWallSections.Add((item,renderer,renderer.enabled));
-            renderer.enabled=false;
-            item.enabled=false;
-            Piece(bounds.min.y,bounds.max.y,bounds.min.z,left);
-            Piece(bounds.min.y,bounds.max.y,right,bounds.max.z);
-            Piece(bounds.min.y,low,left,right);
-            Piece(high,bounds.max.y,left,right);
-
-            void Piece(float ymin,float ymax,float zmin,float zmax)
-            {
-                if(ymax-ymin<.008f||zmax-zmin<.008f)return;
-                var panel=GameObject.CreatePrimitive(PrimitiveType.Cube);
-                panel.name="Room 502 doorway · "+item.name;
-                panel.transform.SetParent(transform,false);
-                panel.transform.position=new Vector3(bounds.center.x,(ymin+ymax)*.5f,(zmin+zmax)*.5f);
-                panel.transform.localScale=new Vector3(bounds.size.x,ymax-ymin,zmax-zmin);
-                panel.GetComponent<Renderer>().sharedMaterials=renderer.sharedMaterials;
-            }
-        }
-        Physics.SyncTransforms();
     }
 
     void OnDestroy()
     {
+        foreach(var (part,parent,position,rotation) in vacantDoorFittings)
+        {
+            if(part==null||parent==null)continue;
+            part.SetParent(parent,false);
+            part.SetLocalPositionAndRotation(position,rotation);
+        }
         if(vacantDoor!=null&&vacantParent!=null)
         {
             vacantDoor.SetParent(vacantParent,false);
             vacantDoor.SetLocalPositionAndRotation(vacantPosition,vacantRest);
         }
-        foreach(var (collider,renderer,visible) in vacantWallSections)
-        {
-            if(collider!=null)collider.enabled=true;
-            if(renderer!=null)renderer.enabled=visible;
-        }
+        HorrorDoorway.RestoreCorridorWall(vacantWallSections);
         if(soot!=null)Destroy(soot);
     }
 
@@ -610,10 +604,10 @@ internal sealed partial class LateNightCallbacks
                 NightTwoScene.PreviewAim(new Vector3(2.70f,8.74f,4.40f),Ceiling404);
                 Begin("n6.404.reveal",Ceiling404Encounter());break;
             case "N5-502" when Room502Mark!=null:
-                var mark=Room502Mark.position;
-                mark.y=12.74f;
-                NightTwoScene.PreviewAim(new Vector3(0,11.64f,mark.z),mark);
-                Begin("n5.502.payoff",Room502Evidence(mark));break;
+                var entrance=Room502Entrance;
+                if(!Done("n5.502.assigned"))Mark("n5.502.assigned");
+                NightTwoScene.PreviewAim(new Vector3(.46f,11.64f,entrance.z),entrance);
+                break;
             case "N5-306" when washer!=null:
                 NightTwoScene.PreviewAim(new Vector3(3.84f,5.84f,8.27f),washer.position+Vector3.up*.42f);
                 Begin("n5.306.evidence",WasherPayoff());break;
