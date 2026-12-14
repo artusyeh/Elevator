@@ -150,6 +150,13 @@ internal sealed class EntityPatrol
         Set(Mode.Investigating);
     }
 
+    internal void PursueAt(Vector3 position)
+    {
+        lastKnown=position;
+        lostSight=0;
+        Set(Mode.Chasing);
+    }
+
     internal void ClearReceptionApproach(Vector3 player)
     {
         if(State==Mode.Retreating&&retreatTarget.z>=7.5f)return;

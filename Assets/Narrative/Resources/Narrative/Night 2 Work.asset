@@ -103,8 +103,8 @@ MonoBehaviour:
     time: 
     title: Investigate the washing machine
     location: "3F \xB7 Room 306"
-    description: The communal machine is knocking. Inspect it and disconnect the
-      plug if it sounds unsafe.
+    description: Take the Room 306 key from the office key board. Inspect the washer,
+      then pull its plug from the wall outlet beside it.
     status: 3
     reportReference: N2-306
     reportSource: Resident complaint

@@ -211,7 +211,7 @@ internal sealed partial class NightThreeScene
         paperAt.x=Mathf.Clamp(paperAt.x,desktop.min.x+.13f,desktop.max.x-.13f);
         paperAt.z=Mathf.Clamp(paperAt.z,desktop.min.z+.13f,desktop.max.z-.13f);
         paperAt.y=desktop.max.y+.0006f;
-        discrepancySlip=MakeDiscrepancySlip(paperAt,ink!=null?ink.font:null);
+        discrepancySlip=MakeDiscrepancySlip(paperAt);
         discrepancySlip.gameObject.SetActive(false);
         var report=AddTarget("Report the maintenance discrepancy",paperAt+Vector3.up*.018f,new Vector3(.15f,.04f,.20f),
             ()=>AtWork&&Has("n3.register.seen")&&!Has("n3.records.reported"),()=>{
@@ -222,7 +222,7 @@ internal sealed partial class NightThreeScene
 
     Transform discrepancySlip;
 
-    Transform MakeDiscrepancySlip(Vector3 at,Font registeredFont)
+    Transform MakeDiscrepancySlip(Vector3 at)
     {
         var paper=new GameObject("Maintenance discrepancy slip",typeof(MeshFilter),typeof(MeshRenderer));
         paper.transform.SetParent(transform,false);
@@ -240,31 +240,10 @@ internal sealed partial class NightThreeScene
         sheet.RecalculateBounds();
         paper.GetComponent<MeshFilter>().sharedMesh=sheet;
         restore.Add(()=>Destroy(sheet));
-        var stock=RoomMaterial(new Color(.83f,.78f,.66f));
-        var page=register.GetComponent<DeskPageInk>();
-        if(page!=null)stock.SetTexture("_BaseMap",page.paperTexture);
+        var stock=RoomMaterial(Color.white);
+        var print=Resources.Load<Texture2D>("Night 3/Maintenance Discrepancy");
+        stock.SetTexture("_BaseMap",print!=null?print:register.GetComponent<DeskPageInk>()?.paperTexture);
         paper.GetComponent<MeshRenderer>().sharedMaterial=stock;
-
-        var shader=Shader.Find("Apartment/World Text");
-        if(shader!=null)
-        {
-            const string copy="MAINTENANCE\n\nREF. N3-ERR\nROOM 502\n\nLatch inspection\n\nMarked complete";
-            var print=new GameObject("Printed maintenance record",typeof(TextMesh));
-            print.transform.SetParent(paper.transform,false);
-            print.transform.localPosition=new Vector3(-.051f,.0008f,.051f);
-            print.transform.localRotation=Quaternion.Euler(90,0,0);
-            var label=print.GetComponent<TextMesh>();
-            label.font=registeredFont!=null?registeredFont:Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            label.fontSize=48;
-            label.characterSize=.0075f;
-            label.anchor=TextAnchor.UpperLeft;
-            label.color=new Color(.11f,.10f,.085f);
-            label.text=copy;
-            label.font.RequestCharactersInTexture(copy,label.fontSize);
-            var printMaterial=new Material(shader){mainTexture=label.font.material.mainTexture};
-            print.GetComponent<MeshRenderer>().sharedMaterial=printMaterial;
-            restore.Add(()=>Destroy(printMaterial));
-        }
         return paper.transform;
     }
     internal void OnRegisterInspection(VisitorRegisterBook book)

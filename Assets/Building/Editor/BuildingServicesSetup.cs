@@ -48,7 +48,7 @@ public static partial class ApartmentBuilder
         Rod("Mounting Stem",assembly,new Vector3(0,.07f,-.04f),anchor,.011f,"Green Steel");
         var plate=B("Mounting Plate",assembly,anchor,new Vector3(.10f,.026f,.10f),"Green Steel",false,.003f);plate.rotation=outside?Quaternion.Euler(90,0,0):Quaternion.identity;
         Rod("Camera Cable",assembly,new Vector3(.035f,.06f,-.07f),anchor+Vector3.right*.025f,.0045f,"Black Rubber");
-        var camera=G("Feed Camera",assembly).gameObject.AddComponent<Camera>();camera.transform.localPosition=new Vector3(0,.035f,.205f);camera.enabled=false;camera.fieldOfView=92;camera.nearClipPlane=.08f;camera.farClipPlane=number==1?45:number==8?4:18;camera.allowHDR=false;camera.allowMSAA=false;camera.cullingMask=~(1<<5);
+        var camera=G("Feed Camera",assembly).gameObject.AddComponent<Camera>();camera.transform.localPosition=new Vector3(0,.035f,.205f);camera.enabled=false;camera.fieldOfView=92;camera.nearClipPlane=.08f;camera.farClipPlane=number==1?45:number==8?12:18;camera.allowHDR=false;camera.allowMSAA=false;camera.cullingMask=~(1<<5);
         var data=camera.gameObject.AddComponent<UniversalAdditionalCameraData>();data.renderPostProcessing=false;data.renderShadows=false;
         var channel=assembly.gameObject.AddComponent<CctvChannel>();channel.location=location;channel.cameraNumber=number;channel.cameraSource=camera;channel.circuit=circuit;channel.label=AssetDatabase.LoadAssetAtPath<Texture2D>(BuildingBase+"Textures/"+location+" Label.png");return channel;
     }

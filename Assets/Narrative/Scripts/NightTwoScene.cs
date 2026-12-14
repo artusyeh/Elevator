@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -9,6 +10,8 @@ internal sealed partial class NightTwoScene : MonoBehaviour
     InteractionScanner scan;
     ElevatorController lift;
     ElevatorPassengerService passengers;
+    DeskNpcEncounter lobbyDesk;
+    NpcEntranceDoor yuriEntrance;
     NarrativeActor sato, yuri;
     bool alley, yuriTravelling, yuriReachedDoor, yuriTalking, timeQuestion,timeQuestionPhoneOpen;
     bool feetMoving,satoAnswering,yuriAnswering;
@@ -63,7 +66,7 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         if(story.Working)
         {
             UpdateTimePassenger();
-            UpdateYuri(p);
+            UpdateYuri();
             UpdateLaundry(p);
             UpdatePatrol(p);
             UpdateDisappearingMessage(p);
@@ -124,6 +127,7 @@ internal sealed partial class NightTwoScene : MonoBehaviour
     {
         lift=Objects<ElevatorController>().FirstOrDefault();
         passengers=lift?.GetComponent<ElevatorPassengerService>();
+        lobbyDesk=Objects<DeskNpcEncounter>().FirstOrDefault();
         var locks=Objects<RoomAccessLock>();
         door201=locks.FirstOrDefault(item=>item.roomNumber=="201");
         door503=locks.FirstOrDefault(item=>item.roomNumber=="503");
@@ -359,7 +363,8 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         deliveredNote.gameObject.SetActive(Has("n2.note.delivered"));
         yuri.gameObject.SetActive(false);
         Target(yuri.transform,"Speak to Yuri",new Vector3(0,1.18f,0),new Vector3(.46f,.81f,.43f),
-            ()=>story.Working&&!yuriTalking&&!yuriAnswering&&(!Has("n2.yuri.met")||Has("n2.note.taken")&&!Has("n2.note.delivered")),
+            ()=>story.Working&&!yuriTalking&&!yuriAnswering&&(!yuriTravelling||lift.IsInside(yuri.transform))&&
+                (!Has("n2.yuri.met")||Has("n2.note.taken")&&!Has("n2.note.delivered")),
             TalkToYuri,true);
         door503.BindKnock(Target(transform,"Knock on Room 503",new Vector3(-1.77f,12.67f,5.48f),new Vector3(.16f,.43f,.54f),
             ()=>story.Working&&!yuriTalking&&!yuriAnswering&&!yuriTravelling&&(!Has("n2.yuri.met")||Has("n2.note.taken")&&!Has("n2.note.delivered")),
@@ -452,7 +457,7 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         timeQuestion=story.PlayConversation("n2.yuri.time",yuri.transform,()=>timeQuestion=false);
     }
 
-    void UpdateYuri(Vector3 p)
+    void UpdateYuri()
     {
         if(timeQuestion&&scan.phoneOpen&&!timeQuestionPhoneOpen&&story.Dialogue.CurrentId=="n2.yuri.time"&&
             story.Dialogue.HasChoices&&yuri!=null&&Near(yuri.transform.position,3.4f))
@@ -466,17 +471,58 @@ internal sealed partial class NightTwoScene : MonoBehaviour
         if(timeQuestion)timeQuestionPhoneOpen=scan.phoneOpen;
         if(yuriTalking&&!story.Dialogue.Has("n2.yuri.lift")&&!story.Dialogue.Has("n2.yuri.noise"))yuriTalking=false;
         if(timeQuestion&&!story.Dialogue.Has("n2.yuri.time"))timeQuestion=false;
-        if(yuri==null||passengers==null||Has("n2.yuri.met")&&!yuriTravelling||yuriReachedDoor||yuriAnswering||
+        if(yuri==null||passengers==null||Has("n2.yuri.met")||yuriReachedDoor||yuriAnswering||
             yuriTravelling||Time.time<yuriRetry||!Free||!story.OrdinaryElevatorAvailable||
-            story.RuleEncounterActive||ScarePlaying||lift.Moving||lift.currentFloor==5||
-            lift.Landing(lift.currentFloor)==null||Time.time-lastBeatTime<4)return;
-        int floor=lift.currentFloor;
-        if(!lift.DoorsReady(floor)||!Near(passengers.HallPoint(floor),4.0f)&&!lift.IsInside(scan.transform))return;
-        Vector3 waiter=passengers.HallPoint(floor,-.63f,1.62f);
-        yuri.transform.position=waiter;
+            story.RuleEncounterActive||ScarePlaying||lift.Landing(1)==null||Time.time-lastBeatTime<4)return;
+        var waiter=passengers.HallPoint(1,-.63f,1.62f);
+#if UNITY_EDITOR
+        if(developmentEvent=="N2-06"&&developmentYuriStage>0)
+        {
+            yuri.transform.position=waiter;
+            yuri.gameObject.SetActive(true);
+            BoardYuri();
+            return;
+        }
+#endif
+        if(WorkPosition.y is < -.25f or > .45f||Mathf.Abs(WorkPosition.x)>1.8f||
+            lobbyDesk==null||lobbyDesk.entrance==null||lobbyDesk.entryRoute is not {Length:>=3}||
+            lobbyDesk.elevatorRoute is not {Length:>=3})return;
+        var outside=lobbyDesk.desk?.futureEntranceBuffer;
+        if(outside==null||DeskNpcEncounter.CanSee(scan.eyes,outside.position))return;
+        yuriTravelling=true;
+        StartCoroutine(YuriFromEntrance(outside.position,waiter));
+    }
+
+    IEnumerator YuriFromEntrance(Vector3 outside,Vector3 waiter)
+    {
+        var entry=lobbyDesk.entryRoute;
+        var hallway=lobbyDesk.elevatorRoute;
+        yuri.transform.position=outside;
         yuri.gameObject.SetActive(true);
+        Face(yuri,entry[0].position);
+        yuri.Follow(new[]{entry[0].position});
+        while(yuri.Walking)yield return null;
+
+        yuriEntrance=lobbyDesk.entrance;
+        yuriEntrance.SetArrivingResident(yuri);
+        while(!yuriEntrance.IsOpen)yield return null;
+        var travelSurface=yuriEntrance.playerTravelCollider;
+        if(travelSurface!=null)Physics.IgnoreCollision(yuri.Body,travelSurface,true);
+        yuri.Follow(new[]{entry[1].position,entry[2].position});
+        while(yuri.Walking)yield return null;
+        if(travelSurface!=null)Physics.IgnoreCollision(yuri.Body,travelSurface,false);
+        yuriEntrance.SetArrivingResident(null);
+        yuriEntrance=null;
+
+        yuri.Follow(new[]{hallway[0].position,hallway[1].position,hallway[2].position,waiter});
+        while(yuri.Walking)yield return null;
+        BoardYuri();
+    }
+
+    void BoardYuri()
+    {
         Face(yuri,lift.cabin.position);
-        yuriTravelling=passengers.Travel(yuri,floor,5,false,
+        yuriTravelling=passengers.Travel(yuri,1,5,false,
             ()=>{if(lift.IsInside(scan.transform))TalkToYuri();},
             ()=>{if(!yuriTalking&&!Has("n2.yuri.met"))TalkToYuri();},
             YuriArrived,()=>!lift.IsInside(scan.transform)||(!yuriTalking&&!timeQuestion));
@@ -520,6 +566,7 @@ internal sealed partial class NightTwoScene : MonoBehaviour
 
     void OnDisable()
     {
+        if(yuriEntrance!=null)yuriEntrance.SetArrivingResident(null);
         if(yuri!=null&&passengers!=null)passengers.Cancel(yuri);
         RestoreSceneProps();
     }

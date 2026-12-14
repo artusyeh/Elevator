@@ -104,9 +104,9 @@ public sealed partial class StoryDirector : MonoBehaviour
     public void SetManagementNotice(string title,string body){if(state==null)return;state.hasManagementNotice=true;state.managementNoticeTitle=title??"";state.managementNotice=body??"";Changed?.Invoke();}
     public bool AllowLeave=>state==null||state.completed||Has("leave.allowed");
     internal bool AcceptsVisitorHandover=>state?.night is 2 or 3 or 4;
-    internal bool NightTwoReportStatusAvailable=>state?.night==2&&Running&&
-        (CurrentId is "return" or "closeout"||Working&&definition.management.assignments.All(
-            task=>!task.requiredForCloseout||NarrativeWork.Finished(state,task.id)));
+    internal bool ReportStatusAvailable=>Running&&
+        (CurrentId is "return" or "returnkey" or "telephone" or "closeout"||
+        Working&&definition.management.assignments.All(task=>!task.requiredForCloseout||NarrativeWork.Finished(state,task.id)));
     bool advancing,restoring,waitingForBeatPause,savePending;
     [Min(10)]public float idleReminderSeconds=60;
     float inactivity,reminderCooldown;
@@ -934,8 +934,7 @@ public sealed partial class StoryDirector : MonoBehaviour
         string blocker=ShiftCloseoutBlocker();
         if(CurrentId!="report"||!string.IsNullOrEmpty(blocker))
         {Presentation.Notify(blocker??"The shift report is already filed.");return false;}
-        var scan=InteractionScanner.Active;var office=Binding("office.zone");
-        if(scan==null||office==null||!office.GetComponent<BoxCollider>().bounds.Contains(scan.transform.position+Vector3.up*.5f)){Presentation.Notify("Submit the report from the security office.");return false;}
+        if(!IsInArea("office.zone")){Presentation.Notify("Submit the report from the security office.");return false;}
         if(string.IsNullOrWhiteSpace(body)||body.Trim().Length<12){Presentation.Notify("Please write a short account of your shift.");return false;}
         state.report=body.Trim();
         if(AcceptsVisitorHandover)
@@ -1012,11 +1011,42 @@ public sealed partial class StoryDirector : MonoBehaviour
         .Where(key=>key.allowReturn&&key.gameObject.activeInHierarchy&&BuildingKeys.IsCollected(key.keyId))
         .Select(key=>key.keyId).Distinct().OrderBy(id=>id).ToArray();
 
+    internal bool TrackFirstNightDoorKnock(Component surface)
+    {
+        if(state?.night!=1||!Running||Opening||FatalSequenceActive||IsApartmentShowcase||
+            surface.gameObject.scene.name!="Apartment")return false;
+        var door=surface.GetComponentsInParent<Transform>()
+            .FirstOrDefault(part=>part.name=="Apartment Door"&&part.parent?.name=="Residential Corridor");
+        if(door==null)return false;
+        int number=DoorNumber(door);
+        if(number<200||number>=700)return false;
+        string signal="n1.door.knocked."+number;
+        if(Has(signal))return false;
+
+        var units=door.parent.Cast<Transform>()
+            .Where(part=>part.name=="Apartment Door"&&part.gameObject.activeInHierarchy)
+            .Select(DoorNumber).Where(unit=>unit/100==number/100).Distinct().ToArray();
+        bool lastDoor=units.Length>1&&units.All(unit=>unit==number||Has("n1.door.knocked."+unit));
+        var retry=lastDoor?CaptureHorrorCheckpoint(null,Array.Empty<string>(),"Before the last door knock"):null;
+        state.signals.Add(signal);
+        if(!lastDoor)return false;
+        state.signals.Add("n1.door.knock.violation");
+        LethalViolation("C03",retry);
+        return true;
+
+        static int DoorNumber(Transform entry)
+        {
+            foreach(var plaque in entry.GetComponentsInChildren<TextMesh>())
+                if(int.TryParse(plaque.text,out int unit)&&unit is >=200 and <700)return unit;
+            return 0;
+        }
+    }
+
     public string ShiftCloseoutBlocker()
     {
         if(!Running)return null;
         if(Has("n7.escape.started"))return null;
-        if(NightTwoReportStatusAvailable&&Working)
+        if(state.night==2&&ReportStatusAvailable&&Working)
         {
             if(NeedsMaintenanceEvidence)
                 return "Photograph: "+string.Join(", ",MaintenancePhotography.Pending(this).Select(item=>item.Label))+".";
@@ -1035,7 +1065,10 @@ public sealed partial class StoryDirector : MonoBehaviour
             if(visible.Length>0)return "Remaining work: "+string.Join(", ",visible)+".";
         }
         if(NeedsMaintenanceEvidence)return "Photograph: "+string.Join(", ",MaintenancePhotography.Pending(this).Select(item=>item.Label))+".";
-        if(NightTwoReportStatusAvailable)return "File the report from the first-floor security office.";
+        if(CurrentId=="telephone")return "Answer the desk telephone, then hang up if nobody responds.";
+        if(Working&&ReportStatusAvailable&&state.night==1)
+            return "Return to the security office to wrap up the shift.";
+        if(CurrentId=="closeout")return "File the report from the first-floor security office.";
         return CurrentId is "report" or "leave"?null:"Continue "+definition.beats[state.index].title.ToLowerInvariant()+".";
     }
     void Interacted(IInteractionTarget target)

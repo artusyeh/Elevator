@@ -95,6 +95,7 @@ public sealed class InteractionScanner : MonoBehaviour
         if(door==null)return false;
         nextKnockTime=Time.unscaledTime+.65f;
         DoorInteractionAudio.Play(door,DoorSound.Knock,point);
+        if(StoryDirector.Active?.TrackFirstNightDoorKnock(door)==true)return true;
         if(door is RoomAccessLock room)room.Knock(this);
         else if(door is NpcHomeDoor home)home.Interact(this);
         return true;

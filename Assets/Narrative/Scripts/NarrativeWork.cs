@@ -155,6 +155,13 @@ internal sealed class NarrativeWork
 
     public void Tick(float seconds,bool allowEncounters)
     {
+        // An ambient scare can be missed if Aki leaves 4F by a different route.
+        // Keep the usual elevator and stair triggers, but never send her back for it.
+        if(State.night==1&&Finished(State,"light.4")&&director.IsInArea("office.zone")&&
+            !State.pendingWorkEncounters.Contains("fourth-floor-slam")&&
+            !State.completedWorkEncounters.Contains("fourth-floor-slam"))
+            State.completedWorkEncounters.Add("fourth-floor-slam");
+
         var encounter=Encounters.Where(item=>State.pendingWorkEncounters.Contains(item.id)&&
                 item.poweredCircuits.All(BuildingPower.IsPowered)&&
                 (string.IsNullOrEmpty(item.startArea)||director.IsInArea(item.startArea)))

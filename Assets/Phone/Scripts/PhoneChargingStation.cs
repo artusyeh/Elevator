@@ -2,7 +2,8 @@ using UnityEngine;
 public sealed class PhoneChargingStation : MonoBehaviour,IInteractionTarget
 {
     public string stationId="security-office-desk";
-    [Min(0)]public float chargingPercentPerMinute=12;
+    internal const float DefaultChargingPercentPerMinute=18;
+    [Min(0)]public float chargingPercentPerMinute=DefaultChargingPercentPerMinute;
     public bool chargingEnabled=true;
     public Transform phonePlacement;
     public GameObject dockedPhone;

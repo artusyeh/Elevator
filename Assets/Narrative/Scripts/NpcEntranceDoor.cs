@@ -10,6 +10,7 @@ public sealed class NpcEntranceDoor : MonoBehaviour
     float fraction;
     float gateFraction;
     bool requested,entering;
+    NarrativeActor arrivingResident;
     Transform outerGate;
     Vector3 gateHinge,closedGatePosition;
     Quaternion closedGateRotation;
@@ -27,11 +28,14 @@ public sealed class NpcEntranceDoor : MonoBehaviour
     }
 
     public void SetPassing(bool value,bool inbound=true){requested=value;entering=inbound;}
+    internal void SetArrivingResident(NarrativeActor actor)=>arrivingResident=actor;
 
     void Update()
     {
-        bool openGlass=requested&&(!entering||!hasGate||gateFraction>.93f);
-        bool openGate=requested&&(entering||fraction>.93f)||!requested&&fraction>.15f;
+        bool passing=requested||arrivingResident!=null;
+        bool inbound=arrivingResident!=null||entering;
+        bool openGlass=passing&&(!inbound||!hasGate||gateFraction>.93f);
+        bool openGate=passing&&(inbound||fraction>.93f)||!passing&&fraction>.15f;
         if(hasGate)
         {
             float previousGate=gateFraction;

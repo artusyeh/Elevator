@@ -52,7 +52,7 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
         if(dashboardNoticeTitle!=null)dashboardNoticeTitle.text=director.ManagementNoticeTitle;
         if(dashboardNoticeBody!=null)
         {
-            string closeout=director.NightTwoReportStatusAvailable||
+            string closeout=director.ReportStatusAvailable||
                 director.CurrentId is "return" or "returnkey" or "closeout" or "report" or "leave"?
                 director.ShiftCloseoutBlocker():null;
             dashboardNoticeBody.text=closeout??director.ManagementNotice;
@@ -193,7 +193,7 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
             }
             bool reportReady=director.CurrentId=="report";
             bool incidentReady=director.CanFileDisappearanceIncident;
-            bool showReportStatus=director.NightTwoReportStatusAvailable&&!reportReady;
+            bool showReportStatus=director.ReportStatusAvailable&&!reportReady;
             string title=incidentReady?"File incident report":showReportStatus?"Report status":"Submit report";
             var reportAction=incidentReady?PhoneNavigationButton.Action.FileIncidentReport:PhoneNavigationButton.Action.ShowReport;
             beginButton.SetActive(director.CurrentId=="begin"||reportReady||incidentReady);
@@ -328,7 +328,7 @@ public sealed class PhoneNarrativeBridge : MonoBehaviour
         var director=StoryDirector.Active;
         if(director?.CurrentId!="report")
         {
-            if(director?.NightTwoReportStatusAvailable==true)
+            if(director?.ReportStatusAvailable==true)
                 director.Presentation.Notify(director.ShiftCloseoutBlocker());
             return;
         }

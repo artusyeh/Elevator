@@ -196,7 +196,6 @@ internal sealed partial class NightFourScene
             }
             var awningEdge=new Vector3(-1.80f,3.01f,4.11f+(roofDropIndex++%13)*.173f);
             Drop(rain,awningEdge,new Vector3(.10f,-4.8f,0),.016f,.62f,new Color(.91f,.83f,.70f,.50f));
-            Drop(rain,new Vector3(1.82f,.06f,15.4f+UnityEngine.Random.value*.18f),new Vector3(0,-.01f,1.15f),.014f,.48f);
             if(awning!=null&&EventId!="N4-04")
                 awning.localEulerAngles=awningRest+Vector3.right*(Mathf.PerlinNoise(Time.time*.86f,4.1f)-.5f)*.27f;
             if(Near(PuddlePoint,9)&&Time.time>=nextRipple)

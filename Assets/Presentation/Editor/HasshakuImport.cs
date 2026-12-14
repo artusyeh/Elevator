@@ -9,7 +9,7 @@ public static class HasshakuImport
 {
     const string Folder="Assets/Presentation/Hasshaku/";
     public const string PrefabPath=Folder+"Hasshaku-sama.prefab";
-    const string Fbx=Folder+"Hasshaku-sama.fbx";
+    internal const string Fbx=Folder+"Hasshaku-sama.fbx";
     const string Motion=Folder+"Hasshaku Motion.fbx";
     [Serializable]sealed class Materials { public MaterialSource[] materials; }
     [Serializable]sealed class MaterialSource { public string name,image;public float[] color;public float roughness;public bool alpha; }

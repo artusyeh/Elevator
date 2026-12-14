@@ -61,7 +61,7 @@ public sealed class PhoneBattery : MonoBehaviour
         charge=Mathf.Clamp(percentage,0,100);initialized=true;
         notified20=notified10=false;notifications.Clear();
     }
-    public void RestoreStoryState(float percentage,string dock){dockId=dock;chargingRate=string.IsNullOrEmpty(dock)?0:12;shutdown=false;SetCharge(percentage);DockChanged?.Invoke(IsDocked);}
+    public void RestoreStoryState(float percentage,string dock){dockId=dock;chargingRate=string.IsNullOrEmpty(dock)?0:PhoneChargingStation.DefaultChargingPercentPerMinute;shutdown=false;SetCharge(percentage);DockChanged?.Invoke(IsDocked);}
     public void SetDrainMultiplier(float multiplier){drainMultiplier=Mathf.Max(0,multiplier);}
     public void SetShutdown(bool value){shutdown=value;if(value)DisableUse();}
     public bool Dock(string stationId,float percentPerMinute)

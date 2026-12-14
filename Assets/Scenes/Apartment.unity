@@ -187077,7 +187077,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   stationId: security-office-desk
-  chargingPercentPerMinute: 12
+  chargingPercentPerMinute: 18
   chargingEnabled: 1
   phonePlacement: {fileID: 812004120}
   dockedPhone: {fileID: 2055103234}
@@ -958706,7 +958706,7 @@ Camera:
     width: 1
     height: 1
   near clip plane: 0.08
-  far clip plane: 4
+  far clip plane: 12
   field of view: 92
   orthographic: 0
   orthographic size: 5

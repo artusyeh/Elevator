@@ -22,6 +22,7 @@ internal sealed class HasshakuMotion
     readonly Quaternion[] windowFootRotations=new Quaternion[2];
     readonly RaycastHit[] overheadHits=new RaycastHit[16];
     readonly Action<Vector3,bool> contactSound;
+    readonly bool poseWalkingPanels;
     readonly Transform[,] drape=new Transform[6,4];
     readonly Transform pelvis,skull;
     AnimationClip current;
@@ -54,11 +55,12 @@ internal sealed class HasshakuMotion
         .Select(clip=>clip.name).OrderBy(name=>name,StringComparer.Ordinal).ToArray();
 #endif
 
-    internal HasshakuMotion(Animator animator,Action<Vector3,bool> contactSound,bool manualSampling=true)
+    internal HasshakuMotion(Animator animator,Action<Vector3,bool> contactSound,bool manualSampling=true,bool poseWalkingPanels=true)
     {
         actor=animator;
         originalClips=actor.runtimeAnimatorController?.animationClips??Array.Empty<AnimationClip>();
         this.contactSound=contactSound;
+        this.poseWalkingPanels=poseWalkingPanels;
         var bones=actor.GetComponentsInChildren<Transform>(true);
         joints=bones.Where(bone=>bone.name.StartsWith("DEF_",StringComparison.Ordinal)).ToArray();
         previousRotations=new Quaternion[joints.Length];
@@ -242,7 +244,7 @@ internal sealed class HasshakuMotion
         if(pelvis==null||drape[0,0]==null)return;
         var root=actor.transform;
         float cycle=phase*Mathf.PI*2;
-        bool walk=clip=="SlowWalk";
+        bool walk=poseWalkingPanels&&clip=="SlowWalk";
         bool floor=clip is "SpiderCrawl" or "FastSpiderCrawl" or "WallStraddle" or "CeilingCrawl";
         if(!walk&&!floor)return;
         if(floor)

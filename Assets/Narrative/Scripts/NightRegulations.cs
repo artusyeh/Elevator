@@ -19,7 +19,8 @@ public static class NightRegulations
             ("Office telephone", "If the office telephone rings and nobody responds, hang up immediately. Do not call the number back."),
             ("Elevator stoppage", Rotation),
             ("Empty elevator", "If the elevator arrives without being called and nobody exits, allow the doors to close before approaching it."),
-            ("Former guard", "Leave the previous security guard's personal belongings where they are.")
+            ("Former guard", "Leave the previous security guard's personal belongings where they are."),
+            ("Residential doors", "Never knock on every door on the same floor.")
         },
         2 => new (string, string)[] {
             ("Protective materials", "Leave existing protective salt and paper charms in place. Replace any that are missing."),

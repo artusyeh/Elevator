@@ -129,7 +129,9 @@ internal sealed partial class NightThreeScene
             if(armed)Mark("n3.alley.end");
             Mark("n3.alley.crossed");yield break;
         }
-        var locomotion=apparitionAnimator!=null?new HasshakuMotion(apparitionAnimator,(point,_)=>FigureStep(point,.33f)):null;
+        bool closedGown=media.FitUprightGown(figure);
+        var locomotion=apparitionAnimator!=null?new HasshakuMotion(apparitionAnimator,(point,_)=>FigureStep(point,.33f),
+            poseWalkingPanels:!closedGown):null;
         entityScore.Begin(media?.alleyAppearance);
         Sound("Distant alley vocalization",crossingEntry,media?.po,.16f,17);
         bool seen=false;
@@ -312,6 +314,7 @@ internal sealed partial class NightThreeScene
 
     IEnumerator OfficeWindow(bool useLift)
     {
+        var retry=story.CaptureHorrorCheckpoint("spawn.office",Array.Empty<string>(),"Before the office-window encounter");
         if(useLift)
         {
             Stage="Elevator moving";
@@ -340,14 +343,14 @@ internal sealed partial class NightThreeScene
             if(useLift)lift.CloseDoors();
             var path=useLift?new[]{lip,turn,pass,exit,exit+Vector3.back*2.1f}:
                 new[]{lip,pass,exit,exit+Vector3.back*2.1f};
-            yield return WalkPastOffice(path,useLift);
+            yield return WalkPastOffice(path,useLift,retry);
             Destroy(figure);
             entityScore.Release();
         }
-        Mark("n3.window.done");
+        if(!story.FatalSequenceActive)Mark("n3.window.done");
     }
 
-    IEnumerator WalkPastOffice(Vector3[] path,bool straightenFromCabin)
+    IEnumerator WalkPastOffice(Vector3[] path,bool straightenFromCabin,string retry)
     {
         const float metersPerSecond=.65f;
         const float straightenSeconds=1.65f;
@@ -372,6 +375,11 @@ internal sealed partial class NightThreeScene
                 heading=Quaternion.RotateTowards(heading,Quaternion.LookRotation(forward),125*Time.deltaTime);
             figure.transform.rotation=heading;
             figurePlacement.Place(at);
+            if(!InOffice)
+            {
+                yield return ChaseOfficeExit(at,path,retry);
+                yield break;
+            }
             FigureStep(at,.36f);
             entityScore.SetProximity(Mathf.InverseLerp(9,2.8f,Vector3.Distance(Position,at)));
             // The glass collider can block a ray even when there is a clear view from the office.
@@ -386,6 +394,32 @@ internal sealed partial class NightThreeScene
             if(at.z<path[path.Length-2].z-.22f&&!SawFigure(24,48))break;
             yield return null;
         }
+    }
+
+    IEnumerator ChaseOfficeExit(Vector3 at,Vector3[] path,string retry)
+    {
+        Stage="Pursuit outside the office";
+        Mark("n3.window.chase");
+        indoorHeadroom=null;
+        var entity=HallwayEntity.Attach(figure,at,figurePlacement);
+        var pursuit=new EntityPatrol(entity,path,3,lift,allowSurface:false){MovementScale=1.16f};
+        entityScore.Reveal();
+        while(scan!=null&&!story.FatalSequenceActive)
+        {
+            pursuit.PursueAt(Position);
+            pursuit.Tick(scan,false,Time.deltaTime,liftUnlocked:true);
+            float distance=Vector3.Distance(Position,pursuit.Position);
+            entityScore.SetProximity(Mathf.InverseLerp(9,1.6f,distance));
+            PlayerFearAudio.TrackPursuit(this,distance,pursuit.SeesPlayer,PlayerFearAudio.Context.Window);
+            if(pursuit.Captured)
+            {
+                Mark("n3.window.violation");
+                story.LethalViolation("H01",retry,pursuit.CaptureMotion,entity.Floor);
+                break;
+            }
+            yield return null;
+        }
+        PlayerFearAudio.EndPursuit(this);
     }
 
     static Vector3 OfficePathPoint(Vector3[] path,float[] lengths,float distance)

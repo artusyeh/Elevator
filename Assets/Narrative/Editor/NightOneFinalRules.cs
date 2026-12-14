@@ -35,7 +35,8 @@ public static partial class ApartmentBuilder
         var board=AssetDatabase.LoadAssetAtPath<ShiftBoardContent>("Assets/Narrative/Whiteboard/Night 1 Whiteboard.asset");
         var document=AssetDatabase.LoadAssetAtPath<NarrativeDocument>("Assets/Narrative/Documents/Night Regulations.asset");
         var dialogue=AssetDatabase.LoadAssetAtPath<DialogueLibrary>(NightOneDialoguePath);
-        var entries=new ShiftBoardContent.Entry[7];
+        int ruleCount=rules.Length/2;
+        var entries=new ShiftBoardContent.Entry[ruleCount+1];
         entries[0]=new ShiftBoardContent.Entry
         {
             text="13 NOV   /   NIGHT HANDOVER",
@@ -43,7 +44,7 @@ public static partial class ApartmentBuilder
             letteringSize=50,
             ink=ShiftBoardContent.Ink.Blue
         };
-        for(int i=0;i<6;i++)
+        for(int i=0;i<ruleCount;i++)
             entries[i+1]=new ShiftBoardContent.Entry
             {
                 text=(i+1)+". "+rules[i*2+1],
@@ -53,7 +54,7 @@ public static partial class ApartmentBuilder
             };
         board.entries=entries;
         phone.regulations=rules;
-        document.body=string.Join("\n\n",Enumerable.Range(0,6).Select(i=>(i+1)+". "+rules[i*2+1]));
+        document.body=string.Join("\n\n",Enumerable.Range(0,ruleCount).Select(i=>(i+1)+". "+rules[i*2+1]));
         if(dialogue.Find("n1.alley.cat")==null)
             dialogue.entries=dialogue.entries.Append(new DialogueEntry
             {

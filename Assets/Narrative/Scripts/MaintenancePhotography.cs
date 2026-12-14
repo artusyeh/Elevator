@@ -44,7 +44,7 @@ internal static class MaintenancePhotography
             new("door.203","Room 203 door latch on 2F",()=>Interaction("inspect.door.203"),Vector3.up*.90f,
                 instructions:"Stand in the 2F corridor outside Room 203. Photograph the latch beside the door handle, before or after inspecting it."),
             new("light.4","buzzing corridor light on 4F",()=>Binding("light.fault"),Vector3.zero,4.5f,
-                instructions:"On 4F, look up at the faulty buzzing corridor light. Frame the light fitting itself; you can take the photo before or after repairing it.")},
+                instructions:"On 4F, photograph the buzzing light fixture itself. You can take the photo before or after inspecting it.")},
         new Evidence[]{
             new("n2.laundry","washing machine inside Room 306",Washer,Vector3.up*.43f,
                 instructions:"Enter Room 306 on 3F and photograph the front of the washing machine, including its drum. Either before or after unplugging it counts."),

@@ -36,7 +36,10 @@ MonoBehaviour:
 
 
     6. Leave the previous security guard''s personal
-    belongings where they are.'
+    belongings where they are.
+
+
+    7. Never knock on every door on the same floor.'
   previewPart: 
   previewEuler: {x: 74, y: -8, z: -7}
   previewFraming: 1.12

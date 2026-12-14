@@ -611,8 +611,9 @@ public static partial class NightOnePlaytest
             support.normal.y>.9f&&Mathf.Abs(point.y-support.point.y)<.004f;
         Check(isOnDesk,"The discrepancy slip lies on the actual desktop");
         Check(paper.GetComponent<MeshFilter>().sharedMesh.name=="Desk slip · curled edge"&&
-            paper.GetComponentInChildren<TextMesh>().text.Contains("ROOM 502"),
-            "The Night 3 slip uses a paper mesh and printed maintenance details");
+            paper.GetComponent<MeshRenderer>().sharedMaterial.GetTexture("_BaseMap")?.name=="Maintenance Discrepancy"&&
+            paper.GetComponentInChildren<TextMesh>()==null,
+            "The Night 3 slip prints the maintenance details directly on the paper mesh");
     }
 
     static IEnumerator CheckNakamuraCatchUp()

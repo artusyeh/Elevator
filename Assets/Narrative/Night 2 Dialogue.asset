@@ -525,7 +525,7 @@ MonoBehaviour:
       pauseAfter: 0.15
       voice: {fileID: 0}
     - speaker: Aki
-      text: Okay. Something's definitely broken.
+      text: I should unplug it. The outlet's on the wall beside it.
       seconds: 0
       pauseAfter: 0.15
       voice: {fileID: 0}

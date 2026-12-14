@@ -22,6 +22,7 @@ public sealed partial class StoryDirector
         "N1-LIGHT2"=>NarrativeWork.Finished(state,"light.2"),
         "N1-LIGHT4"=>NarrativeWork.Finished(state,"light.4"),
         "N1-SLAM"=>state.completedWorkEncounters.Contains("fourth-floor-slam"),
+        "N1-DOORS"=>Has("n1.door.knock.violation"),
         "N1-NAKAMURA"=>state.officeDesk.handled.Contains("nakamura"),
         "N1-ITO"=>state.officeDesk.signedIn.Any(row=>row.id=="ito"&&row.left),
         "N1-KEY"=>state.completedSteps.Contains("returnkey"),
@@ -66,6 +67,9 @@ public sealed partial class StoryDirector
         }
         switch(id)
         {
+            case "N1-DOORS":
+                Aim(new Vector3(0,2.95f,5.6f),new Vector3(0,4.3f,6.7f));
+                break;
             case "N1-CAT":
             case "N1-SHUTTER": nightTwoScene?.PrepareNightOneAlleyPreview(id);break;
             case "N1-BOARD":

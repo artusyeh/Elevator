@@ -44,11 +44,16 @@ internal sealed class HallwayEntity : MonoBehaviour
         var model=Instantiate(source,parent,false);
         model.name="Hasshaku-sama · hallway";
         model.transform.rotation=Quaternion.LookRotation(forward);
+        media.FitCloseHair(model,revealFace&&openFace);
+        return Attach(model,at,HasshakuPlacement.Fit(model,HasshakuPlacement.IndoorHeight),startInRestPose:true);
+    }
+
+    internal static HallwayEntity Attach(GameObject model,Vector3 at,HasshakuPlacement placement,bool startInRestPose=false)
+    {
         var entity=model.AddComponent<HallwayEntity>();
         entity.floor=at;
-        entity.placement=HasshakuPlacement.Fit(model,HasshakuPlacement.IndoorHeight);
+        entity.placement=placement;
         entity.hat=model.GetComponentsInChildren<Renderer>(true).FirstOrDefault(item=>item.name=="Hat");
-        media.FitCloseHair(model,revealFace&&openFace);
         foreach(var collider in model.GetComponentsInChildren<Collider>(true))collider.enabled=false;
         entity.actor=model.GetComponentInChildren<Animator>();
         if(entity.actor!=null)
@@ -84,7 +89,7 @@ internal sealed class HallwayEntity : MonoBehaviour
             .Where(clip=>clip!=null).ToArray();
         entity.surfaceSounds=Enumerable.Range(1,3).Select(i=>Resources.Load<AudioClip>($"Audio/Alley/Passage Metal {i}"))
             .Where(clip=>clip!=null).ToArray();
-        entity.Pose(0,1);
+        if(startInRestPose)entity.Pose(0,1);
         return entity;
     }
 

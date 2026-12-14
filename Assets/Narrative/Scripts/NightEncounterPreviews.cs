@@ -84,8 +84,9 @@ internal sealed partial class NightTwoScene
             case "N2-06":
                 developmentYuriStage=stage;
                 lift.RestoreAtFloor(1);
-                var here=stage==0?passengers.HallPoint(1,0,1.95f):lift.cabin.TransformPoint(new Vector3(.20f,.04f,1.29f));
-                PreviewAim(here,lift.cabin.TransformPoint(new Vector3(-.2f,1.05f,.25f)));
+                if(stage==0)PreviewAim(new Vector3(.75f,.05f,3.40f),new Vector3(0,1.2f,-.25f));
+                else PreviewAim(lift.cabin.TransformPoint(new Vector3(.20f,.04f,1.29f)),
+                    lift.cabin.TransformPoint(new Vector3(-.2f,1.05f,.25f)));
                 break;
             case "N2-YURI":
                 PreviewAim(new Vector3(-.54f,11.64f,5.48f),new Vector3(-1.77f,12.67f,5.48f));

@@ -383,49 +383,104 @@ internal sealed partial class NightFourScene
 
     IEnumerator Vocalization(float startDelay=1.4f)
     {
+        if(!TryVocalizationPath(Feet,out var entry,out var exit))yield break;
         if(!Arm("po"))yield break;
         Stage="Distant vocalization";
-        Vector3 along=Vector3.ProjectOnPlane(Eyes.forward,Vector3.up).normalized;
-        if(along.sqrMagnitude<.1f)along=Vector3.forward;
-        Vector3 side=Vector3.Cross(Vector3.up,along);
-        Vector3 entry=Feet+along*3.1f+side*.47f;
         Sound("Distant Po",entry+Vector3.up*1.8f,media?.po,.49f,14);
         BeginScore(.68f);
         yield return new WaitForSeconds(startDelay);
+        if(story.FatalSequenceActive)yield break;
+
         Stage="The presence passes";
-        var figure=SpawnPartialFigure(entry,along,HasshakuPlacement.IndoorHeight,null,true,bend:true);
-        float downTime=0,upTime=0;
+        var heading=Vector3.ProjectOnPlane(exit-entry,Vector3.up).normalized;
+        var figure=HallwayEntity.Spawn(transform,entry,heading);
+        if(figure==null)
+        {
+            score.Release();
+            EndRule("po");
+            yield break;
+        }
+        figure.name="Hasshaku-sama · Night IV corridor";
+        var joints=figure.GetComponentsInChildren<Transform>();
+        var head=joints.FirstOrDefault(joint=>joint.name=="DEF_Head");
+        var chest=joints.FirstOrDefault(joint=>joint.name=="DEF_Chest");
+        var sightHits=new RaycastHit[12];
+        float downTime=0,lookTime=0;
         bool covered=false;
         Vector3 previousFeet=Feet;
-        int step=0;
         for(float time=0;time<13&&!story.FatalSequenceActive;time+=Time.deltaTime)
         {
-            var point=entry-along*Mathf.SmoothStep(0,5.6f,Mathf.InverseLerp(0,9,time));
-            if(figure!=null)figure.transform.position=point;
-            if(time>step*.99f&&step<9){Footstep(point,step,.85f);step++;}
-            if(step==4)step++; // Preserve the original footstep timing without replaying the vocalization.
-            score.SetProximity(1-Mathf.Clamp01(Vector3.Distance(point,Feet)/4));
+            if(Vector3.ProjectOnPlane(exit-figure.Floor,Vector3.up).sqrMagnitude<.025f)break;
+            figure.Step(exit,.89f,Time.deltaTime,move:HasshakuMove.Hunched);
+            score.SetProximity(1-Mathf.Clamp01(Vector3.Distance(figure.Floor,Feet)/4));
             var stride=Vector3.ProjectOnPlane(Feet-previousFeet,Vector3.up);
             previousFeet=Feet;
             bool still=stride.magnitude<=.003f+Time.deltaTime*.23f;
             bool down=Vector3.Dot(Eyes.forward,Vector3.down)>.51f;
             bool eligible=still&&down&&!scan.phoneOpen&&!scan.documentOpen;
             downTime=eligible?downTime+Time.deltaTime:0;
-            bool near=Vector3.ProjectOnPlane(point-Feet,Vector3.up).sqrMagnitude<2.25f;
-            upTime=near&&Eyes.forward.y>.42f?upTime+Time.deltaTime:0;
+            bool looking=!down&&(LooksAt(head)||LooksAt(chest));
+            lookTime=looking?lookTime+Time.deltaTime:0;
             if(!covered&&downTime>=6){covered=true;Mark("po.followed");}
-            if(covered&&time>8.1f)break;
-            if(!Has("po.violation")&&time>2.1f&&upTime>.38f&&!covered)
+            if(!covered&&lookTime>=.42f&&!Has("po.violation"))
             {
                 Breach("po");
-                if(story.FatalSequenceActive)yield break;
-                score.Reveal(.87f);
+                if(story.FatalSequenceActive)break;
             }
             yield return null;
         }
-        if(figure!=null)Destroy(figure);
+        Destroy(figure.gameObject);
         score.Release();
         if(!story.FatalSequenceActive){EndRule("po");Say("po");}
+
+        bool LooksAt(Transform joint)
+        {
+            if(joint==null)return false;
+            var offset=joint.position-Eyes.position;
+            if(offset.sqrMagnitude>36||Vector3.Angle(Eyes.forward,offset)>24)return false;
+            int count=Physics.RaycastNonAlloc(Eyes.position,offset.normalized,sightHits,offset.magnitude,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            if(count==sightHits.Length)return false;
+            for(int i=0;i<count;i++)
+                if(!sightHits[i].transform.IsChildOf(scan.transform)&&!sightHits[i].transform.IsChildOf(figure.transform))return false;
+            return true;
+        }
+    }
+
+    bool TryVocalizationPath(Vector3 player,out Vector3 entry,out Vector3 exit)
+    {
+        // Follow the 5F corridor's length. The player's view only decides whether the rule is broken.
+        float side=player.x>=0?-1:1;
+        foreach(float x in new[]{side*.70f,-side*.70f})
+        {
+            if(Mathf.Abs(x-player.x)<.56f)continue;
+            var south=new Vector3(x,poStart.y,3.10f);
+            var north=new Vector3(x,poStart.y,10.62f);
+            if(!Ground(south,out var start)||!Ground(north,out var end))continue;
+            if(Blocked(start,end,.42f)||Blocked(start,end,1.56f))continue;
+            bool fromSouth=(player-start).sqrMagnitude>=(player-end).sqrMagnitude;
+            entry=fromSouth?start:end;
+            exit=fromSouth?end:start;
+            return true;
+        }
+        entry=exit=default;
+        return false;
+
+        static bool Ground(Vector3 marker,out Vector3 position)
+        {
+            bool found=Physics.Raycast(marker+Vector3.up*.30f,Vector3.down,out var hit,.66f,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&hit.normal.y>.72f;
+            position=hit.point;
+            return found;
+        }
+
+        bool Blocked(Vector3 start,Vector3 end,float height)
+        {
+            var offset=end-start;
+            return Physics.SphereCastAll(start+Vector3.up*height,.30f,offset.normalized,offset.magnitude,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
+                .Any(hit=>!hit.transform.IsChildOf(scan.transform)&&hit.normal.y<.60f);
+        }
     }
 
     IEnumerator InterfereFlashlight()
