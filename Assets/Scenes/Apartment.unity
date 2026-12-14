@@ -51914,6 +51914,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   handwriting: {fileID: 12800000, guid: 0288a80108d6ad84bbbd10316d2dd3a6, type: 3}
+  differentHandwriting: {fileID: 12800000, guid: 6323527116ed4775b2e18c01ae7457a8, type: 3}
   boardFace: {fileID: 2100000, guid: b51172866ad71af4bab7e51ab6071b42, type: 2}
   paperTexture: {fileID: 2800000, guid: fb2c1c9590ec5ab4a903e71249ab6481, type: 3}
   lightingCircuit: {fileID: 11400000, guid: c3e3eaa3f5ca2dc4caf32c69e6e520bd, type: 2}
@@ -733220,7 +733221,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 9bb35eb064ca2344f848d1c765f0d231, type: 2}
+  - {fileID: 2100000, guid: f6050fd663194e1cb85d702166812318, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

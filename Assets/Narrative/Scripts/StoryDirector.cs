@@ -388,6 +388,7 @@ public sealed partial class StoryDirector : MonoBehaviour
             else if(previewEvent=="ENV-POSTER")environmentalStory?.PreviewPoster();
             else if(previewEvent=="ENV-YURI")environmentalStory?.PreviewJournal();
             else if(previewEvent=="ENV-601")environmentalStory?.PreviewRoom601();
+            else if(previewEvent==RuleBoardPreviewId)PrepareRuleBoardPreview();
             else if(previewEvent is HasshakuDevelopmentPreview.EventId or HasshakuDevelopmentPreview.PursuitEventId)
                 HasshakuDevelopmentPreview.Bind(this,previewStage);
             else if(previewEvent=="PHOTO-EVIDENCE")MaintenancePhotography.Preview(this,previewStage);

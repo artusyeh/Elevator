@@ -6,9 +6,9 @@ using UnityEditor.SceneManagement;
 public sealed partial class NightDevelopmentWindow : EditorWindow
 {
     int night=1,index;
-    enum ToolPage { Chapter, Desk, Pursuit, Checkpoints, Deaths, Animation, Environment, General, Jumpscares, AkiReactions }
+    enum ToolPage { Chapter, Desk, Pursuit, Checkpoints, Deaths, Animation, Environment, General, Jumpscares, AkiReactions, RuleBoard }
     static readonly string[] Nights=Enumerable.Range(1,7).Select(n=>"Night "+n).ToArray();
-    static readonly string[] Pages={"Chapter","Desk","Pursuit","Checkpoints","Deaths","Monster Animation","Environment","General","Jumpscares","Aki Reactions"};
+    static readonly string[] Pages={"Chapter","Desk","Pursuit","Checkpoints","Deaths","Monster Animation","Environment","General","Jumpscares","Aki Reactions","Rule Board"};
     int scareIndex,scareSite,scareSound=1,scareMode;
     bool defaultScareDuration=true;
     float scareDuration=.32f,scareIntensity=1;
@@ -17,6 +17,7 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
     PlayerFearAudio.Channels akiChannels=PlayerFearAudio.Channels.All;
     int akiVariation,akiShot;
     bool akiPhone;
+    bool alteredRuleBoard;
     ToolPage page;
     int retrySelection;
     string testMessage="Please check the entrance when you get a moment.";
@@ -84,6 +85,17 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
     }
     [MenuItem("Horror Game/Narrative/Story Development")]
     static void ShowWindow(){GetWindow<NightDevelopmentWindow>("Story Development").minSize=new Vector2(410,300);}
+
+    [MenuItem("Horror Game/Narrative/Preview Rule Board")]
+    static void ShowRuleBoard()
+    {
+        var window = GetWindow<NightDevelopmentWindow>("Story Development");
+        window.minSize = new Vector2(410, 300);
+        window.page = ToolPage.RuleBoard;
+        window.scroll = Vector2.zero;
+        window.browserStatus = null;
+        window.Repaint();
+    }
     void OnGUI()
     {
         using(var view=new EditorGUILayout.ScrollViewScope(scroll))
@@ -97,6 +109,11 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
         int selected=GUILayout.Toolbar(night-1,Nights)+1;
         if(selected!=night){night=selected;eventIndex=eventStage=index=chapterBeatIndex=0;eventSearch="";}
         page=(ToolPage)EditorGUILayout.Popup("Tools",(int)page,Pages);
+        if (page == ToolPage.RuleBoard)
+        {
+            DrawRuleBoardTools();
+            return;
+        }
         using(new EditorGUILayout.HorizontalScope())
         using(new EditorGUI.DisabledScope(Application.isPlaying&&GameTransitions.Busy))
         {
@@ -117,6 +134,26 @@ public sealed partial class NightDevelopmentWindow : EditorWindow
             case ToolPage.Jumpscares: DrawJumpscareTools();return;
             case ToolPage.AkiReactions: DrawAkiReactions();return;
         }
+    }
+
+    void DrawRuleBoardTools()
+    {
+        if (night == 4)
+            alteredRuleBoard = EditorGUILayout.Toggle("Altered rules", alteredRuleBoard);
+        bool loading = Application.isPlaying ? GameTransitions.Busy : EditorApplication.isPlayingOrWillChangePlaymode;
+        using (new EditorGUI.DisabledScope(loading))
+        {
+            if (GUILayout.Button("View board in game")) StartRuleBoardPreview();
+        }
+        if (!string.IsNullOrEmpty(browserStatus))
+            EditorGUILayout.HelpBox(browserStatus, MessageType.Info);
+    }
+
+    void StartRuleBoardPreview()
+    {
+        int stage = night == 4 && alteredRuleBoard ? 1 : 0;
+        StartPreview(night, StoryDirector.RuleBoardPreviewId, stage, night == 1 ? "handover.board" : "begin",
+            continueStory: false);
     }
 
     void DrawAkiReactions()

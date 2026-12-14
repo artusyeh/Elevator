@@ -5,6 +5,20 @@ using UnityEngine;
 
 public sealed partial class StoryDirector
 {
+    public const string RuleBoardPreviewId = "ENV-RULE-BOARD";
+
+    void PrepareRuleBoardPreview()
+    {
+        if (FindFirstObjectByType<ShiftWhiteboard>() is not { } board) return;
+        if (state.night == 4 && previewStage == 1) DevelopmentFlag("n4.board.altered");
+
+        Dialogue.Clear();
+        Presentation.Objective("", "");
+        var face = board.transform;
+        Vector3 feet = face.position - face.forward * 1.05f - Vector3.up * 1.50f;
+        NightTwoScene.PreviewAim(feet, face.position, board);
+    }
+
     string DevelopmentCheckStage=>previewEvent switch
     {
         "DESK-CHECK"=>Binding("security.chair")?.chair?.IsOccupied==true?"Seated at the desk":"Standing at the desk",

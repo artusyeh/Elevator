@@ -18,6 +18,7 @@ public sealed class ShiftBoardContent : ScriptableObject
         public Ink ink;
         public bool paper;
         public bool crossedOut;
+        internal bool differentHand;
     }
 
     public Entry[] entries = Array.Empty<Entry>();
