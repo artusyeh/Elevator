@@ -131,7 +131,7 @@ public sealed partial class NightDevelopmentWindow
             "Lobby arrival and full encounter","Lit neck review","Head snap and slight side tilt","Fast approach","Nonfatal face impact and blackout"),
         new("N6-NAKAMURA","Nakamura leaves Room 601","Follow his exit from Room 601 to the reception farewell and the lobby doors.",
             "",0,"work","Leaves Room 601","Farewell at reception"),
-        new("N6-404","Room 404 ceiling encounter","Find the figure above the room using Camera."),
+        new("N6-404","Room 404 ceiling encounter","Follow the scraping overhead. The phone camera can pick up the movement sooner."),
         new("N6-CEILING","Ceiling crossing preview","Look up from the validated corridor as the figure crosses and drops."),
         new("N6-WALL","Wall straddle preview","Watch the figure cross the existing wall traversal route."),
         new("N6-CAMERA-CRAWL","Camera-only ceiling crawl","Raise the phone and open Camera to see the movement above the corridor."),

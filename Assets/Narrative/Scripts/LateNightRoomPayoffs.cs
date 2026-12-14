@@ -206,14 +206,17 @@ internal sealed partial class LateNightCallbacks
             }
             if(practical!=null)practical.intensity=brightness*(GameOptions.Current.reducedFlashing?.58f:.48f+.46f*Mathf.Abs(Mathf.Sin(t*13)));
             bool camera=Player.phoneOpen&&Player.GetComponentInChildren<PhoneControls>(true)?.applications?.CurrentPage==PhoneApplications.Page.Camera;
-            if(camera&&Vector3.Angle(Player.eyes.transform.forward,support-Player.eyes.transform.position)<38)seenFor+=Time.deltaTime;
+            bool looking=(!Player.phoneOpen||camera)&&
+                Vector3.Angle(Player.eyes.transform.forward,support-Player.eyes.transform.position)<(camera?38:24);
+            seenFor=Mathf.MoveTowards(seenFor,looking?1.05f:0,Time.deltaTime*(looking?(camera?1f:.40f):1f));
             if(seenFor<1.05f){yield return null;continue;}
             Mark("n6.404.reveal");
+            story.AddRecord("Room 404 · Scraping overhead","Aki traced the scraping to something moving across the ceiling.");
             cameraOnly.enabled=false;
             for(int i=0;i<originalLayers.Length;i++)originalLayers[i].gameObject.layer=layers[i];
             foreach(var renderer in figure.GetComponentsInChildren<Renderer>(true))renderer.forceRenderingOff=false;
             Sound("Audio/Entity/Window Pressure",support,.83f,12f);
-            PlayerFearAudio.React(PlayerFearAudio.Reaction.Terror,PlayerFearAudio.Context.Ceiling404,handset:true);
+            PlayerFearAudio.React(PlayerFearAudio.Reaction.Terror,PlayerFearAudio.Context.Ceiling404,handset:camera);
             if(HasshakuSurfaceRoute.TryRoom404(Feet,out var walls))
             {
                 walls.EnterFromCeiling(support);
@@ -548,15 +551,32 @@ internal sealed partial class LateNightCallbacks
 
     void ScratchMarks()
     {
-        var photoSubject=new GameObject("Room 404 damage").transform;
-        photoSubject.SetParent(transform,false);
-        photoSubject.position=Ceiling404+Vector3.forward*.10f-Vector3.up*.035f;
-        for(int i=0;i<6;i++)
+        var center=Ceiling404+Vector3.forward*.10f;
+        var ceiling=GameObject.Find("Room 404")?.GetComponentsInChildren<Collider>()
+            .FirstOrDefault(part=>part.name=="Room Ceiling");
+        var ray=new Ray(center+Vector3.down*.4f,Vector3.up);
+        if(ceiling!=null&&ceiling.Raycast(ray,out var surface,.7f))
+            center=surface.point;
+
+        var decal=GameObject.CreatePrimitive(PrimitiveType.Quad);
+        decal.name="Room 404 damage";
+        decal.transform.SetParent(transform,false);
+        decal.transform.SetPositionAndRotation(center+Vector3.down*.0025f,Quaternion.Euler(-90,19,0));
+        decal.transform.localScale=new Vector3(1.06f,1.15f,1f);
+        var collider=decal.GetComponent<Collider>();
+        collider.enabled=false;
+        Destroy(collider);
+        var renderer=decal.GetComponent<Renderer>();
+        renderer.sharedMaterial=Resources.Load<Material>("Narrative/Room 404 Ceiling Damage");
+        renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.enabled=renderer.sharedMaterial!=null;
+
+        // Give the camera actual points along the gouges even when their ends are out of frame.
+        foreach(var point in new[]{new Vector2(.44f,.28f),new Vector2(.40f,.49f),new Vector2(.37f,.68f)})
         {
-            var mark=Solid("404 ceiling scratch",Ceiling404+new Vector3((i-2.5f)*.071f,0,i*.043f),
-                new Vector3(.012f+(i%3)*.002f,.013f,.29f+(i%3)*.14f),new Color(.078f,.067f,.061f));
-            mark.transform.Rotate(0,-24+i*2,0);
-            mark.transform.SetParent(photoSubject,true);
+            var anchor=new GameObject("Scratch evidence point").transform;
+            anchor.SetParent(decal.transform,false);
+            anchor.localPosition=new Vector3(point.x-.5f,.5f-point.y,0);
         }
     }
 

@@ -73,22 +73,22 @@ MonoBehaviour:
     onCompletion: []
   - id: n6.404
     time:
-    title: "Follow up on Room 404"
+    title: "Check on the scraping in 404"
     location: "4F / Room 404"
-    description: "Check the room from inside and photograph the damaged ceiling."
+    description: "The neighbor heard scraping inside 404 again. The family still hasn't come back. Find out what's making the noise."
     status: 3
     reportReference:
-    reportSource: Shift handover
+    reportSource: Neighbor, via day staff
     requiredForCloseout: 1
     checksInAnyOrder: 1
     revealSignal: n6.window.seen
     prerequisiteTasks: []
     requiredItems: []
     requirements:
-    - id: photo.evidence.n6.404
+    - id: n6.404.reveal
       interaction:
         kind: 0
-        target: photo.evidence.n6.404
+        target: n6.404.reveal
         value:
         checkCurrentStateOnEnter: 0
       requiredSignals: []

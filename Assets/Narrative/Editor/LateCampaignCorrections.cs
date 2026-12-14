@@ -45,7 +45,12 @@ public static class LateCampaignCorrections
                 new DialogueLine{speaker="Aki",text="Yuri? Where are you?"}};
         }
         if(night.nightNumber==6)
+        {
             jobs.First(job=>job.id=="n6.office").description="Inspect the salt and paper charms outside the security office. After checking the corridor outside 503, return inside the office and check its reception window. Photograph the salt line from the lobby side.";
+            Upsert(Job("n6.404","Check on the scraping in 404","4F / Room 404",
+                "The neighbor heard scraping inside 404 again. The family still hasn't come back. Find out what's making the noise.",
+                "n6.window.seen",new[]{"n6.404.reveal"},true,source:"Neighbor, via day staff"));
+        }
         if(night.nightNumber==7)
         {
             var surveillance=jobs.First(job=>job.id=="n7.record");

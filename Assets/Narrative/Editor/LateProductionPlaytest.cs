@@ -50,6 +50,13 @@ public static partial class NightOnePlaytest
             int completed=night;
             yield return Until(()=>GameProgress.TryRead(out var saved)&&saved.highestCompletedNight==completed,
                 "Night "+night+" saved through the production ending",60);
+            if(completed<7)
+            {
+                yield return Until(()=>Director.state?.night==completed+1&&Director.CurrentId=="arrival"&&!GameTransitions.Busy,
+                    "Enter the next night through the production ending",65);
+                Check(GameProgress.TryRead(out var next)&&next.currentNight==completed+1,
+                    "Night "+(completed+1)+" opens with the previous shift completed");
+            }
             Debug.Log("LATE PRODUCTION COMPLETED NIGHT "+night);
         }
         if(last<7)yield break;
@@ -99,9 +106,10 @@ public static partial class NightOnePlaytest
         yield return ChapterUse("Review the storm damage note");
         var lift=UnityEngine.Object.FindFirstObjectByType<ElevatorController>();
         Position(lift.cabin.TransformPoint(new Vector3(0,.054f,.80f)));
-        UseFromHere(FloorButton(lift,4));
-        Check(!lift.IsRequested(4),"Night 5 rejects skipping stops");
-        for(int floor=2;floor<=6;floor++)yield return LateRide(lift,floor);
+        UseFromHere(FloorButton(lift,6));
+        yield return Until(()=>Director.Has("n5.lift.walked")&&lift.DoorsReady(6),"The lift stops floor by floor on the way to 6F",65);
+        Check(Enumerable.Range(2,5).All(floor=>Director.Has("n5.lift.stop."+floor)),
+            "The 6F request records every stop along the route");
         yield return Until(()=>Director.Has("n5.guard.done"),"Optional guard is safely ignored",22);
         yield return LateRide(lift,1);
         yield return Until(()=>Director.Has("n5.b2.ended"),"Production B2 ride completes",20);
@@ -147,26 +155,72 @@ public static partial class NightOnePlaytest
         yield return Until(()=>Director.Has("n5.doorway.done"),"Refusing the Room 000 lure is safe",20);
         yield return KnockLate("201");
         yield return WaitChapterSignal("n5.sato.done",45);
-        yield return ChapterUse("Lay the protective salt");
+        yield return ChapterUse("Lay Mrs. Sato's salt outside the office");
+        yield return ChapterUse("Attach Mrs. Sato's paper charm");
         Check(Director.Has("n5.office.protected")&&!Director.Has("n5.basement.ended"),
             "The real protection assignment completes while ignoring the false basement order");
+        var salt=GameObject.Find("Security office protection line");
+        if(salt==null)throw new Exception("The completed office salt line is missing");
+        var saltPoint=salt.transform.position;
+        yield return PhotographLateEvidence("n5.protection",saltPoint+new Vector3(.99f,0,.15f),saltPoint+Vector3.up*.025f);
         yield return WalkCorridor(3);
         yield return WalkCorridor(5);
+        yield return PhotographLateEvidence("n5.lift",new Vector3(-.35f,5.85f,9.52f),ThirdFloorStair()+Vector3.up*.92f);
+        yield return WaitChapterSignal("n5.404.report",20);
+        yield return OpenLateRoom("404");
         Position(new Vector3(3.30f,8.74f,5.37f));
         yield return Until(()=>GameObject.Find("Room 404 damage")!=null,"The actual Room 404 damage is available",19);
         yield return PhotographLateEvidence("n5.404",new Vector3(3.55f,8.74f,5.83f),GameObject.Find("Room 404 damage").transform.position);
+        yield return WaitChapterSignal("n5.404.evidence",15);
+        Check(Status("n5.404")==PhoneManagementData.TaskStatus.Completed,"A real photo of the 404 ceiling completes the assignment");
+        yield return OpenLateRoom("306");
         Position(new Vector3(3.80f,5.84f,8.25f));
         yield return Until(()=>GameObject.Find("Washer photographic anomaly")!=null,"The unplugged washer runs in 306",25);
         var washer=GameObject.Find("Washer photographic anomaly").transform;
         yield return PhotographLateEvidence("n5.306",new Vector3(3.84f,5.84f,8.27f),washer.position);
         yield return .5f;
         var maintenanceKey=UnityEngine.Object.FindObjectsByType<KeyPickup>(FindObjectsSortMode.None)
-            .First(key=>key.keyId=="Maintenance"&&key.CanInteract(InteractionScanner.Active));
+            .First(key=>key.keyId=="Maintenance"&&key.allowReturn);
+        yield return WaitChapterSignal("n5.basement.assigned",20);
         yield return ChapterUseObject(maintenanceKey,"the maintenance key");
+        var basementDoor=UnityEngine.Object.FindObjectsByType<StairAccessDoor>(FindObjectsSortMode.None)
+            .Single(door=>door.basementAccess!=null);
+        Use(basementDoor,new Vector3(-3.05f,-2.85f,9.55f));
+        yield return Until(()=>basementDoor.open,"The borrowed maintenance key opens the B1 access door",10);
         yield return ChapterUse("Inspect the basement equipment");
-        yield return PhotographLateEvidence("n5.lift",new Vector3(-.35f,5.85f,9.52f),ThirdFloorStair()+Vector3.up*.92f);
-        yield return PhotographLateEvidence("n5.protection",new Vector3(-1.1f,.05f,5.75f),
-            Director.Binding("office.door").transform.position+Vector3.up*.32f);
+        yield return ChapterUse("Inspect the B1 booster pumps");
+        var pumps=GameObject.Find("Twin Booster Pumps").transform;
+        yield return PhotographLateEvidence("n5.basement",pumps.position+Vector3.back*1.95f+Vector3.up*.045f,
+            pumps.position+Vector3.up*.60f);
+        Check(Status("n5.basement")==PhoneManagementData.TaskStatus.InProgress,
+            "Both pumps are photographed, with the return to 1F still pending");
+        Position(new Vector3(0,-2.85f,6.8f));
+        yield return Until(()=>Director.DevelopmentStage=="Something in the basement","B1 chase starts on leaving the pump room",18);
+        yield return WalkLateMarks(new[]{new Vector3(0,-2.85f,9.56f),new Vector3(-2.94f,-2.85f,9.56f),
+            new Vector3(-4.68f,-2.85f,9.56f),new Vector3(-4.68f,-1.40f,13.05f),
+            new Vector3(-2.94f,-1.40f,13.05f),new Vector3(-2.94f,.05f,9.56f)});
+        yield return WaitChapterSignal("n5.basement.returned",20);
+        Check(Director.Has("n5.basement.ended")&&Status("n5.basement")==PhoneManagementData.TaskStatus.Completed,
+            "Aki escapes up the actual B1 stairs and finishes the pump assignment");
+        Check(Director.definition.management.assignments.Where(item=>item.requiredForCloseout)
+            .All(item=>Status(item.id) is PhoneManagementData.TaskStatus.Completed or PhoneManagementData.TaskStatus.Reported),
+            "Every required Night 5 assignment is complete");
+    }
+
+    static IEnumerator OpenLateRoom(string number)
+    {
+        var room=UnityEngine.Object.FindObjectsByType<RoomAccessLock>(FindObjectsSortMode.None)
+            .Single(item=>item.roomNumber==number);
+        var approach=room.transform.position+Vector3.left*1.15f+Vector3.up*.045f;
+        if(room.gate!=null&&!room.gate.open)
+        {
+            Use(room.gate,approach);
+            yield return Until(()=>room.gate.open,"Room "+number+" gate opens",12);
+            yield return Until(()=>Quaternion.Angle(room.gate.leaf.localRotation,Quaternion.identity)>80,"Room "+number+" gate clears the doorway",10);
+        }
+        Use(room,approach);
+        yield return Until(()=>room.entrance.open,"Room "+number+" opens through its physical door",12);
+        yield return Until(()=>Quaternion.Angle(room.entrance.leaf.localRotation,Quaternion.identity)>70,"Room "+number+" door clears the doorway",10);
     }
 
     static IEnumerator WorkNightSix()
@@ -185,7 +239,7 @@ public static partial class NightOnePlaytest
         scan.eyes.transform.rotation=Quaternion.LookRotation(direction);
         scan.GetComponent<AlleyStudy.AlleyWalker>().SyncLookPitch();
         yield return Until(()=>Director.Has("n6.mirror.done")&&lift.DoorsReady(5),"Mirror procedure resumes the lift",30);
-        Position(new Vector3(0,11.64f,5.58f));
+        yield return ChapterUse("Inspect the corridor outside 503");
         yield return Until(()=>Director.Has("n6.patrol.checked"),"Upper corridor check registers",15);
         yield return Until(()=>Director.DevelopmentThreatMode=="Chasing","Hasshaku-sama sees an exposed player in production",10);
         Position(new Vector3(-4.08f,.05f,3.35f));
@@ -242,8 +296,17 @@ public static partial class NightOnePlaytest
             Check(!Director.FatalSequenceActive,"The false visitor was investigated without entering capture range (Aki "+
                 scan.transform.position+", threat "+Director.DevelopmentThreatMode+", death "+Director.CurrentDeathSequence+")");
         }
-        var damage=GameObject.Find("Room 404 damage").transform;
-        yield return PhotographLateEvidence("n6.404",new Vector3(3.55f,8.74f,5.83f),damage.position);
+        yield return OpenLateRoom("404");
+        var investigator=InteractionScanner.Active;
+        Phone.SetOpen(false);
+        Position(new Vector3(2.62f,8.74f,4.95f));
+        var ceiling=new Vector3(3.20f,11.30f,5.55f)-investigator.eyes.transform.position;
+        investigator.transform.rotation=Quaternion.LookRotation(Vector3.ProjectOnPlane(ceiling,Vector3.up));
+        investigator.eyes.transform.rotation=Quaternion.LookRotation(ceiling);
+        investigator.GetComponent<AlleyStudy.AlleyWalker>().SyncLookPitch();
+        yield return WaitChapterSignal("n6.404.reveal",45);
+        Check(StoryDirector.Value(Director.state.tasks,"n6.404","")==nameof(PhoneManagementData.TaskStatus.Completed)&&
+            !Director.Has("photo.evidence.n6.404"),"Investigating the scraping completes Room 404 without another photo");
         Position(ReceptionIntercomApproach);
         var crt=UnityEngine.Object.FindObjectsByType<CctvMonitor>(FindObjectsSortMode.None).First(item=>item.Powered);
         for(int attempt=0;attempt<3&&!Director.Has("n6.cctv.done");attempt++)
@@ -398,6 +461,11 @@ public static partial class NightOnePlaytest
 
     static IEnumerator WalkLatePath(params Vector3[] marks)
     {
+        yield return WalkLateMarks(marks,requireFinalThreat:true);
+    }
+
+    static IEnumerator WalkLateMarks(Vector3[] marks,bool requireFinalThreat=false)
+    {
         var walker=InteractionScanner.Active.GetComponent<AlleyStudy.AlleyWalker>();
         bool threatActive=false;
         foreach(var mark in marks)
@@ -417,6 +485,6 @@ public static partial class NightOnePlaytest
             }
         }
         Check(!Director.FatalSequenceActive,"The physical escape route remains survivable");
-        Check(threatActive,"The final threat becomes active during the escape");
+        if(requireFinalThreat)Check(threatActive,"The final threat becomes active during the escape");
     }
 }

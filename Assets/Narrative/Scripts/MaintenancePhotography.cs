@@ -85,7 +85,7 @@ internal static class MaintenancePhotography
             new("n6.office","salt line outside the 1F security office",()=>Named(ProtectiveSalt.OfficeLineName),Vector3.up*.025f,
                 instructions:"From the lobby side of the security office doorway, aim down at the salt line on the floor. Photograph the intact line; also inspect the salt and paper charms for the assignment."),
             new("n6.404","ceiling damage in Room 404",()=>Named("Room 404 damage"),Vector3.zero,4.4f,after:"n6.window.seen",
-                instructions:"After the office window encounter, enter Room 404 and photograph the damaged ceiling.")},
+                required:false)},
         new Evidence[]{
             new("n7.vacant","scratched ceiling inside Room 404",()=>Named("Room 404 damage"),Vector3.zero,4.4f,
                 instructions:"Borrow the 404 key from the office key board and unlock the outer gate on 4F. Inside 404, aim up at the cluster of ceiling scratches and photograph it, before or after inspecting the damage."),
