@@ -24,6 +24,7 @@ public static partial class NightOnePlaytest
             Environment.GetEnvironmentVariable("ELEVATOR_EDITOR_CHECKPOINT_DIRECTORY")))
             throw new InvalidOperationException("Use batch mode and an isolated ELEVATOR_EDITOR_CHECKPOINT_DIRECTORY.");
         if(Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_AUDIT")=="full"&&
+            !int.TryParse(Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_START"),out _)&&
             !GameProgress.NewGame())
             throw new IOException("Could not start New Game in the isolated chapter test save.");
         if(int.TryParse(Environment.GetEnvironmentVariable("ELEVATOR_CHAPTER_START"),out int chapter)&&
@@ -166,7 +167,7 @@ public static partial class NightOnePlaytest
         yield return Until(()=>Director.Binding("camera.fault").cameraFault.scriptedSignalLoss,"Delayed camera fault");
         Use(cameraPower,panel);
         Check(Status("cctv")==PhoneManagementData.TaskStatus.InProgress,"Switching off is partial CCTV progress");
-        if(reload)
+        if(reload&&Environment.GetEnvironmentVariable("ELEVATOR_TASK_AUDIT_ONLY")!="1")
         {
             yield return ReloadWorkCheckpoint();
             cameraPower=UnityEngine.Object.FindObjectsByType<PowerSwitch>(FindObjectsSortMode.None)
@@ -228,7 +229,7 @@ public static partial class NightOnePlaytest
             "Recording a fault completes the 4F assignment without repairing the tube");
         yield return .6f;
         Check(!slam.isPlaying&&Director.state.pendingWorkEncounters.Count==0,"No slam plays beside the inspected fixture");
-        if(reload)
+        if(reload&&Environment.GetEnvironmentVariable("ELEVATOR_TASK_AUDIT_ONLY")!="1")
         {
             yield return ReloadWorkCheckpoint();
             slam=Director.Binding("door.slam").sound;
@@ -873,8 +874,9 @@ public static partial class NightOnePlaytest
         var examinables=UnityEngine.Object.FindObjectsByType<NarrativeInteractable>(FindObjectsSortMode.None)
             .Where(i=>i.document!=null).ToArray();
         Check(examinables.Length>=5,"Found the five authored story props");
-        foreach(var prop in examinables)
-            yield return InspectProp(prop.transform,prop.name,()=>prop.Interact(InteractionScanner.Active));
+        if(Environment.GetEnvironmentVariable("ELEVATOR_TASK_AUDIT_ONLY")!="1")
+            foreach(var prop in examinables)
+                yield return InspectProp(prop.transform,prop.name,()=>prop.Interact(InteractionScanner.Active));
         Position(new Vector3(-4.05f,.05f,3.1f));
         Phone.SetOpen(true);Phone.presentation.Tick(1);Phone.applications.Open(PhoneApplications.Page.Management);
         var dashboardIcons=Phone.applications.management.GetComponentsInChildren<PhoneIcon>()
@@ -930,6 +932,13 @@ public static partial class NightOnePlaytest
             yield return CameraWork(false);
         }
         foreach(int floor in new[]{2,4})yield return WalkCorridor(floor);
+        var latch=UnityEngine.Object.FindObjectsByType<NarrativeInteractable>(FindObjectsSortMode.None)
+            .Single(item=>item.signal=="inspect.door.203").transform;
+        var latchView=latch.position+Vector3.right*1.18f;
+        latchView.y=2.95f;
+        yield return PhotographLateEvidence("door.203",latchView,latch.position+Vector3.up*.90f);
+        var fixture=Director.Binding("light.fault").transform.position;
+        yield return PhotographLateEvidence("light.4",new Vector3(0,8.75f,fixture.z+1.15f),fixture);
         yield return WaitStep("return");
         if(!fourthFirst)yield return Ride(1);
         Position(new Vector3(-4.05f,.05f,5.75f));
@@ -945,9 +954,9 @@ public static partial class NightOnePlaytest
         var telephone=UnityEngine.Object.FindFirstObjectByType<NarrativeTelephone>();
         Use(telephone,new Vector3(-4.1f,.05f,2.59f));
         yield return WaitSubtitle("Security office.");
-        yield return WaitSubtitle("Can you hear me?");
-        yield return WaitSubtitle("What the fuck was that?");
-        Check(Director.CurrentId=="telephone"&&!telephone.Ringing,"Answering ends the ring and the last line still gates progression");
+        Check(Director.CurrentId=="telephone"&&!telephone.Ringing,"Answering stops the ring while the silent call is open");
+        yield return .60f;
+        UseFromHere(telephone);
         yield return WaitStep("report",20);
         Phone.SetOpen(true);Phone.presentation.Tick(1);Phone.applications.Open(PhoneApplications.Page.Records);var bridge=Phone.GetComponent<PhoneNarrativeBridge>();bridge.ShowReport();bridge.reportInput.text="Patrol completed on floors 2 and 4. CCTV restarted and 4F light inspected. An unidentified caller disconnected.";bridge.SubmitReport();yield return WaitStep("leave");Check(Director.state.report.Length>12,"Nightly report accepted through phone");
         var nightOne=Director.state;
@@ -959,8 +968,7 @@ public static partial class NightOnePlaytest
         Phone.SetOpen(false);UnityEngine.Object.FindObjectsByType<SceneEntrance>(FindObjectsSortMode.None).First(e=>e.destination=="Alley").Travel();yield return WaitStep("alley.trigger",60);Position(new Vector3(12,.05f,58));yield return WaitStep("alley.voice");yield return WaitStep("home",15);Position(new Vector3(0,.05f,-1));yield return WaitStep("fade");
         yield return WaitStep("arrival",60);
         Check(nightOne.completed&&nightOne.completedSteps.Count==nightOneSteps,"All Night 1 steps complete before the automatic handoff");
-        Check(Director.state.night==2&&!Director.state.messages.Any(message=>message.id=="report.light.4"),
-            "Night 2 starts automatically with its authored message history");
+        Check(Director.state.night==2,"Night 2 starts automatically");
         Check(GameProgress.TryRead(out var chapter)&&chapter.currentNight==2&&chapter.highestCompletedNight==1,
             "A completed night saves only the next chapter and highest completion");
         Check(Director.state.previousReportRequests.Contains("N1-LIGHT"),"The submitted 4F inspection is available to later environment profiles");

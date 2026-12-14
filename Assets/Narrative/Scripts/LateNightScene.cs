@@ -339,13 +339,11 @@ internal sealed partial class LateNightScene : MonoBehaviour
     {
         retryEscapeGrace=Mathf.Max(0,retryEscapeGrace-Time.deltaTime);
         UpdateFinalEscape();
-        if(story.WorkInteractionsAvailable&&CanStart)
+        if(story.WorkInteractionsAvailable&&
+            RemoteSurveillance.ViewedChannel is { Powered:true, scriptedSignalLoss:false, Texture:not null } live)
         {
-            if(!Has("remote.checked")&&RemoteSurveillance.ViewedChannel is { Powered:true, scriptedSignalLoss:false, Texture:not null } live)
-            {
-                Mark("remote.checked");
-                WitnessCctv(live);
-            }
+            if(!Has("remote.checked"))Mark("remote.checked");
+            if(CanStart)WitnessCctv(live);
         }
         if((story.CurrentId=="emergency"||story.CurrentId=="leave"&&Has("escape.ready"))&&CanStart)
         {

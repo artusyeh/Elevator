@@ -24,7 +24,7 @@ public static partial class NightOnePlaytest
                 target.InteractionPrompt==prompt && target.CanInteract(InteractionScanner.Active));
     }
 
-    static IEnumerator ChapterUse(string prompt,float timeout=15)
+    static IEnumerator ChapterUse(string prompt,float timeout=15,float? floorHeight=null)
     {
         double until=EditorApplication.timeSinceStartup+timeout;
         MonoBehaviour item=null;
@@ -34,10 +34,10 @@ public static partial class NightOnePlaytest
                 throw new Exception("No available interaction: "+prompt+" (night "+Director.state.night+", beat "+Director.CurrentId+")");
             yield return null;
         }
-        yield return ChapterUseObject(item,prompt,until);
+        yield return ChapterUseObject(item,prompt,until,floorHeight);
     }
 
-    static IEnumerator ChapterUseObject(MonoBehaviour item,string prompt,double until=0)
+    static IEnumerator ChapterUseObject(MonoBehaviour item,string prompt,double until=0,float? floorHeight=null)
     {
         if(until==0)until=EditorApplication.timeSinceStartup+15;
         var scanner=InteractionScanner.Active;
@@ -48,7 +48,7 @@ public static partial class NightOnePlaytest
             yield return null;
         }
         Vector3 center=hit.bounds.center;
-        float ground=Mathf.Round((center.y-1.0f)/2.9f)*2.9f+.05f;
+        float ground=floorHeight??Mathf.Round((center.y-1.0f)/2.9f)*2.9f+.05f;
         foreach(float radius in new[]{.85f,1.2f,1.65f,2f})
         {
             for(int i=0;i<16;i++)
@@ -371,6 +371,10 @@ public static partial class NightOnePlaytest
         }
         Check(Status("n3.cctv")==PhoneManagementData.TaskStatus.Completed,
             "All three CCTV phases completed through monitor use");
+        var vacant=GameObject.Find("502 Doorway - Vacant").transform.position;
+        yield return PhotographLateEvidence("n3.yuri",new Vector3(.48f,11.65f,vacant.z),vacant+Vector3.up*1.12f);
+        var monitorBank=Director.Binding("security.monitors")?.transform??monitor.screen.transform;
+        yield return PhotographLateEvidence("n3.cctv",new Vector3(-4.15f,.05f,3.7f),monitorBank.position);
         // CCTV is inside the office: the proximity-based return beat can finish
         // immediately, and closeout can also finish if no keys were borrowed.
         yield return Until(()=>Director.CurrentId=="return"||Director.CurrentId=="closeout"||
@@ -1077,6 +1081,8 @@ public static partial class NightOnePlaytest
         Phone.SetOpen(false);
         yield return WaitStep("work",25);
         yield return ChapterUse("Check the leak");
+        var leak=GameObject.Find("Check the leak").transform.position;
+        yield return PhotographLateEvidence("n4.leak",InteractionScanner.Active.transform.position,leak);
         yield return ChapterUse("Inspect electrical supply");
         Check(Status("n4.leak")==PhoneManagementData.TaskStatus.Completed&&
             Status("n4.supply")==PhoneManagementData.TaskStatus.Completed,
@@ -1102,18 +1108,12 @@ public static partial class NightOnePlaytest
             Use(button,InteractionScanner.Active.transform.position);
             yield return Until(()=>Director.Has("n4.outage"),"Elevator power failure",35);
             Check(Status("n4.lift")==PhoneManagementData.TaskStatus.Completed,"The real ride completes the elevator assignment");
-            var player=InteractionScanner.Active.transform;
             var emergencyButton=lift.cabin.GetComponentsInChildren<ElevatorButton>()
                 .First(b=>b.action==ElevatorButton.Action.Floor&&b.floor==3);
+            yield return Until(()=>Director.DevelopmentStage.StartsWith("Press 3, then",StringComparison.Ordinal),
+                "Night 4 emergency is ready to measure the player's response",15);
             UseFromHere(emergencyButton);
-            yield return null;
-            if(GameOptions.Current.avoidRequiredSpins)yield return 7.8f;
-            else
-                for(int i=0;i<22;i++)
-                {
-                    player.Rotate(0,54,0);
-                    yield return .04f;
-                }
+            yield return LateTurns(3);
             yield return Until(()=>Director.Has("n4.mirror.done"),"Elevator emergency procedure",50);
             Check(Director.Has("n4.mirror.followed")&&!Director.Has("n4.mirror.violation"),
                 "Floor 3 and three turns clear the elevator rule");
@@ -1140,6 +1140,8 @@ public static partial class NightOnePlaytest
         yield return ChapterUse("Fix Room 402 circuit");
         Check(Status("n4.402")==PhoneManagementData.TaskStatus.Completed,
             "Room 402 circuit is inspected and reset through its physical switch");
+        var circuit=UnityEngine.Object.FindFirstObjectByType<RoomCircuitPanel>();
+        yield return PhotographLateEvidence("n4.402",InteractionScanner.Active.transform.position,circuit.transform.position);
         if(stairsRoute)KnockAtRoom("201");
         else yield return ChapterUse("Knock on Room 201",35);
         yield return WaitChapterSignal("n4.sato.done",80);
@@ -1217,7 +1219,7 @@ public static partial class NightOnePlaytest
             dashboardAction.Activate();
             yield return WaitStep("report",60);
             Check(Phone.IsOpen&&dashboardAction.action==PhoneNavigationButton.Action.ShowReport,"The shift report appears while the phone stays open");
-            if(!Director.Has("n4.candle.done"))
+            if(Environment.GetEnvironmentVariable("ELEVATOR_TASK_AUDIT_ONLY")!="1"&&!Director.Has("n4.candle.done"))
             {
                 Position(new Vector3(.70f,8.75f,2.30f));
                 yield return Until(()=>Director.Has("n4.candle.arm"),"The optional infant encounter remains available before submission",30);

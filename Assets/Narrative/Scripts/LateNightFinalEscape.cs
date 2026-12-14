@@ -33,6 +33,7 @@ internal sealed partial class LateNightScene
                 .FirstOrDefault(entrance=>entrance.gameObject.scene==gameObject.scene&&entrance.destination=="Apartment")
                 ?.OpenPursuitPassage();
             figure=departure.Figure;patrol=departure.Patrol;
+            patrolUntil=float.PositiveInfinity;
             previousMode=patrol.State;
             score.Begin(Presence(patrol.State==EntityPatrol.Mode.Chasing));
             Stage="Escape through the alley";
