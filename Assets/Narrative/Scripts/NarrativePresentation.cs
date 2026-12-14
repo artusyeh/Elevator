@@ -24,6 +24,7 @@ public sealed class NarrativePresentation : MonoBehaviour
     string readSignal;
     bool restorePhone;
     PhoneMessageNotification incoming;
+    NightOpeningArtwork openingArtwork;
     readonly HashSet<int> viewedOpenings=new();
     readonly HashSet<int> viewedClosings=new();
     public ObjectInspection Inspection { get; private set; }
@@ -32,6 +33,7 @@ public sealed class NarrativePresentation : MonoBehaviour
     internal bool IllustratedDialogue=>StoryDirector.Active?.Dialogue?.IllustratedFocus==true;
     public void ResetView()
     {
+        openingArtwork?.End();
         StoryDirector.Active.Dialogue.Clear();
         if(incoming!=null)incoming.Clear();
         if(Inspection!=null)Inspection.Hide();
@@ -45,21 +47,33 @@ public sealed class NarrativePresentation : MonoBehaviour
     {
         var scan=InteractionScanner.Active;if(scan!=null)scan.cutscenePlaying=true;
         blackout.gameObject.SetActive(true);blackout.alpha=1;
-        var entry=night.dialogue?.Find("opening");
-        if(entry==null&&night.openingLines?.Length>0)
+        if(openingArtwork==null)openingArtwork=blackout.GetComponent<NightOpeningArtwork>()??blackout.gameObject.AddComponent<NightOpeningArtwork>();
+        openingArtwork.Begin(night.nightNumber);
+        try
         {
-            entry=new DialogueEntry{id="opening",category=DialogueCategory.Narrative,mandatory=true,
-                lines=night.openingLines.Select(text=>new DialogueLine{text=text,seconds=night.openingLineSeconds,pauseAfter=.22f}).ToArray()};
+            var entry=night.dialogue?.Find("opening");
+            if(entry==null&&night.openingLines?.Length>0)
+            {
+                entry=new DialogueEntry{id="opening",category=DialogueCategory.Narrative,mandatory=true,
+                    lines=night.openingLines.Select(text=>new DialogueLine{text=text,seconds=night.openingLineSeconds,pauseAfter=.22f}).ToArray()};
+            }
+            if(entry==null)yield return new WaitForSeconds(3);
+            else yield return TransitionDialogue(entry,viewedOpenings.Contains(night.nightNumber)||
+                StoryDirector.Active.state.highestCompletedNight>=night.nightNumber);
+            viewedOpenings.Add(night.nightNumber);
+            monologue.text="";
+            float t=0;while(t<night.fadeSeconds){t+=Time.deltaTime;blackout.alpha=1-Mathf.SmoothStep(0,1,t/night.fadeSeconds);yield return null;}
         }
-        yield return TransitionDialogue(entry,viewedOpenings.Contains(night.nightNumber)||
-            StoryDirector.Active.state.highestCompletedNight>=night.nightNumber);
-        viewedOpenings.Add(night.nightNumber);
-        monologue.text="";
-        float t=0;while(t<night.fadeSeconds){t+=Time.deltaTime;blackout.alpha=1-Mathf.SmoothStep(0,1,t/night.fadeSeconds);yield return null;}
-        blackout.alpha=0;blackout.gameObject.SetActive(false);if(scan!=null)scan.cutscenePlaying=false;
+        finally
+        {
+            openingArtwork.End();
+            blackout.alpha=0;blackout.gameObject.SetActive(false);
+            if(scan!=null)scan.cutscenePlaying=false;
+        }
     }
     internal IEnumerator Closing(NightDefinition night,DialogueEntry entry)
     {
+        openingArtwork?.End();
         var phone=FindFirstObjectByType<PhoneControls>();
         if(phone!=null&&phone.IsOpen)phone.SetOpen(false);
         Restrict(true);
@@ -70,6 +84,8 @@ public sealed class NarrativePresentation : MonoBehaviour
         viewedClosings.Add(night.nightNumber);
         Restrict(false);
     }
+
+    void OnDisable(){openingArtwork?.End();}
 
     IEnumerator TransitionDialogue(DialogueEntry entry,bool seen)
     {

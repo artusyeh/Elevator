@@ -310,7 +310,11 @@ internal sealed class HorrorEffects : MonoBehaviour
             PresentationUI.Text(hint,GameTypography.Current?.regular,"[Space] Skip",24,
                 new Color(.73f,.72f,.67f),TextAnchor.MiddleRight);
         }
-        if(variant.id=="C03"&&(encounter?.id=="n4.dark"||story.IsDevelopmentPreview&&story.state.night==4)&&perspective==DeathCamera.FirstPerson)
+        bool lastHallwayEncounter=encounter?.id=="n4.dark";
+#if UNITY_EDITOR
+        lastHallwayEncounter|=story.IsDevelopmentPreview&&story.state.night==4;
+#endif
+        if(variant.id=="C03"&&lastHallwayEncounter&&perspective==DeathCamera.FirstPerson)
         {
             lastHallway=FindFirstObjectByType<LastHallway>(FindObjectsInactive.Include);
             if(lastHallway!=null)
