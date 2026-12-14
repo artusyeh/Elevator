@@ -48,7 +48,6 @@ public sealed class NarrativePresentation : MonoBehaviour
         var scan=InteractionScanner.Active;if(scan!=null)scan.cutscenePlaying=true;
         blackout.gameObject.SetActive(true);blackout.alpha=1;
         if(openingArtwork==null)openingArtwork=blackout.GetComponent<NightOpeningArtwork>()??blackout.gameObject.AddComponent<NightOpeningArtwork>();
-        openingArtwork.Begin(night.nightNumber);
         try
         {
             var entry=night.dialogue?.Find("opening");
@@ -57,6 +56,8 @@ public sealed class NarrativePresentation : MonoBehaviour
                 entry=new DialogueEntry{id="opening",category=DialogueCategory.Narrative,mandatory=true,
                     lines=night.openingLines.Select(text=>new DialogueLine{text=text,seconds=night.openingLineSeconds,pauseAfter=.22f}).ToArray()};
             }
+            openingArtwork.Begin(night.nightNumber,OpeningReadSeconds(entry)+Mathf.Max(0,night.fadeSeconds));
+            while(!openingArtwork.FadedIn)yield return null;
             if(entry==null)yield return new WaitForSeconds(3);
             else yield return TransitionDialogue(entry,viewedOpenings.Contains(night.nightNumber)||
                 StoryDirector.Active.state.highestCompletedNight>=night.nightNumber);
@@ -71,6 +72,20 @@ public sealed class NarrativePresentation : MonoBehaviour
             if(scan!=null)scan.cutscenePlaying=false;
         }
     }
+    static float OpeningReadSeconds(DialogueEntry entry)
+    {
+        if(entry?.lines==null)return 3;
+        float seconds=0;
+        foreach(var line in entry.lines)
+        {
+            if(line==null||string.IsNullOrWhiteSpace(line.text))continue;
+            float read=line.seconds>0?line.seconds:Mathf.Clamp(1+line.text.Length/19f,1.6f,8);
+            if(line.voice!=null)read=Mathf.Max(read,line.voice.length);
+            seconds+=read+Mathf.Max(0,line.pauseAfter);
+        }
+        return Mathf.Max(.1f,seconds);
+    }
+
     internal IEnumerator Closing(NightDefinition night,DialogueEntry entry)
     {
         openingArtwork?.End();
